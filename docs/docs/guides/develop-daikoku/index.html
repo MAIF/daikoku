@@ -61,6 +61,13 @@ This guide will help you set up a <strong>full Daikoku development environment</
 <p>You can specify dump postgres user using <code>--dumpuser</code> and schema using <code>--dumpschema</code> (default is <code>postgres</code> for user and <code>public</code> for schema).</p>
 <p>For instance:</p>
 <div class="language-sh codeBlockContainer_Ckt0 theme-code-block" style="--prism-color:#393A34;--prism-background-color:#f6f8fa"><div class="codeBlockContent_QJqH"><pre tabindex="0" class="prism-code language-sh codeBlock_bY9V thin-scrollbar" style="color:#393A34;background-color:#f6f8fa"><code class="codeBlockLines_e6Vv"><span class="token-line" style="color:#393A34"><span class="token plain">mise run dev </span><span class="token parameter variable" style="color:#36acaa">--mode</span><span class="token plain"> dump </span><span class="token parameter variable" style="color:#36acaa">--dumpuser</span><span class="token plain"> my_dump_user </span><span class="token parameter variable" style="color:#36acaa">--dumpschema</span><span class="token plain"> myschema</span><br></span></code></pre></div></div>
+<h3 class="anchor anchorTargetStickyNavbar_Vzrq" id="loading-postgres-dump">Embedded test services<a href="#loading-postgres-dump" class="hash-link" aria-label="Direct link to Loading postgres dump" title="Direct link to Loading postgres dump" translate="no">​</a></h3>
+<p>Using <code>mise run dev</code> start few more route services
+<ul>
+  <li><strong>Mail catcher (SMTP)</strong>: a local mail client starts on port <code>1080</code>, so you can read the emails the application sends during development.</li>
+  <li><strong>Validation endpoint</strong>: <code>http://step.validation.oto.tools:8080</code> always replies <code>200</code> with <code>{"accept": true}</code>.
+    It simulates an external service approving a step, and is typically used to test validation flows such as account creation, subscriptions, or team creation.</li>
+</ul>
 <hr>
 <h2 class="anchor anchorTargetStickyNavbar_Vzrq" id="without-mise">Without Mise<a href="#without-mise" class="hash-link" aria-label="Direct link to Without Mise" title="Direct link to Without Mise" translate="no">​</a></h2>
 <blockquote>
