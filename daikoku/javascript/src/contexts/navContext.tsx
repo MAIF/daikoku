@@ -457,11 +457,6 @@ export const useTenantBackOffice = (maybeTenant?: ITenant) => {
               },
             },
           },
-          message: {
-            label: translate({ key: 'Message', plural: true }),
-            action: () => navigateTo('messages'),
-            className: { active: currentTab === 'messages' },
-          },
           otoroshi: {
             label: translate({ key: 'Otoroshi instance', plural: true }),
             action: () => navigateTo('otoroshis'),

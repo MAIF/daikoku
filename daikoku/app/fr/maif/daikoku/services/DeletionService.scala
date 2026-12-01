@@ -77,17 +77,6 @@ class DeletionService(
             Seq(tenant.id.value, user.id.value)
           )
           adminTeam <- env.dataStore.teamRepo.findAdminTeam(tenant.id)
-          _ <-
-            if (adminTeam.exists(t => !t.users.exists(_.userId == user.id))) {
-              val msgRepo = env.dataStore.messageRepo.forTenant(tenant)
-              msgRepo.execute(
-                s"DELETE FROM ${msgRepo.tableName} " +
-                  "WHERE content->>'_tenant' = $1 " +
-                  "AND (content->>'sender' = $2 " +
-                  "OR content->'participants' @> to_jsonb($2::text))",
-                Seq(tenant.id.value, user.id.value)
-              )
-            } else FastFuture.successful(0L)
           _ <- env.dataStore.userRepo.deleteById(user.id)
         } yield ()
       }
@@ -538,7 +527,6 @@ class DeletionService(
         else deleteUser(user, tenant)
       _ <- deleteUserFromAllTeams(tenant.some, user)
       _ <- deleteUserNotifications(tenant.some, user)
-      _ <- deleteChat(tenant.some, user)
       _ <- EitherT.right[AppError](
         env.dataStore.userSessionRepo.deleteByUserId(userId)
       )
@@ -569,7 +557,6 @@ class DeletionService(
       _ <- deleteUser(user, tenant)
       _ <- deleteUserFromAllTeams(None, user)
       _ <- deleteUserNotifications(None, user)
-      _ <- deleteChat(None, user)
       _ <- EitherT.right[AppError](
         env.dataStore.userSessionRepo.deleteByUserId(userId)
       )
@@ -657,34 +644,6 @@ class DeletionService(
              |  content->'users' @> jsonb_build_array(jsonb_build_object('userId', $userParam::text));
              |""".stripMargin,
           tenantParams :+ user.id.value
-        )
-    )
-  }
-
-  private def deleteChat(tenant: Option[Tenant], user: User)(implicit
-      env: Env,
-      ec: ExecutionContext
-  ): EitherT[Future, AppError, Long] = {
-    val (tenantFilter, params) = tenant match {
-      case Some(t) =>
-        (
-          "AND content->>'_tenant' = $2",
-          Seq(user.id.value, t.id.value)
-        )
-      case None =>
-        ("", Seq(user.id.value))
-    }
-
-    EitherT.right[AppError](
-      env.dataStore.messageRepo
-        .forAllTenant()
-        .execute(
-          s"""
-           |DELETE FROM messages
-           |WHERE content->>'chat' = $$1
-           |  $tenantFilter;
-           |""".stripMargin,
-          params
         )
     )
   }

@@ -54,7 +54,6 @@ import {
   ResponseDone,
   ResponseError,
 } from '../types/api';
-import { IChatInfo } from '../types/chat';
 
 const HEADERS = {
   Accept: 'application/json',
@@ -1035,38 +1034,6 @@ export const removeAdminFromTenant = (tenantId: any, adminId: any) =>
   customFetch(`/api/tenants/${tenantId}/admins/${adminId}`, {
     method: 'DELETE',
   });
-
-export const myMessages = (): Promise<IChatInfo> => customFetch('/api/me/messages');
-
-export const myChatMessages = (chat: string, date?: number): Promise<IChatInfo> =>
-  customFetch(`/api/me/messages?chat=${chat}${date ? `&date=${date}` : ''}`);
-
-export const myAdminMessages = (): Promise<IChatInfo> => customFetch('/api/me/messages/admin');
-
-export const sendMessage = (message: string, participants: string[], chat: string) =>
-  customFetch('/api/messages/_send', {
-    method: 'POST',
-    body: JSON.stringify({
-      message,
-      participants,
-      chat,
-    }),
-  });
-
-export const messageSSE = () => customFetch('/api/messages/_sse');
-
-export const setMessagesRead = (chatId: any) =>
-  customFetch(`/api/messages/${chatId}/_read`, {
-    method: 'PUT',
-  });
-
-export const closeMessageChat = (chatId: string) =>
-  customFetch(`/api/messages/${chatId}`, {
-    method: 'DELETE',
-  });
-
-export const lastDateChat = (chatId: string, date: number) =>
-  customFetch(`/api/messages/${chatId}/last-date?date=${date}`);
 
 export const enableMaintenanceMode = () =>
   customFetch('/api/state/lock', {

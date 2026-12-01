@@ -5,18 +5,10 @@ import cats.implicits.catsSyntaxOptionId
 import fr.maif.daikoku.domain.Tenant.getCustomizationCmsPage
 import fr.maif.daikoku.domain.UsagePlanVisibility.Admin
 import fr.maif.daikoku.domain.*
-import fr.maif.daikoku.domain.json.{
-  ApiDocumentationPageFormat,
-  ApiFormat,
-  ApiSubscriptionFormat,
-  SeqApiDocumentationDetailPageFormat,
-  TeamFormat,
-  TeamIdFormat,
-  TenantFormat,
-  TenantIdFormat,
-  UserFormat
-}
+import fr.maif.daikoku.domain.json.{ApiDocumentationPageFormat, ApiFormat, ApiSubscriptionFormat, SeqApiDocumentationDetailPageFormat, TeamFormat, TeamIdFormat, TenantFormat, TenantIdFormat, UserFormat}
 import fr.maif.daikoku.env.evolution_1860.{logger, version}
+import fr.maif.daikoku.env.evolution_1900.migrateSubscriptions
+import fr.maif.daikoku.env.evolution_1910.{logger, version}
 import fr.maif.daikoku.logger.AppLogger
 import fr.maif.daikoku.utils.{IdGenerator, OtoroshiClient}
 import org.apache.pekko.Done
@@ -2704,6 +2696,38 @@ object evolution_1920_b extends EvolutionScript {
     }
 }
 
+object evolution_1920_c extends EvolutionScript {
+  override def version: String = "19.2.0_c"
+
+  override def script: (
+    Option[DatastoreId],
+      DataStore,
+      Materializer,
+      ExecutionContext,
+      OtoroshiClient
+    ) => Future[Done] =
+    (
+      _: Option[DatastoreId],
+      dataStore: DataStore,
+      _: Materializer,
+      ec: ExecutionContext,
+      _: OtoroshiClient
+    ) => {
+      given ExecutionContext = ec
+
+      logger.info(
+        s"Begin evolution $version - delete Message management"
+      )
+
+      dataStore.userRepo
+        .execute(query = "DROP TABLE IF EXISTS messages;")
+        .map { _ =>
+          logger.info(s"[evolution $version] :: dropped messages table")
+          Done
+        }
+    }
+}
+
 object evolutions {
   val list: List[EvolutionScript] =
     List(
@@ -2738,7 +2762,8 @@ object evolutions {
       evolution_1910_c,
       evolution_1910_d,
       evolution_1920,
-      evolution_1920_b
+      evolution_1920_b,
+      evolution_1920_c
     )
   def run(
       dataStore: DataStore,

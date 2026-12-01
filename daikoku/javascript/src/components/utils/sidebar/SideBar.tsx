@@ -1,14 +1,13 @@
 import classNames from 'classnames';
 import { JSX, useContext, useEffect, useMemo, useState } from 'react';
-import { ArrowLeft, Bell, MessageSquare } from 'lucide-react';
+import { ArrowLeft, Bell } from 'lucide-react';
 import { Link, useLocation } from 'react-router-dom';
 
 import { getInitials, userHasAvatar } from '../..';
 import { GlobalContext } from '../../../contexts/globalContext';
 import { I18nContext } from '../../../contexts/i18n-context';
-import { MessagesContext } from '../../backoffice';
 import { Companion } from './companions';
-import { DarkModeActivator, GuestPanel, MessagePanel, SearchPanel, SettingsPanel } from './panels';
+import { DarkModeActivator, GuestPanel, SearchPanel, SettingsPanel } from './panels';
 import { TeamPanel } from './panels/TeamPanel';
 
 
@@ -81,7 +80,6 @@ export const TopBar = () => {
   const location = useLocation();
 
   const { tenant, connectedUser, impersonator, isTenantAdmin, unreadNotificationsCount, theme } = useContext(GlobalContext);
-  const { totalUnread } = useContext(MessagesContext);
   const { translate } = useContext(I18nContext);
 
   useEffect(() => {
@@ -161,38 +159,6 @@ export const TopBar = () => {
         {!connectedUser.isGuest && <SearchPanel />}
       </div>
       <div className="navbar_right d-flex align-items-center gap-2">
-        {isAdmin && (
-          <Link
-            to="/settings/messages"
-            className={classNames(
-              'nav-item notification-link  notification-link-color messages-link cursor-pointer',
-              {
-                'unread-notifications': totalUnread > 0,
-              }
-            )}
-            title={translate('Access to the messages')}
-          >
-            <MessageSquare />
-          </Link>
-        )}
-        {!connectedUser.isGuest && !isAdmin && (
-          <button
-            className={classNames(
-              'nav_item notification-link notification-link-color messages-link cursor-pointer',
-              {
-                'unread-notifications': totalUnread > 0,
-              }
-            )}
-            aria-label={translate("sidebar.messages.button.aria.label")}
-          >
-            <MessageSquare
-              onClick={() => {
-                setPanelState(state.opened);
-                setPanelContent(<MessagePanel />);
-              }}
-            />
-          </button>
-        )}
         {!connectedUser.isGuest && (
           <button
             className="nav_item"

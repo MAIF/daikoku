@@ -244,19 +244,6 @@ case class PostgresTenantCapableTranslationRepo(
   override def repo(): PostgresRepo[Translation, DatastoreId] = _repo()
 }
 
-case class PostgresTenantCapableMessageRepo(
-    _repo: () => PostgresRepo[Message, DatastoreId],
-    _tenantRepo: TenantId => PostgresTenantAwareRepo[Message, DatastoreId]
-) extends PostgresTenantCapableRepo[Message, DatastoreId]
-    with MessageRepo {
-  override def tenantRepo(
-      tenant: TenantId
-  ): PostgresTenantAwareRepo[Message, DatastoreId] =
-    _tenantRepo(tenant)
-
-  override def repo(): PostgresRepo[Message, DatastoreId] = _repo()
-}
-
 case class PostgresTenantCapableCmsPageRepo(
     _repo: () => PostgresRepo[CmsPage, CmsPageId],
     _tenantRepo: TenantId => PostgresTenantAwareRepo[CmsPage, CmsPageId]
@@ -490,7 +477,6 @@ class PostgresDataStore(configuration: Configuration, env: Env, pgPool: Pool)
     "teams",
     "apis",
     "translations",
-    "messages",
     "api_subscriptions",
     "api_documentation_pages",
     "notifications",
@@ -588,11 +574,6 @@ class PostgresDataStore(configuration: Configuration, env: Env, pgPool: Pool)
     PostgresTenantCapableTranslationRepo(
       () => new PostgresTranslationRepo(env, reactivePg),
       t => new PostgresTenantTranslationRepo(env, reactivePg, t)
-    )
-  private val _messageRepo: MessageRepo =
-    PostgresTenantCapableMessageRepo(
-      () => new PostgresMessageRepo(env, reactivePg),
-      t => new PostgresTenantMessageRepo(env, reactivePg, t)
     )
   private val _cmsPageRepo: CmsPageRepo =
     PostgresTenantCapableCmsPageRepo(
@@ -698,8 +679,6 @@ class PostgresDataStore(configuration: Configuration, env: Env, pgPool: Pool)
   override def teamCreationRepo: TeamCreationRepo = _teamCreationRepo
 
   override def translationRepo: TranslationRepo = _translationRepo
-
-  override def messageRepo: MessageRepo = _messageRepo
 
   override def cmsRepo: CmsPageRepo = _cmsPageRepo
 
@@ -963,9 +942,6 @@ class PostgresDataStore(configuration: Configuration, env: Env, pgPool: Pool)
       "CREATE INDEX IF NOT EXISTS idx_notification_action_demand ON notifications ((content-> 'action' ->> 'demand'));",
       "CREATE INDEX IF NOT EXISTS idx_notification_action_subscription ON notifications ((content-> 'action' ->> 'subscription'));",
       "CREATE INDEX IF NOT EXISTS idx_notification_action_keyring ON notifications ((content-> 'action' ->> 'keyring'));",
-      // Chat lookups are all scoped to a chat.
-      "CREATE INDEX IF NOT EXISTS idx_message_tenant ON messages ((content->>'_tenant'));",
-      "CREATE INDEX IF NOT EXISTS idx_message_chat ON messages ((content->>'chat'));",
       // The root version of an api is resolved on every api page.
       "CREATE INDEX IF NOT EXISTS idx_api_parent ON apis ((content->>'parent'));",
       // Serving a CMS page resolves it by path.
@@ -1056,7 +1032,6 @@ class PostgresDataStore(configuration: Configuration, env: Env, pgPool: Pool)
       notificationRepo.forAllTenant(),
       consumptionRepo.forAllTenant(),
       translationRepo.forAllTenant(),
-      messageRepo.forAllTenant(),
       operationRepo.forAllTenant(),
       emailVerificationRepo.forAllTenant(),
       cmsRepo.forAllTenant(),
@@ -1316,21 +1291,6 @@ class PostgresTenantTranslationRepo(
   override def extractId(value: Translation): String = value.id.value
 }
 
-class PostgresTenantMessageRepo(
-    env: Env,
-    reactivePg: ReactivePg,
-    tenant: TenantId
-) extends PostgresTenantAwareRepo[Message, DatastoreId](
-      env,
-      reactivePg,
-      tenant
-    ) {
-  override def tableName: String = "messages"
-
-  override def format: Format[Message] = json.MessageFormat
-
-  override def extractId(value: Message): String = value.id.value
-}
 class PostgresTenantOperationRepo(
     env: Env,
     reactivePg: ReactivePg,
@@ -1711,15 +1671,6 @@ class PostgresTranslationRepo(env: Env, reactivePg: ReactivePg)
   override def format: Format[Translation] = json.TranslationFormat
 
   override def extractId(value: Translation): String = value.id.value
-}
-
-class PostgresMessageRepo(env: Env, reactivePg: ReactivePg)
-    extends PostgresRepo[Message, DatastoreId](env, reactivePg) {
-  override def tableName: String = "messages"
-
-  override def format: Format[Message] = json.MessageFormat
-
-  override def extractId(value: Message): String = value.id.value
 }
 
 class PostgresCmsPageRepo(env: Env, reactivePg: ReactivePg)
@@ -2219,5 +2170,5 @@ abstract class CommonRepo[Of, Id <: ValueType](env: Env, reactivePg: ReactivePg)
 
     reactivePg.querySeq(sql, params)(rowToJson(_, format))
   }
-
+  
 }
