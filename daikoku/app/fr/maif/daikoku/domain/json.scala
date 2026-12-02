@@ -2290,7 +2290,6 @@ object json {
             customHeaderCmsPage = (json \ "customHeaderCmsPage").asOpt[String],
             descriptionCmsPage = (json \ "descriptionCmsPage").asOpt[String],
             header = (json \ "header").asOpt[String],
-            image = (json \ "image").asOpt[String],
             currentVersion = (json \ "currentVersion")
               .asOpt(using VersionFormat)
               .getOrElse(Version("1.0.0")),
@@ -2368,7 +2367,6 @@ object json {
         "customHeaderCmsPage" -> o.customHeaderCmsPage,
         "descriptionCmsPage" -> o.descriptionCmsPage,
         "header" -> o.header.map(JsString.apply).getOrElse(JsNull).as[JsValue],
-        "image" -> o.image.map(JsString.apply).getOrElse(JsNull).as[JsValue],
         "description" -> o.description,
         "currentVersion" -> VersionFormat.writes(o.currentVersion),
         "supportedVersions" -> JsArray(o.supportedVersions.map(_.asJson).toSeq),

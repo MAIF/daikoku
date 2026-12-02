@@ -1,46 +1,9 @@
 import { constraints, format, Schema, type } from '@maif/react-forms';
-import { useContext } from 'react';
-import { I18nContext, TranslateParams } from '../../../contexts';
-import { AssetChooserByModal, MimeTypeFilter } from '../../../contexts/modals/AssetsChooserModal';
+import { TranslateParams } from '../../../contexts';
 import * as Services from '../../../services';
 import { ICmsPageGQL, isError, ITeamSimple, ITenant } from '../../../types';
 import { ChoiceChips } from '../../inputs/ChoiceChips';
 import { InfoCallout } from '../../utils/InfoCallout';
-
-
-const Image = ({
-  value,
-  onChange,
-  tenant,
-  team
-}: any) => {
-  const { translate } = useContext(I18nContext);
-  const domain = tenant?.domain || window.location.origin;
-  const origin =
-    window.location.origin.indexOf(domain) > -1 ? window.location.origin : `https://${domain}`;
-
-  return (
-    <div className="d-flex flex-row align-items-center">
-      <div className="d-flex flex-column flex-grow-1">
-        <input
-          type="text"
-          className="form-control"
-          value={value || ''}
-          onChange={(e) => onChange(e.target.value)}
-        />
-        <div className="d-flex mt-1 justify-content-end">
-          <AssetChooserByModal
-            typeFilter={MimeTypeFilter.image}
-            onlyPreview
-            team={team}
-            label={translate('Set image from asset')}
-            onSelect={(asset: any) => onChange(origin + asset.link)}
-          />
-        </div>
-      </div>
-    </div>
-  );
-};
 
 const reservedVersionCharacters = [';', '/', '?', ':', '@', '&', '=', '+', '$', ','];
 
@@ -133,19 +96,6 @@ export const teamApiInfoForm = (translate: (params: (string | TranslateParams)) 
         value: page.id
       }),
       //@ts-ignore //FIXME
-      expert: true,
-    },
-    image: {
-      type: type.string,
-      label: translate('Image'),
-      //todo: render custom for image from asset
-      render: (v: any) => Image({ ...v, team, tenant }),
-      constraints: [
-        // constraints.matches(
-        //   /^(https?:\/\/|\/)(\w+([^\w|^\s])?)([^\s]+$)|(^\.?\/[^\s]*$)/gm,
-        //   translate('constraints.format.url', false, '', translate('Image'))
-        // ),
-      ], //@ts-ignore //FIXME
       expert: true,
     },
     currentVersion: {
@@ -294,7 +244,7 @@ export const teamApiInfoForm = (translate: (params: (string | TranslateParams)) 
   const flow = (expert: boolean, apigroup: boolean) => [
     {
       label: translate('Basic.informations'),
-      flow: apigroup ? ['state', 'name', 'smallDescription', 'image', 'apis', 'metadata'] : ['state', 'name', 'smallDescription', 'image', 'metadata'].filter((entry) =>
+      flow: apigroup ? ['state', 'name', 'smallDescription', 'apis', 'metadata'] : ['state', 'name', 'smallDescription', 'metadata'].filter((entry) =>
         simpleOrExpertMode(entry, expert)
       ),
       collapsed: false,
@@ -331,7 +281,7 @@ export const teamApiInfoForm = (translate: (params: (string | TranslateParams)) 
       [
         section(
           translate('api.creation.section.identity'),
-          ['name', 'smallDescription', 'image', ...(apigroup ? ['apis'] : [])],
+          ['name', 'smallDescription', ...(apigroup ? ['apis'] : [])],
           expert
         ),
         section(translate('Metadata'), ['metadata'], expert),

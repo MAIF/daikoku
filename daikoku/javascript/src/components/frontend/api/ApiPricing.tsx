@@ -26,8 +26,8 @@ const CustomOption = (props: OptionProps<Option, true> & { selectProps: ExtraPro
 
   return (
     <div ref={innerRef} {...innerProps}
-      className="d-flex align-items-center px-3 py-2 cursor-pointer select-menu-item gap-2">
-      <div className="col-1">
+      className="d-flex flex-row justify-content-between align-items-center px-3 py-2 cursor-pointer select-menu-item gap-2">
+      <div>
         {data.type !== 'group' && !data.enabled && (
           <span className="badge --danger">
             {translate("Disabled")}
@@ -35,7 +35,7 @@ const CustomOption = (props: OptionProps<Option, true> & { selectProps: ExtraPro
         )}
       </div>
 
-      <span>{data.label}</span>
+      <span className='flex-grow-1'>{data.label}</span>
 
     </div>
   );
@@ -201,7 +201,12 @@ export const OtoroshiEntitiesSelector = ({
     { label: 'Service groups', options: groups },
     { label: 'Services', options: services },
     { label: 'Routes', options: routes },
-  ];
+  ].map(({ label, options }) => ({
+    label,
+    options: [...options].sort((a, b) =>
+      a.label.localeCompare(b.label, undefined, { sensitivity: 'base' })
+    ),
+  }));
 
   const formatGroupLabel = (data) => (
     <div className="groupStyles">

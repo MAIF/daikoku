@@ -2,42 +2,24 @@ package fr.maif.daikoku.controllers
 
 import cats.data.EitherT
 import cats.implicits.{catsSyntaxOptionId, toTraverseOps}
-import fr.maif.daikoku.actions.{
-  DaikokuAction,
-  DaikokuActionContext,
-  DaikokuActionMaybeWithGuest,
-  DaikokuUnauthenticatedAction
-}
+import fr.maif.daikoku.actions.{DaikokuAction, DaikokuActionContext, DaikokuActionMaybeWithGuest, DaikokuUnauthenticatedAction}
 import fr.maif.daikoku.audit.AuditTrailEvent
 import fr.maif.daikoku.controllers.AppError.renderF
 import fr.maif.daikoku.controllers.authorizations.async.*
 import fr.maif.daikoku.domain.*
 import fr.maif.daikoku.domain.ApiSubscriptionState.Blocked
-import fr.maif.daikoku.domain.NotificationAction.{
-  ApiAccess,
-  ApiSubscriptionDemand
-}
+import fr.maif.daikoku.domain.ApiVisibility.AdminOnly
+import fr.maif.daikoku.domain.NotificationAction.{ApiAccess, ApiSubscriptionDemand}
 import fr.maif.daikoku.domain.json.*
 import fr.maif.daikoku.env.Env
 import fr.maif.daikoku.jobs.{ApiKeyStatsJob, OtoroshiSynchronizerJob}
 import fr.maif.daikoku.logger.AppLogger
-import fr.maif.daikoku.services.{
-  ApiCrudService,
-  ApiLifeCycleService,
-  ApiService,
-  BillingNotificationService,
-  DeletionService,
-  MailService,
-  UsagePlanService
-}
+import fr.maif.daikoku.services.{ApiCrudService, ApiLifeCycleService, ApiService, BillingNotificationService, DeletionService, MailService, UsagePlanService}
 import fr.maif.daikoku.storage.Desc
 import fr.maif.daikoku.storage.drivers.postgres.{Col, PostgresDataStore}
 import fr.maif.daikoku.utils.*
 import fr.maif.daikoku.utils.Cypher.{decrypt, encrypt}
-import fr.maif.daikoku.utils.RequestImplicits.{
-  EnhancedRequestBody,
-  EnhancedRequestHeader
-}
+import fr.maif.daikoku.utils.RequestImplicits.{EnhancedRequestBody, EnhancedRequestHeader}
 import fr.maif.daikoku.utils.future.EnhancedObject
 import fr.maif.daikoku.utils.StringImplicits.BetterString
 import org.apache.pekko.NotUsed
@@ -2938,7 +2920,7 @@ class ApiController(
         env.dataStore.apiRepo
           .forTenant(ctx.tenant.id)
           .findAll()
-          .map(apis => apis.flatMap(_.categories).toSet)
+          .map(apis => apis.filterNot(_.visibility == AdminOnly).flatMap(_.categories).toSet)
           .map(categories => Ok(JsArray(categories.map(JsString.apply).toSeq)))
       }
     }

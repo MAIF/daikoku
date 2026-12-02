@@ -1936,7 +1936,6 @@ object SchemaDefinition {
               resolve = _.value.smallDescription
             ),
             Field("header", OptionType(StringType), resolve = _.value.header),
-            Field("image", OptionType(StringType), resolve = _.value.image),
             Field("description", StringType, resolve = _.value.description),
             Field(
               "currentVersion",

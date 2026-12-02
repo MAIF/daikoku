@@ -155,7 +155,11 @@ const ApiEditorContent = ({ api, ownerTeam, myTeams, subscriptions, pendingSubsc
   const [searchParams] = useSearchParams();
   const queryClient = useQueryClient();
 
-  const tabs = useApiTabs({ api, ownerTeam, plans, myTeams, myKeyCount: subscriptions.length });
+  const myKeyCount = new Set(
+  subscriptions.flatMap(({ keyring }) => ([keyring]))
+).size;
+
+  const tabs = useApiTabs({ api, ownerTeam, plans, myTeams, myKeyCount});
   const activeTab: ApiTab = params.tab === 'labels' ? 'issues' : (params.tab as ApiTab);
 
   const subscribingTeams = myTeams.filter(

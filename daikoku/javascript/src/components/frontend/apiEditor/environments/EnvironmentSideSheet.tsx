@@ -62,7 +62,7 @@ export const EnvironmentSideSheet = ({ api, ownerTeam, plan, creation, initialTa
   const hadCustomQuotas = !!(plan.maxPerSecond || plan.maxPerDay || plan.maxPerMonth);
   const wasPaid = plan.costPerMonth != null || plan.costPerRequest != null;
 
-  const [tab, setTab] = useState<EnvironmentSheetTab>(initialTab ?? 'settings');
+  const [tab, setTab] = useState<EnvironmentSheetTab>(initialTab ?? 'general');
   const [customQuotas, setCustomQuotas] = useState(hadCustomQuotas);
   const [paid, setPaid] = useState(wasPaid);
   const [process, setProcess] = useState<Array<IValidationStep>>(plan.subscriptionProcess);
@@ -288,8 +288,8 @@ export const EnvironmentSideSheet = ({ api, ownerTeam, plan, creation, initialTa
         activeTab={tab}
         onChange={setTab}
         tabs={[
-          { id: 'settings', label: translate('api.editor.environment.tab.settings') },
           { id: 'general', label: translate('api.editor.environment.tab.general') },
+          { id: 'settings', label: translate('api.editor.environment.tab.settings') },
           { id: 'process', label: translate('api.editor.environment.tab.process') },
         ]}
       />

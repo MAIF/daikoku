@@ -1,4 +1,4 @@
-import { useQuery, useQueryClient } from "@tanstack/react-query"
+import { skipToken, useQuery, useQueryClient } from "@tanstack/react-query"
 import { createColumnHelper, RowSelectionState } from "@tanstack/react-table"
 import { MessageCircleMore, MoreVertical } from "lucide-react"
 import { useContext, useMemo, useState } from "react"
@@ -39,10 +39,10 @@ export const ApiList = (props: ApiListProps) => {
   const selectionQueryKey = [
     'api-catalog-selection', tenant._id, connectedUser._id, props.apiGroupId ?? '',
   ]
-  const { data: selectedApis } = useQuery<IApiWithAuthorization[]>({
+  const { data: selectedApis = [] } = useQuery<IApiWithAuthorization[]>({
     queryKey: selectionQueryKey,
     initialData: [],
-    enabled: false,
+    queryFn: skipToken,
     gcTime: Infinity,
   })
   const [rowSelection, setRowSelection] = useState<RowSelectionState>(() =>
