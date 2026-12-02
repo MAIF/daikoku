@@ -3848,9 +3848,7 @@ trait DataStore {
                               case (item, child, step) =>
                                 val nextStep =
                                   if (accepted)
-                                    step.copy(state =
-                                      WorkflowState.Accepted
-                                    )
+                                    step.copy(state = WorkflowState.Accepted)
                                   else
                                     step.copy(
                                       state = WorkflowState.Refused,
@@ -4431,9 +4429,8 @@ trait DataStore {
                                       steps = child.steps.map { step =>
                                         if (step.state.isClosed) step
                                         else
-                                          step.copy(state =
-                                            WorkflowState.Blocked
-                                          )
+                                          step
+                                            .copy(state = WorkflowState.Blocked)
                                       }
                                     )
                                     currentBatch

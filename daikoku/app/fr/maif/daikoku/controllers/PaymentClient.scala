@@ -1035,8 +1035,8 @@ class PaymentClient(
   /** The flat fee is billed in advance, the usage in arrears. A flat fee item
     * moves to the new price at once: the running month is already paid and the
     * next one is charged at the new amount. A usage item waits for a period
-    * that started after its new price was created, or the usage already made
-    * in the running period would be billed at the new price.
+    * that started after its new price was created, or the usage already made in
+    * the running period would be billed at the new price.
     */
   private def swappableNow(outdated: Seq[OutdatedItem])(implicit
       stripeSettings: StripeSettings
@@ -1098,7 +1098,10 @@ class PaymentClient(
       toSwap <-
         if (changes.isEmpty || onDraft)
           EitherT.pure[Future, AppError](Seq.empty[OutdatedItem])
-        else EitherT.liftF[Future, AppError, Seq[OutdatedItem]](swappableNow(changes))
+        else
+          EitherT.liftF[Future, AppError, Seq[OutdatedItem]](
+            swappableNow(changes)
+          )
       swapped <-
         if (toSwap.isEmpty) EitherT.pure[Future, AppError](false)
         else
@@ -1320,7 +1323,8 @@ class PaymentClient(
       plan.paymentSettings,
       subscription.thirdPartySubscriptionInformations
     ) match {
-      case _ if subscription.blockedBy.contains(SubscriptionBlockReason.Ended) =>
+      case _
+          if subscription.blockedBy.contains(SubscriptionBlockReason.Ended) =>
         EitherT.pure[Future, AppError](())
       case (
             Some(p: PaymentSettings.Stripe),

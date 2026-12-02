@@ -2043,7 +2043,8 @@ class GraphQLControllerSpec()
               state = WorkflowState.InProgress,
               step = ValidationStep.Payment(
                 id = "payment",
-                thirdPartyPaymentSettingsId = ThirdPartyPaymentSettingsId("stripe")
+                thirdPartyPaymentSettingsId =
+                  ThirdPartyPaymentSettingsId("stripe")
               )
             )
           ),

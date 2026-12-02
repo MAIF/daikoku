@@ -67,7 +67,8 @@ class ApiTestingCallSpec() extends ApiControllerSpecBase {
   private def callWith(subscription: ApiSubscription) = {
     val session = loginWithBlocking(userAdmin, tenant)
     httpJsonCallBlocking(
-      path = s"/api/teams/${teamOwnerId.value}/testing/${defaultApi.api.id.value}/call",
+      path =
+        s"/api/teams/${teamOwnerId.value}/testing/${defaultApi.api.id.value}/call",
       method = "POST",
       body = Json
         .obj(

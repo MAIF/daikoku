@@ -2707,7 +2707,9 @@ object json {
               },
             enabled = (json \ "enabled").asOpt[Boolean].getOrElse(true),
             metadata = readTextMetadata(json),
-            shell = (json \ "shell").validateOpt(using KeyringShellProvenanceFormat).get
+            shell = (json \ "shell")
+              .validateOpt(using KeyringShellProvenanceFormat)
+              .get
           )
         )
       } recover { case e =>
@@ -4156,8 +4158,8 @@ object json {
       override def reads(json: JsValue): JsResult[ApiSubscriptionBatchDemand] =
         Try {
           val items =
-            (json \ "items").as[Seq[SubscriptionBatchApprovalItem]](
-              using Reads.seq(using SubscriptionBatchApprovalItemFormat)
+            (json \ "items").as[Seq[SubscriptionBatchApprovalItem]](using
+              Reads.seq(using SubscriptionBatchApprovalItemFormat)
             )
           if (items.isEmpty)
             JsError(

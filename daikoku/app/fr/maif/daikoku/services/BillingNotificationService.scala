@@ -13,9 +13,9 @@ import play.api.libs.json.*
 
 import scala.concurrent.{ExecutionContext, Future}
 
-/** Announces to a subscribing team what happens to its subscription: its
-  * price, its end, its blocking by the API producer. Every event reaches the
-  * team administrators, both in their notification list and by mail.
+/** Announces to a subscribing team what happens to its subscription: its price,
+  * its end, its blocking by the API producer. Every event reaches the team
+  * administrators, both in their notification list and by mail.
   */
 class BillingNotificationService {
 
@@ -128,8 +128,8 @@ class BillingNotificationService {
   private def asDay(date: DateTime): String = date.toString("yyyy-MM-dd")
 
   /** A billing event is never worth failing the caller for: a webhook or a
-    * price change must not break because an api, a plan or a team went
-    * missing. Such a case is logged and skipped.
+    * price change must not break because an api, a plan or a team went missing.
+    * Such a case is logged and skipped.
     */
   private def notifySubscribingTeam(
       tenant: Tenant,
@@ -148,7 +148,9 @@ class BillingNotificationService {
         env.dataStore.apiRepo.forTenant(tenant).findById(subscription.api)
       )
       plan <- OptionT(
-        env.dataStore.usagePlanRepo.forTenant(tenant).findById(subscription.plan)
+        env.dataStore.usagePlanRepo
+          .forTenant(tenant)
+          .findById(subscription.plan)
       )
       team <- OptionT(
         env.dataStore.teamRepo.forTenant(tenant).findById(subscription.team)

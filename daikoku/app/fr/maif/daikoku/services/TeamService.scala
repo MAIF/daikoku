@@ -260,9 +260,11 @@ class TeamService(
     val result = action.value.recover {
       case _: java.io.IOException | _: java.util.concurrent.TimeoutException |
           _: jakarta.mail.MessagingException =>
-        Left(AppError.BadRequestError(
-          "Team creation could not contact an external service."
-        ))
+        Left(
+          AppError.BadRequestError(
+            "Team creation could not contact an external service."
+          )
+        )
     }
     EitherT[Future, AppError, A](result.flatMap {
       case Left(error: AppError.EntityConflict) =>
@@ -272,14 +274,18 @@ class TeamService(
           current <- env.dataStore.teamCreationRepo.findById(demand.id)
           _ <- current match {
             case Some(value) if !value.state.isClosed =>
-              env.dataStore.teamCreationRepo.saveIfCurrent(
-                demand,
-                demand.copy(state = WorkflowState.Blocked)
-              ).map {
-                case true => ()
-                case false =>
-                  AppLogger.warn(s"Team creation ${demand.id.value} changed while reporting an error")
-              }
+              env.dataStore.teamCreationRepo
+                .saveIfCurrent(
+                  demand,
+                  demand.copy(state = WorkflowState.Blocked)
+                )
+                .map {
+                  case true => ()
+                  case false =>
+                    AppLogger.warn(
+                      s"Team creation ${demand.id.value} changed while reporting an error"
+                    )
+                }
             case _ => Future.successful(())
           }
           _ = AppLogger.error(
@@ -294,9 +300,13 @@ class TeamService(
           reported <- notifyTeamCreationError(demand, tenant).transform {
             case scala.util.Success(_) => scala.util.Success(Left(failure))
             case scala.util.Failure(_) =>
-              scala.util.Success(Left(AppError.BadRequestError(
-                s"${failure.getErrorMessage()} Administrators could not be notified."
-              )))
+              scala.util.Success(
+                Left(
+                  AppError.BadRequestError(
+                    s"${failure.getErrorMessage()} Administrators could not be notified."
+                  )
+                )
+              )
           }
         } yield reported
       case Right(value) => Future.successful(Right(value))
@@ -322,12 +332,16 @@ class TeamService(
       _ <-
         if (admins.nonEmpty)
           tenant.mailer.send(title, admins.map(_.email), body, tenant)
-        else Future.failed(new IllegalStateException(
-          "Tenant administrators were not found"
-        ))
-    } yield ()).andThen {
-      case scala.util.Failure(error) =>
-        AppLogger.error(s"Could not notify administrators for team creation ${demand.id.value}: ${error.getClass.getSimpleName}")
+        else
+          Future.failed(
+            new IllegalStateException(
+              "Tenant administrators were not found"
+            )
+          )
+    } yield ()).andThen { case scala.util.Failure(error) =>
+      AppLogger.error(
+        s"Could not notify administrators for team creation ${demand.id.value}: ${error.getClass.getSimpleName}"
+      )
     }
   }
 
@@ -382,11 +396,15 @@ class TeamService(
       )
       result <- maybeStep match {
         case Some(step) if step.state == WorkflowState.InProgress =>
-          EitherT.rightT[Future, AppError](Ok(Json.obj("creation" -> "waiting")))
+          EitherT.rightT[Future, AppError](
+            Ok(Json.obj("creation" -> "waiting"))
+          )
         case Some(step) =>
           val startedStep = step.copy(state = WorkflowState.InProgress)
           val started = teamCreation.copy(
-            steps = teamCreation.steps.map(s => if (s.id == step.id) startedStep else s)
+            steps = teamCreation.steps.map(s =>
+              if (s.id == step.id) startedStep else s
+            )
           )
           for {
             _ <- EitherT.cond[Future][AppError, Unit](
@@ -400,13 +418,15 @@ class TeamService(
             )
             next <- step.step match {
               case _: ValidationStep.HttpRequest =>
-                EitherT.liftF[Future, AppError, Option[TeamCreation]](
-                  env.dataStore.teamCreationRepo.findById(demandId)
-                ).flatMap {
-                  case Some(current) if !current.state.isClosed =>
-                    runTeamCreationProcess(demandId, tenant)
-                  case _ => EitherT.rightT[Future, AppError](processed)
-                }
+                EitherT
+                  .liftF[Future, AppError, Option[TeamCreation]](
+                    env.dataStore.teamCreationRepo.findById(demandId)
+                  )
+                  .flatMap {
+                    case Some(current) if !current.state.isClosed =>
+                      runTeamCreationProcess(demandId, tenant)
+                    case _ => EitherT.rightT[Future, AppError](processed)
+                  }
               case _ => EitherT.rightT[Future, AppError](processed)
             }
           } yield next
@@ -452,7 +472,9 @@ class TeamService(
       for {
         values <- EitherT.fromEither[Future](
           customizations.asEither.left.map(_ =>
-            AppError.BadRequestError("HTTP validation response contains invalid team customizations.")
+            AppError.BadRequestError(
+              "HTTP validation response contains invalid team customizations."
+            )
           )
         )
         (metadata, authorizedEntities, permission) = values
@@ -470,15 +492,22 @@ class TeamService(
             TeamCreationAdminReview(
               metadata = mergedMetadata,
               removedMetadataKeys = demand.adminReview
-                .map(_.removedMetadataKeys).getOrElse(Set.empty) -- metadata.keySet,
+                .map(_.removedMetadataKeys)
+                .getOrElse(Set.empty) -- metadata.keySet,
               authorizedOtoroshiEntities =
-                if ((js \ "authorizedOtoroshiEntities").toOption.isDefined) authorizedEntities
-                else demand.adminReview.fold(tenant.defaultAuthorizedOtoroshiEntities)(
-                  _.authorizedOtoroshiEntities
-                ),
-              creationSecurity = permission.orElse(
-                demand.adminReview.flatMap(_.creationSecurity)
-              ).orElse(demand.creationSecurity)
+                if ((js \ "authorizedOtoroshiEntities").toOption.isDefined)
+                  authorizedEntities
+                else
+                  demand.adminReview.fold(
+                    tenant.defaultAuthorizedOtoroshiEntities
+                  )(
+                    _.authorizedOtoroshiEntities
+                  ),
+              creationSecurity = permission
+                .orElse(
+                  demand.adminReview.flatMap(_.creationSecurity)
+                )
+                .orElse(demand.creationSecurity)
             )
           )
         )
@@ -491,12 +520,15 @@ class TeamService(
         Try(
           env.wsClient.url(step.url).withHttpHeaders(step.headers.toSeq*)
         ).toEither.left.map(_ =>
-          AppError.BadRequestError("HTTP validation endpoint configuration is invalid.")
+          AppError.BadRequestError(
+            "HTTP validation endpoint configuration is invalid."
+          )
         )
       )
-      httpResponse <- EitherT.liftF[Future, AppError, play.api.libs.ws.WSResponse](
-        request.post(Json.obj("demand" -> demand.asJson))
-      )
+      httpResponse <- EitherT
+        .liftF[Future, AppError, play.api.libs.ws.WSResponse](
+          request.post(Json.obj("demand" -> demand.asJson))
+        )
       _ <- EitherT.cond[Future][AppError, Unit](
         httpResponse.status >= 200 && httpResponse.status < 300,
         (),
@@ -506,7 +538,9 @@ class TeamService(
       )
       response <- EitherT.fromEither[Future](
         Try(Json.parse(httpResponse.body)).toEither.left.map(_ =>
-          AppError.BadRequestError("HTTP validation response must be valid JSON.")
+          AppError.BadRequestError(
+            "HTTP validation response must be valid JSON."
+          )
         )
       )
       accept <- EitherT.fromOption[Future](
@@ -811,7 +845,8 @@ class TeamService(
         adminReview = demand.adminReview.map(review =>
           review.copy(
             metadata = review.metadata ++ incomingMetadata,
-            removedMetadataKeys = review.removedMetadataKeys -- incomingMetadata.keySet
+            removedMetadataKeys =
+              review.removedMetadataKeys -- incomingMetadata.keySet
           )
         )
       )
@@ -853,9 +888,11 @@ class TeamService(
       result <- runTeamCreationProcess(
         demand.id,
         tenant
-      ).leftMap[AppError](error => AppError.BadRequestError(
-        s"The validation was recorded, but the workflow could not complete: ${error.getErrorMessage()}"
-      ))
+      ).leftMap[AppError](error =>
+        AppError.BadRequestError(
+          s"The validation was recorded, but the workflow could not complete: ${error.getErrorMessage()}"
+        )
+      )
     } yield result
   }
 
@@ -1020,7 +1057,8 @@ class TeamService(
       )
       _ <- validateStep(step, reviewedDemand)
       _ <- EitherT.liftF[Future, AppError, Boolean](
-        env.dataStore.notificationRepo.forTenant(ctx.tenant)
+        env.dataStore.notificationRepo
+          .forTenant(ctx.tenant)
           .save(notification.copy(status = NotificationStatus.Accepted()))
       )
       _ <- runTeamCreationProcess(demand.id, ctx.tenant).leftMap[AppError](error =>

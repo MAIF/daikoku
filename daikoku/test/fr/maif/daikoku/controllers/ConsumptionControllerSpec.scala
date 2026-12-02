@@ -235,9 +235,14 @@ class ConsumptionControllerSpec()
       resp.status mustBe 200
 
       val exposedConsumptions = resp.json.as[JsArray].value
-      exposedConsumptions.map(c => (c \ "hits").as[Long]) mustBe Seq(1000L, 400L)
-      (exposedConsumptions.head \ "apiName").as[String] mustBe defaultApi.api.name
-      (exposedConsumptions.head \ "teamName").as[String] mustBe teamConsumer.name
+      exposedConsumptions.map(c => (c \ "hits").as[Long]) mustBe Seq(
+        1000L,
+        400L
+      )
+      (exposedConsumptions.head \ "apiName")
+        .as[String] mustBe defaultApi.api.name
+      (exposedConsumptions.head \ "teamName")
+        .as[String] mustBe teamConsumer.name
     }
 
     "get team billings" in {

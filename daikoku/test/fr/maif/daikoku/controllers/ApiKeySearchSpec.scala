@@ -152,7 +152,10 @@ class ApiKeySearchSpec()
     "find every api key of the tenant for a daikoku admin" in {
       setupSearchEnv()
 
-      searchedSubscriptions(daikokuAdmin, "debugging") must contain theSameElementsAs Seq(
+      searchedSubscriptions(
+        daikokuAdmin,
+        "debugging"
+      ) must contain theSameElementsAs Seq(
         consumerSubscription.id.value,
         strangerSubscription.id.value
       )
@@ -216,11 +219,17 @@ class ApiKeySearchSpec()
     "find an api key by its clear client credentials" in {
       setupSearchEnv()
 
-      searchedSubscriptions(user, "consumer-client-id:consumer-secret") mustBe Seq(
+      searchedSubscriptions(
+        user,
+        "consumer-client-id:consumer-secret"
+      ) mustBe Seq(
         consumerSubscription.id.value
       )
 
-      searchedSubscriptions(user, "consumer-client-id:wrong-secret") mustBe empty
+      searchedSubscriptions(
+        user,
+        "consumer-client-id:wrong-secret"
+      ) mustBe empty
     }
 
     "find an api key by its bearer token" in {

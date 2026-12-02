@@ -574,7 +574,8 @@ class StripeBillingSpec()
       implicit val session: UserSession =
         loginWithBlocking(userAdmin, stripeTenant)
       val abandoned = httpJsonCallBlocking(
-        path = cancelUrl.substring(cancelUrl.indexOf("/api/subscription/_abort"))
+        path =
+          cancelUrl.substring(cancelUrl.indexOf("/api/subscription/_abort"))
       )(using stripeTenant, session)
 
       abandoned.status mustBe 303
@@ -583,9 +584,11 @@ class StripeBillingSpec()
         s"/informations?message=subscription-payment-canceled&team=${teamConsumerId.value}&demand="
       )
 
-      val demandId = location.substring(location.indexOf("&demand=") + "&demand=".length)
+      val demandId =
+        location.substring(location.indexOf("&demand=") + "&demand=".length)
       val demand = httpJsonCallBlocking(
-        path = s"/api/subscription/team/${teamConsumerId.value}/demands/$demandId"
+        path =
+          s"/api/subscription/team/${teamConsumerId.value}/demands/$demandId"
       )(using stripeTenant, session)
       withClue(demand.body) { demand.status mustBe 200 }
       (demand.json \ "state").as[String] mustBe "inProgress"
@@ -1097,7 +1100,9 @@ class StripeBillingSpec()
       pricePlan(Json.obj()).status mustBe 400
       pricePlan(
         Json.obj(
-          "paymentSettings" -> Json.obj("thirdPartyPaymentSettingsId" -> "unknown")
+          "paymentSettings" -> Json.obj(
+            "thirdPartyPaymentSettingsId" -> "unknown"
+          )
         )
       ).status mustBe 400
 
@@ -1164,7 +1169,9 @@ class StripeBillingSpec()
     "keep the included requests within the monthly limit" in {
       setupTenantWithStripeAccount()
       stubOtoroshi(hits = 0)
-      saveProducerPlan(producerPlan() ++ Json.obj("maxPerMonth" -> 500)).status mustBe 200
+      saveProducerPlan(
+        producerPlan() ++ Json.obj("maxPerMonth" -> 500)
+      ).status mustBe 200
 
       implicit val session: UserSession =
         loginWithBlocking(userAdmin, stripeTenant)
@@ -1198,7 +1205,8 @@ class StripeBillingSpec()
       stubOtoroshi(hits = 0)
       makePlanPayable()
 
-      val raised = saveProducerPlan(producerPlan() ++ Json.obj("costPerMonth" -> 42))
+      val raised =
+        saveProducerPlan(producerPlan() ++ Json.obj("costPerMonth" -> 42))
       withClue(raised.body) { raised.status mustBe 200 }
 
       formBodies("/v1/prices/price_test123").map(_.get("active")) mustBe Seq(
@@ -1211,7 +1219,8 @@ class StripeBillingSpec()
     "keep the previous prices while a team is subscribed" in {
       subscribeAndPay()
 
-      val raised = saveProducerPlan(producerPlan() ++ Json.obj("costPerMonth" -> 42))
+      val raised =
+        saveProducerPlan(producerPlan() ++ Json.obj("costPerMonth" -> 42))
       withClue(raised.body) { raised.status mustBe 200 }
 
       requestsTo("/v1/prices/price_test123") mustBe empty
@@ -1268,7 +1277,8 @@ class StripeBillingSpec()
         subscriptionOnFormerPrices(periodStart = newPriceCreatedAt - oneDay)
       )
 
-      val raised = saveProducerPlan(producerPlan() ++ Json.obj("costPerMonth" -> 42))
+      val raised =
+        saveProducerPlan(producerPlan() ++ Json.obj("costPerMonth" -> 42))
       withClue(raised.body) { raised.status mustBe 200 }
 
       val swaps = priceSwaps()

@@ -80,6 +80,52 @@ class OtoroshiSynchronizerJobSpec
   ): Map[String, String] =
     (getApikey(clientId) \ "metadata").as[JsObject].as[Map[String, String]]
 
+  private def testing(
+      settings: OtoroshiSettingsId,
+      entities: AuthorizedEntities,
+      clientId: String
+  ): Testing =
+    Testing(
+      enabled = true,
+      auth = TestingAuth.ApiKey,
+      username = Some(clientId),
+      config = Some(
+        TestingConfig(
+          otoroshiSettings = settings,
+          authorizedEntities = entities,
+          clientName = s"testing-$clientId",
+          tag = "testing",
+          customMetadata = None,
+          customMaxPerSecond = None,
+          customMaxPerDay = None,
+          customMaxPerMonth = None,
+          customReadOnly = None
+        )
+      )
+    )
+
+  private def createOtoroshiKey(
+      settings: OtoroshiSettings,
+      key: ActualOtoroshiApiKey
+  ): Unit =
+    Await
+      .result(
+        daikokuComponents.otoroshiClient.createApiKey(key)(using settings),
+        10.seconds
+      )
+      .fold(error => fail(error.getErrorMessage()), _ => ())
+
+  private def getOtoroshiKey(
+      settings: OtoroshiSettings,
+      clientId: String
+  ): ActualOtoroshiApiKey =
+    Await
+      .result(
+        daikokuComponents.otoroshiClient.getApikey(clientId)(using settings),
+        10.seconds
+      )
+      .fold(error => fail(error.getErrorMessage()), identity)
+
   "OtoroshiSynchronizerJob" should {
     "create a missing Otoroshi apikey from its active subscription" in {
       val plan = UsagePlan(
@@ -1079,6 +1125,386 @@ class OtoroshiSynchronizerJobSpec
         getApkMetadataFromOtoroshi(keyring.apiKey.clientId)
       metadata.getOrElse("team", "") mustBe teamConsumer.name
 
+    }
+
+    "migrate matching service refs for plans, testing configs, and teams without updating testing keys" in {
+      val migratedTenant = containerizedTenant
+      val settings = migratedTenant.otoroshiSettings.head
+      val serviceId = OtoroshiServiceId(parentRouteId)
+      val routeId = OtoroshiRouteId(parentRouteId)
+      val serviceOnly = AuthorizedEntities(services = Set(serviceId))
+      val serviceAndRoute =
+        AuthorizedEntities(services = Set(serviceId), routes = Set(routeId))
+      val routeOnly = AuthorizedEntities(routes = Set(routeId))
+      val witnessServices =
+        AuthorizedEntities(services = Set(serviceId, OtoroshiServiceId(childRouteId)))
+      val witnessRoutes =
+        AuthorizedEntities(routes = Set(routeId, OtoroshiRouteId(childRouteId)))
+      val witnessPlanId = UsagePlanId("service-route-witness")
+      val matchingPlanId = UsagePlanId("service-route-matching")
+      val otherSettingsId = OtoroshiSettingsId("other-settings")
+      val teamGrant = TeamAuthorizedEntities(settings.id, serviceAndRoute)
+      val otherSettingsGrant = TeamAuthorizedEntities(otherSettingsId, serviceOnly)
+      val ownerWithGrants = teamOwner.copy(
+        authorizedOtoroshiEntities = Some(Seq(teamGrant, otherSettingsGrant))
+      )
+      val otherTenantTeam = ownerWithGrants.copy(
+        id = TeamId("service-route-other-tenant-team"),
+        tenant = tenant2.id
+      )
+      val witnessPlan = UsagePlan(
+        id = witnessPlanId,
+        tenant = tenant.id,
+        customName = "service-route-witness",
+        customDescription = None,
+        otoroshiTarget = Some(
+          OtoroshiTarget(settings.id, Some(witnessServices))
+        ),
+        allowMultipleKeys = Some(false),
+        subscriptionProcess = SubscriptionProcess(),
+        integrationProcess = IntegrationProcess.ApiKey,
+        autoRotation = Some(false)
+      )
+      val matchingPlan = witnessPlan.copy(
+        id = matchingPlanId,
+        customName = "service-route-matching",
+        otoroshiTarget =
+          Some(OtoroshiTarget(settings.id, Some(serviceAndRoute)))
+      )
+      val otherSettingsPlan = witnessPlan.copy(
+        id = UsagePlanId("service-route-other-settings"),
+        customName = "service-route-other-settings",
+        otoroshiTarget =
+          Some(OtoroshiTarget(otherSettingsId, Some(serviceOnly)))
+      )
+      val witnessApi = defaultApi.api.copy(
+        id = ApiId("service-route-witness-api"),
+        name = "service route witness",
+        team = teamOwnerId,
+        possibleUsagePlans = Seq(witnessPlanId),
+        defaultUsagePlan = Some(witnessPlanId),
+        testing = Some(testing(settings.id, serviceAndRoute, "testing-valid"))
+      )
+      val matchingApi = defaultApi.api.copy(
+        id = ApiId("service-route-matching-api"),
+        name = "service route matching",
+        team = teamOwnerId,
+        testing = Some(testing(settings.id, serviceOnly, "testing-missing"))
+      )
+      val otherSettingsApi = defaultApi.api.copy(
+        id = ApiId("service-route-other-settings-api"),
+        name = "service route other settings",
+        team = teamOwnerId,
+        testing = Some(testing(otherSettingsId, serviceOnly, "testing-other"))
+      )
+      val keyring = Keyring(
+        id = KeyringId("service-route-witness-keyring"),
+        tenant = tenant.id,
+        team = teamConsumerId,
+        apiKey = OtoroshiApiKey(
+          clientName = "service-route-witness",
+          clientId = "service-route-witness-key",
+          clientSecret = "service-route-witness-secret"
+        ),
+        otoroshiSettings = KeyringOtoroshiBinding.Otoroshi(settings.id),
+        createdAt = DateTime.now(),
+        customName = "service-route-witness",
+        integrationToken = "service-route-witness"
+      )
+      val subscription = ApiSubscription(
+        id = ApiSubscriptionId("service-route-witness-subscription"),
+        tenant = tenant.id,
+        keyring = keyring.id,
+        plan = witnessPlanId,
+        createdAt = DateTime.now(),
+        team = teamConsumerId,
+        api = witnessApi.id,
+        by = user.id,
+        customName = Some("service route witness")
+      )
+
+      setupEnvBlocking(
+        tenants = Seq(migratedTenant, tenant2),
+        users = Seq(tenantAdmin, userAdmin, user),
+        teams = Seq(defaultAdminTeam, ownerWithGrants, teamConsumer, otherTenantTeam),
+        apis = Seq(witnessApi, matchingApi, otherSettingsApi),
+        usagePlans = Seq(witnessPlan, matchingPlan, otherSettingsPlan),
+        subscriptions = Seq(subscription),
+        keyrings = Seq(keyring)
+      )
+
+      createOtoroshiKey(
+        settings,
+        ActualOtoroshiApiKey(
+          clientId = keyring.apiKey.clientId,
+          clientSecret = keyring.apiKey.clientSecret,
+          clientName = keyring.apiKey.clientName,
+          authorizedEntities = witnessRoutes,
+          throttlingQuota = 1L,
+          rotation = None
+        )
+      )
+      createOtoroshiKey(
+        settings,
+        ActualOtoroshiApiKey(
+          clientId = "testing-valid",
+          clientSecret = "testing-valid-secret",
+          clientName = "testing-valid",
+          authorizedEntities = serviceAndRoute,
+          rotation = None
+        )
+      )
+
+      triggerSyncJob(loginWithBlocking(userAdmin, tenant))
+
+      val migratedWitnessPlan = Await
+        .result(
+          daikokuComponents.env.dataStore.usagePlanRepo
+            .forTenant(tenant)
+            .findById(witnessPlanId),
+          10.seconds
+        )
+        .get
+      val migratedMatchingPlan = Await
+        .result(
+          daikokuComponents.env.dataStore.usagePlanRepo
+            .forTenant(tenant)
+            .findById(matchingPlanId),
+          10.seconds
+        )
+        .get
+      migratedWitnessPlan.otoroshiTarget.get.authorizedEntities.get mustBe
+        witnessRoutes
+      migratedMatchingPlan.otoroshiTarget.get.authorizedEntities.get mustBe
+        routeOnly
+      Await
+        .result(
+          daikokuComponents.env.dataStore.usagePlanRepo
+            .forTenant(tenant)
+            .findById(otherSettingsPlan.id),
+          10.seconds
+        )
+        .get
+        .otoroshiTarget
+        .get
+        .authorizedEntities
+        .get mustBe serviceOnly
+
+      val migratedWitnessApi = Await
+        .result(
+          daikokuComponents.env.dataStore.apiRepo
+            .forTenant(tenant)
+            .findById(witnessApi.id),
+          10.seconds
+        )
+        .get
+      val migratedMatchingApi = Await
+        .result(
+          daikokuComponents.env.dataStore.apiRepo
+            .forTenant(tenant)
+            .findById(matchingApi.id),
+          10.seconds
+        )
+        .get
+      val unchangedOtherSettingsApi = Await
+        .result(
+          daikokuComponents.env.dataStore.apiRepo
+            .forTenant(tenant)
+            .findById(otherSettingsApi.id),
+          10.seconds
+        )
+        .get
+      migratedWitnessApi.testing.get.config.get.authorizedEntities mustBe
+        routeOnly
+      migratedMatchingApi.testing.get.config.get.authorizedEntities mustBe
+        routeOnly
+      unchangedOtherSettingsApi.testing.get.config.get.authorizedEntities mustBe
+        serviceOnly
+
+      val teamRepo = daikokuComponents.env.dataStore.teamRepo
+      val migratedOwner = Await.result(
+        teamRepo.forTenant(tenant).findById(ownerWithGrants.id),
+        10.seconds
+      ).get
+      migratedOwner.authorizedOtoroshiEntities mustBe Some(
+        Seq(teamGrant.copy(authorizedEntities = routeOnly), otherSettingsGrant)
+      )
+      val unchangedOtherTenantTeam = Await.result(
+        teamRepo.forTenant(tenant2).findById(otherTenantTeam.id),
+        10.seconds
+      ).get
+      unchangedOtherTenantTeam.authorizedOtoroshiEntities mustBe
+        otherTenantTeam.authorizedOtoroshiEntities
+
+      getOtoroshiKey(settings, "testing-valid").authorizedEntities mustBe
+        serviceAndRoute
+      getOtoroshiKey(
+        settings,
+        keyring.apiKey.clientId
+      ).authorizedEntities mustBe
+        witnessRoutes
+
+      val jobInfo = Await.result(
+        daikokuComponents.env.dataStore.JobInformationRepo
+          .forTenant(tenant.id)
+          .findById(
+            DatastoreId(
+              s"${JobName.ApiKeySynchronization.value}-${tenant.id.value}"
+            )
+          ),
+        10.seconds
+      )
+      jobInfo.map(_.status) mustBe Some(JobStatus.Completed)
+    }
+
+    "not migrate when the current key has both refs or no same-id route" in {
+      val migratedTenant = containerizedTenant
+      val settings = migratedTenant.otoroshiSettings.head
+      val firstService = OtoroshiServiceId(parentRouteId)
+      val firstRoute = OtoroshiRouteId(parentRouteId)
+      val otherService = OtoroshiServiceId(childRouteId)
+      val otherRoute = OtoroshiRouteId(otherRouteId)
+      val firstPlan = UsagePlan(
+        id = UsagePlanId("service-route-both-plan"),
+        tenant = tenant.id,
+        customName = "service-route-both",
+        customDescription = None,
+        otoroshiTarget = Some(
+          OtoroshiTarget(
+            settings.id,
+            Some(AuthorizedEntities(services = Set(firstService)))
+          )
+        ),
+        allowMultipleKeys = Some(false),
+        subscriptionProcess = SubscriptionProcess(),
+        integrationProcess = IntegrationProcess.ApiKey,
+        autoRotation = Some(false)
+      )
+      val secondPlan = firstPlan.copy(
+        id = UsagePlanId("service-route-no-match-plan"),
+        customName = "service-route-no-match",
+        otoroshiTarget = Some(
+          OtoroshiTarget(
+            settings.id,
+            Some(AuthorizedEntities(services = Set(otherService)))
+          )
+        )
+      )
+      val firstApi = defaultApi.api.copy(
+        id = ApiId("service-route-both-api"),
+        name = "service route both",
+        team = teamOwnerId,
+        possibleUsagePlans = Seq(firstPlan.id),
+        defaultUsagePlan = Some(firstPlan.id)
+      )
+      val secondApi = defaultApi.api.copy(
+        id = ApiId("service-route-no-match-api"),
+        name = "service route no match",
+        team = teamOwnerId,
+        possibleUsagePlans = Seq(secondPlan.id),
+        defaultUsagePlan = Some(secondPlan.id)
+      )
+      val firstKeyring = Keyring(
+        id = KeyringId("service-route-both-keyring"),
+        tenant = tenant.id,
+        team = teamConsumerId,
+        apiKey = OtoroshiApiKey("both", "service-route-both-key", "secret"),
+        otoroshiSettings = KeyringOtoroshiBinding.Otoroshi(settings.id),
+        createdAt = DateTime.now(),
+        customName = "both",
+        integrationToken = "both"
+      )
+      val secondKeyring = firstKeyring.copy(
+        id = KeyringId("service-route-no-match-keyring"),
+        apiKey =
+          OtoroshiApiKey("no-match", "service-route-no-match-key", "secret"),
+        customName = "no-match",
+        integrationToken = "no-match"
+      )
+      val firstSubscription = ApiSubscription(
+        id = ApiSubscriptionId("service-route-both-subscription"),
+        tenant = tenant.id,
+        keyring = firstKeyring.id,
+        plan = firstPlan.id,
+        createdAt = DateTime.now(),
+        team = teamConsumerId,
+        api = firstApi.id,
+        by = user.id,
+        customName = Some("both")
+      )
+      val secondSubscription = firstSubscription.copy(
+        id = ApiSubscriptionId("service-route-no-match-subscription"),
+        keyring = secondKeyring.id,
+        plan = secondPlan.id,
+        api = secondApi.id,
+        customName = Some("no-match")
+      )
+
+      setupEnvBlocking(
+        tenants = Seq(migratedTenant),
+        users = Seq(tenantAdmin, userAdmin, user),
+        teams = Seq(defaultAdminTeam, teamOwner, teamConsumer),
+        apis = Seq(firstApi, secondApi),
+        usagePlans = Seq(firstPlan, secondPlan),
+        subscriptions = Seq(firstSubscription, secondSubscription),
+        keyrings = Seq(firstKeyring, secondKeyring)
+      )
+      createOtoroshiKey(
+        settings,
+        ActualOtoroshiApiKey(
+          clientId = firstKeyring.apiKey.clientId,
+          clientSecret = firstKeyring.apiKey.clientSecret,
+          clientName = firstKeyring.apiKey.clientName,
+          authorizedEntities = AuthorizedEntities(
+            services = Set(firstService),
+            routes = Set(firstRoute)
+          ),
+          rotation = None
+        )
+      )
+      createOtoroshiKey(
+        settings,
+        ActualOtoroshiApiKey(
+          clientId = secondKeyring.apiKey.clientId,
+          clientSecret = secondKeyring.apiKey.clientSecret,
+          clientName = secondKeyring.apiKey.clientName,
+          authorizedEntities = AuthorizedEntities(routes = Set(otherRoute)),
+          rotation = None
+        )
+      )
+
+      triggerSyncJob(loginWithBlocking(userAdmin, tenant))
+
+      Await
+        .result(
+          daikokuComponents.env.dataStore.usagePlanRepo
+            .forTenant(tenant)
+            .findById(firstPlan.id),
+          10.seconds
+        )
+        .get
+        .otoroshiTarget
+        .get
+        .authorizedEntities
+        .get
+        .services must contain(
+        firstService
+      )
+      Await
+        .result(
+          daikokuComponents.env.dataStore.usagePlanRepo
+            .forTenant(tenant)
+            .findById(secondPlan.id),
+          10.seconds
+        )
+        .get
+        .otoroshiTarget
+        .get
+        .authorizedEntities
+        .get
+        .services must contain(
+        otherService
+      )
     }
   }
 }

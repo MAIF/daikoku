@@ -75,7 +75,6 @@ case class OtoroshiService(
   def asJson: JsValue = json.OtoroshiServiceFormat.writes(this)
 }
 
-
 case class SubscriptionProcess(
     steps: Seq[ValidationStep] = Seq.empty
 ) extends CanJson[SubscriptionProcess] {

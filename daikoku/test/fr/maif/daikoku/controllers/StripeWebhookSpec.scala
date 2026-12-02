@@ -281,7 +281,10 @@ class StripeWebhookSpec()
       deliver(
         stripeTenant,
         delivery,
-        stripeSignature(body, at = System.currentTimeMillis() / 1000 - 3600).some
+        stripeSignature(
+          body,
+          at = System.currentTimeMillis() / 1000 - 3600
+        ).some
       ).status mustBe 400
       deliver(stripeTenant, delivery, "t=abc,v1=nope".some).status mustBe 400
       notifications(stripeTenant) mustBe empty
@@ -431,7 +434,8 @@ class StripeWebhookSpec()
       // the item was updated in place: a second one would have Stripe bill the
       // monthly amount twice
       items.size mustBe 1
-      (items.head \ "price" \ "id").as[String] mustBe renewed.priceIds.basePriceId
+      (items.head \ "price" \ "id")
+        .as[String] mustBe renewed.priceIds.basePriceId
 
       cleanUp(stripeTenant, renewed, customerId)
     }

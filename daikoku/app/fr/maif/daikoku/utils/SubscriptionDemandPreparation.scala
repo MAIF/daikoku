@@ -11,7 +11,8 @@ object SubscriptionDemandPreparation {
   ): Either[AppError, SubscriptionDemand] = {
     for {
       _ <- batch.validateSelection()
-      item <- batch.items.find(_.id == itemId)
+      item <- batch.items
+        .find(_.id == itemId)
         .toRight(AppError.EntityNotFound("Subscription batch item"))
       _ <- Either.cond(
         item.state == SubscriptionBatchItemState.Pending && item.demand.isEmpty,
@@ -23,10 +24,17 @@ object SubscriptionDemandPreparation {
           Right((keyring, Option.empty[String]))
         case SubscriptionBatchKeyringChoice.New(creationId) =>
           for {
-            creation <- batch.newKeyrings.find(_.id == creationId)
-              .toRight(AppError.EntityNotFound("Subscription batch keyring creation"))
+            creation <- batch.newKeyrings
+              .find(_.id == creationId)
+              .toRight(
+                AppError.EntityNotFound("Subscription batch keyring creation")
+              )
             keyring <- creation.keyring
-              .toRight(AppError.EntityConflict("Subscription batch keyring is not ready"))
+              .toRight(
+                AppError.EntityConflict(
+                  "Subscription batch keyring is not ready"
+                )
+              )
           } yield (keyring, Some(creation.customName))
       }
     } yield prepare(
@@ -47,7 +55,9 @@ object SubscriptionDemandPreparation {
     )
   }
 
-  /** Prepare a new demand only; never rebuild the steps of a progressing demand. */
+  /** Prepare a new demand only; never rebuild the steps of a progressing
+    * demand.
+    */
   def prepare(
       demand: SubscriptionDemand,
       process: SubscriptionProcess
@@ -68,7 +78,7 @@ object SubscriptionDemandPreparation {
           id = WorkflowStepId(IdGenerator.token),
           state = step match {
             case _: ValidationStep.Form => WorkflowState.Accepted
-            case _                     => WorkflowState.Waiting
+            case _                      => WorkflowState.Waiting
           },
           step = step
         )

@@ -5,9 +5,9 @@ import java.security.MessageDigest
 import javax.crypto.Mac
 import javax.crypto.spec.SecretKeySpec
 
-/** Checks the `Stripe-Signature` header of a webhook delivery:
-  * `t=<unix seconds>,v1=<hex hmac>`, the HMAC-SHA256 of `<t>.<raw body>`
-  * keyed with the endpoint secret.
+/** Checks the `Stripe-Signature` header of a webhook delivery: `t=<unix
+  * seconds>,v1=<hex hmac>`, the HMAC-SHA256 of `<t>.<raw body>` keyed with the
+  * endpoint secret.
   *
   * Manual verification as described by Stripe:
   * https://docs.stripe.com/webhooks?verify=verify-manually#verify-manually
@@ -39,7 +39,8 @@ object StripeSignature {
           case idx => Some(field.take(idx) -> field.drop(idx + 1))
         }
       )
-    val timestamp = fields.collectFirst { case ("t", value) => value }
+    val timestamp = fields
+      .collectFirst { case ("t", value) => value }
       .flatMap(_.toLongOption)
     val signatures = fields.collect { case ("v1", value) => value }
 

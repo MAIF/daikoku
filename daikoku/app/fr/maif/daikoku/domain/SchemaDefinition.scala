@@ -3407,9 +3407,10 @@ object SchemaDefinition {
         Field(
           "creationSecurity",
           OptionType(BooleanType),
-          resolve = ctx => ctx.value.adminReview
-            .flatMap(_.creationSecurity)
-            .orElse(ctx.value.creationSecurity)
+          resolve = ctx =>
+            ctx.value.adminReview
+              .flatMap(_.creationSecurity)
+              .orElse(ctx.value.creationSecurity)
         )
       ),
       ReplaceField(

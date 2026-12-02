@@ -823,7 +823,9 @@ class OtoroshiSettingsController(
   private def canSeeApi(api: Api, myTeams: Seq[Team], user: User): Boolean =
     api.visibility == ApiVisibility.Public ||
       user.isDaikokuAdmin ||
-      myTeams.exists(team => team.id == api.team || api.authorizedTeams.contains(team.id))
+      myTeams.exists(team =>
+        team.id == api.team || api.authorizedTeams.contains(team.id)
+      )
 
   private def resolveCredentials(
       ctx: DaikokuActionContext[JsValue],

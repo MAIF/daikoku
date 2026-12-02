@@ -50,12 +50,14 @@ class SubscriptionUtilSpec extends PlaySpec {
       val processes = Seq(
         SubscriptionProcess(),
         SubscriptionProcess(Seq(form, admin, email, http)),
-        SubscriptionProcess(Seq(
-          form,
-          admin.copy(team = TeamId("producer-b")),
-          email,
-          http
-        ))
+        SubscriptionProcess(
+          Seq(
+            form,
+            admin.copy(team = TeamId("producer-b")),
+            email,
+            http
+          )
+        )
       )
 
       processes.permutations.foreach { selection =>
@@ -67,12 +69,14 @@ class SubscriptionUtilSpec extends PlaySpec {
       val processes = Seq(
         SubscriptionProcess(Seq(form, admin, email, http)),
         SubscriptionProcess(),
-        SubscriptionProcess(Seq(
-          form,
-          admin,
-          email,
-          http.copy(url = "https://example.com/other")
-        ))
+        SubscriptionProcess(
+          Seq(
+            form,
+            admin,
+            email,
+            http.copy(url = "https://example.com/other")
+          )
+        )
       )
 
       processes.permutations.foreach { selection =>
@@ -81,15 +85,21 @@ class SubscriptionUtilSpec extends PlaySpec {
     }
 
     "reject different forms even when the approver teams differ" in {
-      SubscriptionUtil.areBatchProcessesCompatible(Seq(
-        SubscriptionProcess(Seq(form, admin)),
-        SubscriptionProcess(Seq(
-          form.copy(schema = Some(
-            Json.obj("reason" -> Json.obj("type" -> "number"))
-          )),
-          admin.copy(team = TeamId("producer-b"))
-        ))
-      )) mustBe false
+      SubscriptionUtil.areBatchProcessesCompatible(
+        Seq(
+          SubscriptionProcess(Seq(form, admin)),
+          SubscriptionProcess(
+            Seq(
+              form.copy(schema =
+                Some(
+                  Json.obj("reason" -> Json.obj("type" -> "number"))
+                )
+              ),
+              admin.copy(team = TeamId("producer-b"))
+            )
+          )
+        )
+      ) mustBe false
     }
   }
 
@@ -131,14 +141,22 @@ class SubscriptionUtilSpec extends PlaySpec {
     }
 
     "normalize nested JSON object key order" in {
-      val first = form.copy(schema = Some(Json.obj(
-        "reason" -> Json.obj("type" -> "string", "label" -> "Reason"),
-        "details" -> Json.obj("type" -> "string")
-      )))
-      val second = form.copy(schema = Some(Json.obj(
-        "details" -> Json.obj("type" -> "string"),
-        "reason" -> Json.obj("label" -> "Reason", "type" -> "string")
-      )))
+      val first = form.copy(schema =
+        Some(
+          Json.obj(
+            "reason" -> Json.obj("type" -> "string", "label" -> "Reason"),
+            "details" -> Json.obj("type" -> "string")
+          )
+        )
+      )
+      val second = form.copy(schema =
+        Some(
+          Json.obj(
+            "details" -> Json.obj("type" -> "string"),
+            "reason" -> Json.obj("label" -> "Reason", "type" -> "string")
+          )
+        )
+      )
 
       SubscriptionUtil.batchProcessChecksum(Seq(first)) mustBe
         SubscriptionUtil.batchProcessChecksum(Seq(second))
@@ -146,9 +164,11 @@ class SubscriptionUtilSpec extends PlaySpec {
 
     "keep every meaningful form setting significant" in {
       val changes = Seq(
-        form.copy(schema = Some(
-          Json.obj("reason" -> Json.obj("type" -> "number"))
-        )),
+        form.copy(schema =
+          Some(
+            Json.obj("reason" -> Json.obj("type" -> "number"))
+          )
+        ),
         form.copy(formatter = Some("Reason: [[reason]]")),
         form.copy(formKeysToMetadata = Some(Seq.empty)),
         form.copy(info = Some("Additional instructions"))
@@ -178,9 +198,8 @@ class SubscriptionUtilSpec extends PlaySpec {
       SubscriptionUtil.batchProcessChecksum(Seq(admin, email)) must not be
         SubscriptionUtil.batchProcessChecksum(Seq(email, admin))
 
-      val first = email.copy(emails =
-        Seq("legal@example.com", "finance@example.com")
-      )
+      val first =
+        email.copy(emails = Seq("legal@example.com", "finance@example.com"))
       val second = first.copy(emails = first.emails.reverse)
       SubscriptionUtil.batchProcessChecksum(Seq(first)) must not be
         SubscriptionUtil.batchProcessChecksum(Seq(second))
@@ -198,10 +217,12 @@ class SubscriptionUtilSpec extends PlaySpec {
 
     "expose both signatures without changing classic compatibility" in {
       val first = SubscriptionProcess(Seq(form, admin))
-      val second = SubscriptionProcess(Seq(
-        form,
-        admin.copy(team = TeamId("producer-b"))
-      ))
+      val second = SubscriptionProcess(
+        Seq(
+          form,
+          admin.copy(team = TeamId("producer-b"))
+        )
+      )
 
       first.batchChecksum mustBe
         SubscriptionUtil.batchProcessChecksum(first.steps)

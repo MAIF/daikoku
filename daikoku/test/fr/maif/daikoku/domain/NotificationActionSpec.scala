@@ -69,7 +69,9 @@ class NotificationActionSpec extends PlaySpec {
 
     "read a price change without a per-request cost" in {
       val written =
-        NotificationActionFormat.writes(priceChange).as[JsObject] - "costPerRequest"
+        NotificationActionFormat
+          .writes(priceChange)
+          .as[JsObject] - "costPerRequest"
 
       NotificationActionFormat.reads(written) mustBe JsSuccess(
         priceChange.copy(costPerRequest = None)

@@ -176,21 +176,23 @@ class UsagePlanService(
           if amountsChanged(oldPlan, newPlan) =>
         for {
           renewed <- paymentClient.renewStripePrices(tenant, newPlan, settings)
-          subscriptions <- EitherT.liftF[Future, AppError, Seq[ApiSubscription]](
-            env.dataStore.apiSubscriptionRepo
-              .findByApiAndPlan(tenant.id, api.id, newPlan.id)
-          )
-          openDemands <- EitherT.liftF[Future, AppError, Seq[SubscriptionDemand]](
-            env.dataStore.subscriptionDemandRepo.findByStates(
-              tenant.id,
-              Seq(
-                WorkflowState.InProgress,
-                WorkflowState.Waiting,
-                WorkflowState.Blocked
-              ),
-              plan = newPlan.id.some
+          subscriptions <- EitherT
+            .liftF[Future, AppError, Seq[ApiSubscription]](
+              env.dataStore.apiSubscriptionRepo
+                .findByApiAndPlan(tenant.id, api.id, newPlan.id)
             )
-          )
+          openDemands <- EitherT
+            .liftF[Future, AppError, Seq[SubscriptionDemand]](
+              env.dataStore.subscriptionDemandRepo.findByStates(
+                tenant.id,
+                Seq(
+                  WorkflowState.InProgress,
+                  WorkflowState.Waiting,
+                  WorkflowState.Blocked
+                ),
+                plan = newPlan.id.some
+              )
+            )
           _ <-
             if (subscriptions.isEmpty && openDemands.isEmpty) {
               paymentClient.retireStripePrices(tenant, settings)
@@ -229,16 +231,22 @@ class UsagePlanService(
                 .filterNot(_.blockedBy.contains(SubscriptionBlockReason.Ended))
                 .map(subscription =>
                   paymentClient
-                    .applyPlanPricesToSubscription(tenant, subscription, updatedPlan)
+                    .applyPlanPricesToSubscription(
+                      tenant,
+                      subscription,
+                      updatedPlan
+                    )
                     .value
                     .map(_.left.map(_.getErrorMessage()))
                     .recover { case error => Left(error.getMessage) }
                     // the nightly reconciliation moves it on its next pass
-                    .map(_.left.foreach(message =>
-                      AppLogger.error(
-                        s"[stripe] subscription ${subscription.id.value} not moved onto the new prices: $message"
+                    .map(
+                      _.left.foreach(message =>
+                        AppLogger.error(
+                          s"[stripe] subscription ${subscription.id.value} not moved onto the new prices: $message"
+                        )
                       )
-                    ))
+                    )
                 )
             )
           )
@@ -286,8 +294,8 @@ class UsagePlanService(
       oldPlan: UsagePlan,
       newPlan: UsagePlan
   ): EitherT[Future, AppError, UsagePlan] = {
-    //payment settings carry the Stripe ids, they are never edited by hand: the
-    //stored ones win over whatever the client sends back
+    // payment settings carry the Stripe ids, they are never edited by hand: the
+    // stored ones win over whatever the client sends back
     val candidate = oldPlan.paymentSettings.fold(newPlan)(settings =>
       newPlan.copy(paymentSettings = settings.some)
     )
@@ -304,8 +312,8 @@ class UsagePlanService(
             "The Otoroshi settings of a plan cannot change: use the migration API"
           )
         )
-      //amounts may change, the currency may not: Stripe freezes it on a price,
-      //so changing it would mean cancelling every subscriber and having them subscribe anew
+      // amounts may change, the currency may not: Stripe freezes it on a price,
+      // so changing it would mean cancelling every subscriber and having them subscribe anew
       case _
           if oldPlan.paymentSettings.isDefined && oldPlan.currency != candidate.currency =>
         EitherT.leftT(
@@ -323,9 +331,8 @@ class UsagePlanService(
           )
         )
       case _
-          if candidate.includedRequestsPerMonth.exists(included =>
-            candidate.maxPerMonth.exists(_ < included)
-          ) =>
+          if candidate.includedRequestsPerMonth
+            .exists(included => candidate.maxPerMonth.exists(_ < included)) =>
         EitherT.leftT(
           AppError.PaymentError(
             "the included requests of a plan cannot exceed its monthly limit"
@@ -531,9 +538,7 @@ class UsagePlanService(
                     .findByDemandsAndStep(tenant.id, demands.map(_.id), step.id)
                 _ <- Future.sequence(
                   demands
-                    .filter(d =>
-                      validators.exists(_.demandId == d.id)
-                    )
+                    .filter(d => validators.exists(_.demandId == d.id))
                     .map(d => apiService.runSubscriptionProcess(d.id, tenant))
                     .map(_.value)
                 )

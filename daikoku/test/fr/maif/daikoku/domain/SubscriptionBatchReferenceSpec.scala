@@ -35,8 +35,10 @@ class SubscriptionBatchReferenceSpec extends PlaySpec {
     }
 
     "keep the reference when updating a child state" in {
-      demand.copy(batch = Some(reference))
-        .copy(state = WorkflowState.Accepted).batch mustBe Some(reference)
+      demand
+        .copy(batch = Some(reference))
+        .copy(state = WorkflowState.Accepted)
+        .batch mustBe Some(reference)
     }
 
     "reject incomplete or malformed references instead of losing the parent link" in {
@@ -47,9 +49,11 @@ class SubscriptionBatchReferenceSpec extends PlaySpec {
         JsString("batch")
       )
       invalid.foreach { value =>
-        json.SubscriptionDemandFormat.reads(
-          demand.asJson.as[JsObject] + ("batch" -> value)
-        ).isError mustBe true
+        json.SubscriptionDemandFormat
+          .reads(
+            demand.asJson.as[JsObject] + ("batch" -> value)
+          )
+          .isError mustBe true
       }
     }
   }

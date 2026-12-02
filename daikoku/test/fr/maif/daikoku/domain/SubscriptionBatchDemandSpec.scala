@@ -11,7 +11,8 @@ class SubscriptionBatchDemandSpec extends PlaySpec {
     api = ApiId("api"),
     plan = UsagePlanId("plan"),
     process = SubscriptionProcess(),
-    keyringChoice = SubscriptionBatchKeyringChoice.Existing(KeyringId("keyring"))
+    keyringChoice =
+      SubscriptionBatchKeyringChoice.Existing(KeyringId("keyring"))
   )
 
   private def batch(states: SubscriptionBatchItemState*) =
@@ -29,7 +30,11 @@ class SubscriptionBatchDemandSpec extends PlaySpec {
   "SubscriptionBatchItemReservation" should {
     "be active from its start until strictly before its expiration" in {
       val start = new DateTime(1000L)
-      val reservation = SubscriptionBatchItemReservation("worker-token", start, start.plusSeconds(30))
+      val reservation = SubscriptionBatchItemReservation(
+        "worker-token",
+        start,
+        start.plusSeconds(30)
+      )
       reservation.validate() mustBe Right(())
       reservation.isActiveAt(start.minusMillis(1)) mustBe false
       reservation.isActiveAt(start) mustBe true
@@ -39,28 +44,46 @@ class SubscriptionBatchDemandSpec extends PlaySpec {
 
     "persist reservations while accepting older items without this field" in {
       val reservation = SubscriptionBatchItemReservation(
-        "worker-token", new DateTime(1000L), new DateTime(2000L)
+        "worker-token",
+        new DateTime(1000L),
+        new DateTime(2000L)
       )
       val original = batch(SubscriptionBatchItemState.InProgress)
-      val reserved = original.copy(items = original.items.map(_.copy(reservation = Some(reservation))))
-      json.SubscriptionBatchDemandFormat.reads(reserved.asJson).get mustBe reserved
-      val legacyItem = json.SubscriptionBatchItemFormat.writes(item).as[play.api.libs.json.JsObject] - "reservation"
-      json.SubscriptionBatchItemFormat.reads(legacyItem).get.reservation mustBe None
-      val malformed = legacyItem ++ Json.obj("reservation" -> Json.obj("token" -> "broken"))
+      val reserved = original.copy(items =
+        original.items.map(_.copy(reservation = Some(reservation)))
+      )
+      json.SubscriptionBatchDemandFormat
+        .reads(reserved.asJson)
+        .get mustBe reserved
+      val legacyItem = json.SubscriptionBatchItemFormat
+        .writes(item)
+        .as[play.api.libs.json.JsObject] - "reservation"
+      json.SubscriptionBatchItemFormat
+        .reads(legacyItem)
+        .get
+        .reservation mustBe None
+      val malformed =
+        legacyItem ++ Json.obj("reservation" -> Json.obj("token" -> "broken"))
       json.SubscriptionBatchItemFormat.reads(malformed).isError mustBe true
     }
 
     "reject empty tokens and invalid time ranges rather than dropping reservations" in {
-      val valid = SubscriptionBatchItemReservation("token", new DateTime(1000L), new DateTime(2000L))
+      val valid = SubscriptionBatchItemReservation(
+        "token",
+        new DateTime(1000L),
+        new DateTime(2000L)
+      )
       Seq(
         valid.copy(token = " "),
         valid.copy(expiresAt = valid.lockedAt),
         valid.copy(expiresAt = valid.lockedAt.minusMillis(1))
       ).foreach { invalid =>
         invalid.validate().isLeft mustBe true
-        json.SubscriptionBatchItemReservationFormat.reads(
-          json.SubscriptionBatchItemReservationFormat.writes(invalid)
-        ).isError mustBe true
+        json.SubscriptionBatchItemReservationFormat
+          .reads(
+            json.SubscriptionBatchItemReservationFormat.writes(invalid)
+          )
+          .isError mustBe true
       }
     }
   }
@@ -76,7 +99,8 @@ class SubscriptionBatchDemandSpec extends PlaySpec {
     }
 
     "remain in progress despite an individual refusal or success" in {
-      for (ongoing <- Seq(
+      for (
+        ongoing <- Seq(
           SubscriptionBatchItemState.Pending,
           SubscriptionBatchItemState.Waiting,
           SubscriptionBatchItemState.InProgress,
@@ -137,7 +161,8 @@ class SubscriptionBatchDemandSpec extends PlaySpec {
       val creation = SubscriptionBatchKeyringCreation(
         id = SubscriptionBatchKeyringId("shared"),
         customName = "Shared keyring",
-        binding = KeyringOtoroshiBinding.Otoroshi(OtoroshiSettingsId("otoroshi"))
+        binding =
+          KeyringOtoroshiBinding.Otoroshi(OtoroshiSettingsId("otoroshi"))
       )
       val first = item.copy(
         keyringChoice = SubscriptionBatchKeyringChoice.New(creation.id)
@@ -166,7 +191,9 @@ class SubscriptionBatchDemandSpec extends PlaySpec {
           SubscriptionBatchItemSelection(
             ApiId("api"),
             UsagePlanId("other-plan"),
-            SubscriptionBatchKeyringChoice.New(SubscriptionBatchKeyringId("shared"))
+            SubscriptionBatchKeyringChoice.New(
+              SubscriptionBatchKeyringId("shared")
+            )
           )
         ),
         newKeyrings = Seq(
@@ -178,17 +205,27 @@ class SubscriptionBatchDemandSpec extends PlaySpec {
         motivation = Some(Json.obj("reason" -> "integration"))
       )
 
-      json.SubscriptionBatchSubmissionFormat.reads(
-        json.SubscriptionBatchSubmissionFormat.writes(submission)
-      ).get mustBe submission
+      json.SubscriptionBatchSubmissionFormat
+        .reads(
+          json.SubscriptionBatchSubmissionFormat.writes(submission)
+        )
+        .get mustBe submission
       val withoutKeyrings =
-        json.SubscriptionBatchSubmissionFormat.writes(submission).as[play.api.libs.json.JsObject] -
+        json.SubscriptionBatchSubmissionFormat
+          .writes(submission)
+          .as[play.api.libs.json.JsObject] -
           "newKeyrings"
-      json.SubscriptionBatchSubmissionFormat.reads(withoutKeyrings).get.newKeyrings mustBe empty
-      json.SubscriptionBatchSubmissionFormat.reads(
-        json.SubscriptionBatchSubmissionFormat.writes(submission)
-          .as[play.api.libs.json.JsObject] - "team"
-      ).isError mustBe true
+      json.SubscriptionBatchSubmissionFormat
+        .reads(withoutKeyrings)
+        .get
+        .newKeyrings mustBe empty
+      json.SubscriptionBatchSubmissionFormat
+        .reads(
+          json.SubscriptionBatchSubmissionFormat
+            .writes(submission)
+            .as[play.api.libs.json.JsObject] - "team"
+        )
+        .isError mustBe true
     }
 
     "round-trip an idempotent submission receipt and reject unknown states" in {
@@ -197,12 +234,18 @@ class SubscriptionBatchDemandSpec extends PlaySpec {
         SubscriptionBatchDemandState.PartiallyAccepted,
         replayed = true
       )
-      val serialized = json.SubscriptionBatchSubmissionReceiptFormat.writes(receipt)
+      val serialized =
+        json.SubscriptionBatchSubmissionReceiptFormat.writes(receipt)
 
-      json.SubscriptionBatchSubmissionReceiptFormat.reads(serialized).get mustBe receipt
-      json.SubscriptionBatchSubmissionReceiptFormat.reads(
-        serialized.as[play.api.libs.json.JsObject] + ("state" -> JsString("unknown"))
-      ).isError mustBe true
+      json.SubscriptionBatchSubmissionReceiptFormat
+        .reads(serialized)
+        .get mustBe receipt
+      json.SubscriptionBatchSubmissionReceiptFormat
+        .reads(
+          serialized
+            .as[play.api.libs.json.JsObject] + ("state" -> JsString("unknown"))
+        )
+        .isError mustBe true
     }
   }
 
@@ -257,16 +300,18 @@ class SubscriptionBatchDemandSpec extends PlaySpec {
 
       json.NotificationActionFormat.reads(action).isError mustBe true
       json.NotificationActionFormat
-        .reads(action ++ Json.obj(
-          "phase" -> -1,
-          "items" -> Json.arr(
-            Json.obj(
-              "item" -> "item",
-              "demand" -> "demand",
-              "step" -> "step"
+        .reads(
+          action ++ Json.obj(
+            "phase" -> -1,
+            "items" -> Json.arr(
+              Json.obj(
+                "item" -> "item",
+                "demand" -> "demand",
+                "step" -> "step"
+              )
             )
           )
-        ))
+        )
         .isError mustBe true
     }
   }
@@ -274,8 +319,11 @@ class SubscriptionBatchDemandSpec extends PlaySpec {
   "SubscriptionBatchDemand JSON" should {
 
     "preserve revisions and read older batches without a revision" in {
-      val original = batch(SubscriptionBatchItemState.Pending).copy(revision = 7L)
-      json.SubscriptionBatchDemandFormat.reads(original.asJson).get mustBe original
+      val original =
+        batch(SubscriptionBatchItemState.Pending).copy(revision = 7L)
+      json.SubscriptionBatchDemandFormat
+        .reads(original.asJson)
+        .get mustBe original
       val older = original.asJson.as[play.api.libs.json.JsObject] - "revision"
       json.SubscriptionBatchDemandFormat.reads(older).get.revision mustBe 0L
       val malformed = older + ("revision" -> JsString("invalid"))
@@ -291,17 +339,22 @@ class SubscriptionBatchDemandSpec extends PlaySpec {
           item.copy(
             id = SubscriptionBatchItemId(state.name),
             state = state,
-            process = SubscriptionProcess(Seq(
-              ValidationStep.TeamAdmin("admin", TeamId("producer"))
-            )),
+            process = SubscriptionProcess(
+              Seq(
+                ValidationStep.TeamAdmin("admin", TeamId("producer"))
+              )
+            ),
             demand = Some(DemandId("child")),
             subscription = Some(ApiSubscriptionId("subscription")),
-            error = Some(SubscriptionBatchItemError("validation", "Denied", date))
+            error =
+              Some(SubscriptionBatchItemError("validation", "Denied", date))
           )
         }
       )
 
-      json.SubscriptionBatchDemandFormat.reads(original.asJson).get mustBe original
+      json.SubscriptionBatchDemandFormat
+        .reads(original.asJson)
+        .get mustBe original
     }
 
     "round-trip a shared new keyring before and after shell creation" in {
@@ -314,12 +367,16 @@ class SubscriptionBatchDemandSpec extends PlaySpec {
         )
         val original = batch(SubscriptionBatchItemState.Pending).copy(
           newKeyrings = Seq(creation),
-          items = Seq(item.copy(
-            keyringChoice = SubscriptionBatchKeyringChoice.New(creation.id)
-          ))
+          items = Seq(
+            item.copy(
+              keyringChoice = SubscriptionBatchKeyringChoice.New(creation.id)
+            )
+          )
         )
 
-        json.SubscriptionBatchDemandFormat.reads(original.asJson).get mustBe original
+        json.SubscriptionBatchDemandFormat
+          .reads(original.asJson)
+          .get mustBe original
       }
     }
 
@@ -353,13 +410,18 @@ class SubscriptionBatchDemandSpec extends PlaySpec {
     }
 
     "reject unknown item states and keyring choices" in {
-      json.SubscriptionBatchItemStateFormat.reads(JsString("unknown")).isError mustBe true
+      json.SubscriptionBatchItemStateFormat
+        .reads(JsString("unknown"))
+        .isError mustBe true
       json.SubscriptionBatchKeyringChoiceFormat
-        .reads(Json.obj("type" -> "unknown")).isError mustBe true
+        .reads(Json.obj("type" -> "unknown"))
+        .isError mustBe true
       json.SubscriptionBatchKeyringChoiceFormat
-        .reads(Json.obj("type" -> "existing")).isError mustBe true
+        .reads(Json.obj("type" -> "existing"))
+        .isError mustBe true
       json.SubscriptionBatchKeyringChoiceFormat
-        .reads(Json.obj("type" -> "new")).isError mustBe true
+        .reads(Json.obj("type" -> "new"))
+        .isError mustBe true
     }
 
     "reject malformed optional fields instead of silently dropping them" in {

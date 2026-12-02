@@ -196,7 +196,8 @@ class TeamController(
           _ <- EitherT.cond[Future][AppError, Unit](
             ctx.tenant.teamCreationProcess.forall {
               case _: ValidationStep.Email | _: ValidationStep.HttpRequest |
-                  _: ValidationStep.TeamAdmin | _: ValidationStep.Form => true
+                  _: ValidationStep.TeamAdmin | _: ValidationStep.Form =>
+                true
               case _ => false
             },
             (),
@@ -220,7 +221,7 @@ class TeamController(
                       id = WorkflowStepId(IdGenerator.token),
                       state = step match {
                         case _: ValidationStep.Form => WorkflowState.Accepted
-                        case _ => WorkflowState.Waiting
+                        case _                      => WorkflowState.Waiting
                       },
                       step = step
                     )

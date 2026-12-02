@@ -624,6 +624,120 @@ class OtoroshiSynchronizerJob(
     enabledIsEqual
   }
 
+  private def serviceRouteMigrations(
+      desired: AuthorizedEntities,
+      actual: AuthorizedEntities
+  ): Set[String] =
+    if (desired == actual) Set.empty
+    else
+      desired.services.collect {
+        case service
+            if actual.routes.exists(_.value == service.value) &&
+              !actual.services.exists(_.value == service.value) =>
+          service.value
+      }
+
+  private def convertServiceRefs(
+      entities: AuthorizedEntities,
+      serviceIds: Set[String]
+  ): AuthorizedEntities = {
+    val (migrated, remaining) =
+      entities.services.partition(service => serviceIds(service.value))
+    if (migrated.isEmpty) entities
+    else
+      entities.copy(
+        services = remaining,
+        routes = entities.routes ++ migrated.map(service =>
+          OtoroshiRouteId(service.value)
+        )
+      )
+  }
+
+  private def migrateServiceRefs(
+      tenant: Tenant,
+      settings: OtoroshiSettings,
+      serviceIds: Set[String]
+  ): Future[Int] =
+    env.dataStore.withTransaction {
+      val teamRepo = env.dataStore.teamRepo.forTenant(tenant)
+      for {
+        plans <- env.dataStore.usagePlanRepo
+          .findByOtoroshiSettings(tenant.id, Seq(settings.id.value))
+        apis <- env.dataStore.apiRepo.forTenant(tenant).findAll()
+        teams <- teamRepo.findAll()
+        updatedPlans = plans.flatMap { plan =>
+          plan.otoroshiTarget
+            .filter(_.otoroshiSettings == settings.id)
+            .flatMap { target =>
+              target.authorizedEntities
+                .filter(_.services.exists(s => serviceIds(s.value)))
+                .map(entities =>
+                  plan.copy(
+                    otoroshiTarget = plan.otoroshiTarget.map(
+                      _.copy(
+                        authorizedEntities =
+                          Some(convertServiceRefs(entities, serviceIds))
+                      )
+                    )
+                  )
+                )
+            }
+        }
+        updatedApis = apis.flatMap { api =>
+          api.testing
+            .filter(_.config.exists(config =>
+              config.otoroshiSettings == settings.id &&
+                config.authorizedEntities.services.exists(s =>
+                  serviceIds(s.value)
+                )
+            ))
+            .map { testing =>
+              api.copy(
+                testing = Some(
+                  testing.copy(
+                    config = testing.config.map(config =>
+                      config.copy(
+                        authorizedEntities =
+                          convertServiceRefs(config.authorizedEntities, serviceIds)
+                      )
+                    )
+                  )
+                )
+              )
+            }
+        }
+        updatedTeams = teams.flatMap { team =>
+          team.authorizedOtoroshiEntities.flatMap { entries =>
+            val updatedEntries = entries.map { entry =>
+              if (entry.otoroshiSettingsId == settings.id)
+                entry.copy(
+                  authorizedEntities =
+                    convertServiceRefs(entry.authorizedEntities, serviceIds)
+                )
+              else entry
+            }
+            Option.when(updatedEntries != entries)(
+              team.copy(authorizedOtoroshiEntities = Some(updatedEntries))
+            )
+          }
+        }
+        savedPlans <- Future.traverse(updatedPlans)(env.dataStore.usagePlanRepo
+          .forTenant(tenant)
+          .save)
+        savedApis <- Future.traverse(updatedApis)(env.dataStore.apiRepo
+          .forTenant(tenant)
+          .save)
+        savedTeams <- Future.traverse(updatedTeams)(teamRepo.save)
+        _ <-
+          if ((savedPlans ++ savedApis ++ savedTeams).forall(identity))
+            Future.unit
+          else
+            Future.failed(
+              new IllegalStateException("Could not save migrated Otoroshi references")
+            )
+      } yield updatedPlans.size + updatedApis.size + updatedTeams.size
+    }
+
   private def synchronizeApikeys(
       input: OtoroshiSyncInput,
       tenant: Tenant,
@@ -679,7 +793,6 @@ class OtoroshiSynchronizerJob(
     val skipped = new java.util.concurrent.atomic.AtomicLong(0)
     val errored = new java.util.concurrent.atomic.AtomicLong(0)
     val failures = new ConcurrentLinkedQueue[JobItemFailure]()
-
     val lastCursor =
       new java.util.concurrent.atomic.AtomicLong(maybeLastCursor.getOrElse(0L))
 
@@ -751,23 +864,55 @@ class OtoroshiSynchronizerJob(
                 logger.info(
                   s"[sync:${input.mode}] apikey $clientId — mergeAggregation=Some, equals=$equals"
                 )
-                if (!equals) {
-                  val cleanApikey = clearApikey(existingApikey)
-                  val computedKey = mergeOtoroshiApikeys(
-                    cleanApikey,
-                    apikeyFromSubscriptions,
-                    forceNewValue = true
-                  )
-                  logger.info(
-                    s"[sync:${input.mode}] updating apikey $clientId (${subscriptions.size} subscriptions)"
-                  )
-                  EitherT(
-                    client.updateApiKey(key = computedKey)(using
-                      otoroshiSettings
+                val migrationIds =
+                  if (keyring.tenant == tenant.id)
+                    serviceRouteMigrations(
+                      apikeyFromSubscriptions.authorizedEntities,
+                      existingApikey.authorizedEntities
                     )
-                  ).map(_ => ())
-                } else {
-                  EitherT.pure[Future, AppError](())
+                  else Set.empty[String]
+                val migrated =
+                  if (migrationIds.isEmpty)
+                    EitherT.pure[Future, AppError](())
+                  else
+                    EitherT.right[AppError](
+                      migrateServiceRefs(tenant, otoroshiSettings, migrationIds)
+                    ).map { updatedRecords =>
+                      if (updatedRecords > 0) {
+                        val detectedIds = migrationIds.toSeq.sorted.mkString(", ")
+                        logger.info(
+                          s"[sync:${input.mode}] migrated legacy service references to routes in $updatedRecords Daikoku records (apikey $clientId, Otoroshi settings ${otoroshiSettings.id.value}, detected service IDs: $detectedIds)"
+                        )
+                      }
+                    }
+                migrated.flatMap { _ =>
+                  val desiredKey =
+                    if (migrationIds.isEmpty) apikeyFromSubscriptions
+                    else
+                      apikeyFromSubscriptions.copy(
+                        authorizedEntities = convertServiceRefs(
+                          apikeyFromSubscriptions.authorizedEntities,
+                          migrationIds
+                        )
+                      )
+                  if (isEqual(existingApikey, desiredKey)) {
+                    EitherT.pure[Future, AppError](())
+                  } else {
+                    val cleanApikey = clearApikey(existingApikey)
+                    val computedKey = mergeOtoroshiApikeys(
+                      cleanApikey,
+                      desiredKey,
+                      forceNewValue = true
+                    )
+                    logger.info(
+                      s"[sync:${input.mode}] updating apikey $clientId (${subscriptions.size} subscriptions)"
+                    )
+                    EitherT(
+                      client.updateApiKey(key = computedKey)(using
+                        otoroshiSettings
+                      )
+                    ).map(_ => ())
+                  }
                 }
               case (Some(existingApikey), None) =>
                 input.mode match {

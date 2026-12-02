@@ -576,7 +576,8 @@ class NotificationController(
           translator.translate("mail.rejection.title", ctx.tenant)
         )
         _ <- EitherT.right[AppError](
-          ctx.tenant.mailer.send(title, Seq(notification.sender.email), body, ctx.tenant)
+          ctx.tenant.mailer
+            .send(title, Seq(notification.sender.email), body, ctx.tenant)
         )
       } yield Ok(Json.obj("done" -> true))
 
@@ -695,11 +696,12 @@ class NotificationController(
         sender <- EitherT.liftF[Future, AppError, Option[User]](
           notification.sender.id match {
             case Some(id) => env.dataStore.userRepo.findById(id)
-            case None    => Future.successful(None)
+            case None     => Future.successful(None)
           }
         )
       } yield {
-        implicit val lang: String = sender.flatMap(_.defaultLanguage)
+        implicit val lang: String = sender
+          .flatMap(_.defaultLanguage)
           .orElse(ctx.tenant.defaultLanguage)
           .getOrElse("en")
 
@@ -709,18 +711,30 @@ class NotificationController(
             notification.action match {
               case TeamCreationAttempt(demand, step) =>
                 TeamAdminOnly(
-                  AuditTrailEvent(s"@{user.name} has rejected team creation ${demand.value}")
+                  AuditTrailEvent(
+                    s"@{user.name} has rejected team creation ${demand.value}"
+                  )
                 )(team.value, ctx) { _ =>
                   (for {
-                    _ <- EitherT(teamService.declineTeamCreationAttempt(
-                      demand, step, ctx.tenant, maybeMessage
-                    ))
+                    _ <- EitherT(
+                      teamService.declineTeamCreationAttempt(
+                        demand,
+                        step,
+                        ctx.tenant,
+                        maybeMessage
+                      )
+                    )
                     _ <- EitherT.liftF[Future, AppError, Boolean](
-                      env.dataStore.notificationRepo.forTenant(ctx.tenant)
-                        .save(notification.copy(status = NotificationStatus.Rejected()))
+                      env.dataStore.notificationRepo
+                        .forTenant(ctx.tenant)
+                        .save(
+                          notification
+                            .copy(status = NotificationStatus.Rejected())
+                        )
                     )
                   } yield Ok(Json.obj("done" -> true)))
-                    .leftMap(_.render()).merge
+                    .leftMap(_.render())
+                    .merge
                 }
               case action: ApiSubscriptionBatchDemand =>
                 rejectBatchSubscriptionNotification(

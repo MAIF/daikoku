@@ -3205,8 +3205,7 @@ class ApiService(
           EitherT.pure[Future, AppError](tuple)
       }
       .flatMap {
-        case (Some(step), _)
-            if step.state == WorkflowState.InProgress =>
+        case (Some(step), _) if step.state == WorkflowState.InProgress =>
           EitherT.pure[Future, AppError](
             Ok(Json.obj("creation" -> "waiting"))
           )

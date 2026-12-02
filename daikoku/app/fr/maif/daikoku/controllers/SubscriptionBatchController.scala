@@ -93,8 +93,9 @@ class SubscriptionBatchController(
         } yield Right(
           Ok(
             JsArray(
-              (demands.map(demand => demand.api -> demand.plan) ++ batchItems)
-                .distinct
+              (demands.map(demand =>
+                demand.api -> demand.plan
+              ) ++ batchItems).distinct
                 .map { case (api, plan) =>
                   Json.obj("api" -> api.value, "plan" -> plan.value)
                 }

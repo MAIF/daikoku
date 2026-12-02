@@ -35,14 +35,14 @@ object SubscriptionUtil {
   def processChecksum(steps: Seq[ValidationStep]): Option[String] =
     checksum(steps.map(step => normalizeStep(step)))
 
-  /** Approver teams may differ across APIs in the same subscription batch;
-    * all other meaningful step settings must still match.
+  /** Approver teams may differ across APIs in the same subscription batch; all
+    * other meaningful step settings must still match.
     */
   def batchProcessChecksum(steps: Seq[ValidationStep]): Option[String] =
     checksum(steps.map { step =>
       val ignoredFields = step match {
         case _: ValidationStep.TeamAdmin => ignoredKeys + "team"
-        case _                          => ignoredKeys
+        case _                           => ignoredKeys
       }
       normalizeStep(step, ignoredFields)
     })
@@ -50,8 +50,10 @@ object SubscriptionUtil {
   def areBatchProcessesCompatible(
       processes: Seq[SubscriptionProcess]
   ): Boolean =
-    processes.flatMap(process => batchProcessChecksum(process.steps))
-      .distinct.size <= 1
+    processes
+      .flatMap(process => batchProcessChecksum(process.steps))
+      .distinct
+      .size <= 1
 
   private def checksum(steps: Seq[JsValue]): Option[String] = {
     steps match {

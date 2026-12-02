@@ -217,6 +217,12 @@ and background jobs reconcile the two systems: `OtoroshiSynchronizerJob`,
 `OtoroshiEntitiesVerifierJob`, plus apikey secret rotation and subscription expiration jobs. Otoroshi
 enforces quotas/routing; Daikoku is the portal/system of record.
 
+When a subscription key in Otoroshi authorizes a route instead of the service with the same ID,
+the synchronizer converts matching service references in usage plans, API testing configs, and team
+authorizations in Daikoku. The conversion is scoped to the same tenant and Otoroshi settings and only
+replaces references already present on each record. It does not change tenant defaults or dedicated
+testing keys in Otoroshi.
+
 ## Remote catalogs
 
 A **remote catalog** (`RemoteCatalog`, table `remote_catalogs`, tenant-scoped) describes entities of

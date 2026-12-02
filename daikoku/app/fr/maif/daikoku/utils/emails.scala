@@ -13,7 +13,12 @@ import play.api.i18n.MessagesApi
 import play.api.libs.json.*
 import play.api.libs.ws.DefaultBodyWritables.writeableOf_urlEncodedForm
 import play.api.libs.ws.JsonBodyWritables.writeableOf_JsValue
-import play.api.libs.ws.{DefaultBodyWritables, WSAuthScheme, WSClient, WSResponse}
+import play.api.libs.ws.{
+  DefaultBodyWritables,
+  WSAuthScheme,
+  WSClient,
+  WSResponse
+}
 
 import java.util.concurrent.ConcurrentHashMap
 import java.util.{Date, Properties}
@@ -776,9 +781,11 @@ class SMTPOauth2Sender(settings: SMTPOauth2Settings) extends Mailer {
     _send(title, to, body, tenant).value.flatMap {
       case Right(_) => Future.successful(())
       case Left(_) =>
-        Future.failed(new jakarta.mail.MessagingException(
-          "SMTP authentication or delivery failed."
-        ))
+        Future.failed(
+          new jakarta.mail.MessagingException(
+            "SMTP authentication or delivery failed."
+          )
+        )
     }
 
   private def _testConnection(

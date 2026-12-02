@@ -6,10 +6,13 @@ import play.api.libs.json.{JsObject, Json}
 
 class KeyringShellSpec extends PlaySpec {
   private val reference = SubscriptionBatchReference(
-    SubscriptionBatchDemandId("batch"), SubscriptionBatchItemId("item")
+    SubscriptionBatchDemandId("batch"),
+    SubscriptionBatchItemId("item")
   )
   private val provenance = KeyringShellProvenance(
-    reference.batch, SubscriptionBatchKeyringId("shared"), Seq(reference)
+    reference.batch,
+    SubscriptionBatchKeyringId("shared"),
+    Seq(reference)
   )
   private val keyring = Keyring(
     id = KeyringId("keyring"),
@@ -35,7 +38,12 @@ class KeyringShellSpec extends PlaySpec {
       json.KeyringFormat.reads(keyring.asJson).get mustBe keyring
       val activated = keyring.copy(
         enabled = true,
-        shell = Some(provenance.copy(pendingItems = Seq.empty, activatedAt = Some(new DateTime(2000L))))
+        shell = Some(
+          provenance.copy(
+            pendingItems = Seq.empty,
+            activatedAt = Some(new DateTime(2000L))
+          )
+        )
       )
       json.KeyringFormat.reads(activated.asJson).get mustBe activated
     }
@@ -43,12 +51,15 @@ class KeyringShellSpec extends PlaySpec {
     "read legacy keyrings and reject malformed provenance" in {
       val legacy = keyring.asJson.as[JsObject] - "shell"
       json.KeyringFormat.reads(legacy).get.shell mustBe None
-      json.KeyringFormat.reads(legacy ++ Json.obj("shell" -> Json.obj("batch" -> "batch")))
+      json.KeyringFormat
+        .reads(legacy ++ Json.obj("shell" -> Json.obj("batch" -> "batch")))
         .isError mustBe true
       val duplicate = provenance.copy(pendingItems = Seq(reference, reference))
-      json.KeyringShellProvenanceFormat.reads(
-        json.KeyringShellProvenanceFormat.writes(duplicate)
-      ).isError mustBe true
+      json.KeyringShellProvenanceFormat
+        .reads(
+          json.KeyringShellProvenanceFormat.writes(duplicate)
+        )
+        .isError mustBe true
     }
 
     "round-trip shared group ownership without exposing it in the configuration UI payload" in {
@@ -56,15 +67,20 @@ class KeyringShellSpec extends PlaySpec {
       (settings.toUiPayload() \ "keyringEmptyGroup").toOption mustBe None
       (settings.asSafeJson \ "keyringEmptyGroup").toOption mustBe None
       val legacy = settings.asJson.as[JsObject] - "keyringEmptyGroup"
-      json.OtoroshiSettingsFormat.reads(legacy).get.keyringEmptyGroup mustBe None
+      json.OtoroshiSettingsFormat
+        .reads(legacy)
+        .get
+        .keyringEmptyGroup mustBe None
       Seq(
         Json.obj("id" -> "empty-group"),
         Json.obj("id" -> "", "ownershipToken" -> "token"),
         Json.obj("id" -> "empty-group", "ownershipToken" -> "")
       ).foreach { malformed =>
-        json.OtoroshiSettingsFormat.reads(
-          legacy ++ Json.obj("keyringEmptyGroup" -> malformed)
-        ).isError mustBe true
+        json.OtoroshiSettingsFormat
+          .reads(
+            legacy ++ Json.obj("keyringEmptyGroup" -> malformed)
+          )
+          .isError mustBe true
       }
     }
   }
