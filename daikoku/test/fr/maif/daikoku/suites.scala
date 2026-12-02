@@ -199,10 +199,6 @@ object testUtils {
         _ <- daikokuComponents.env.dataStore.userSessionRepo.deleteAll()
         _ <- daikokuComponents.env.dataStore.cmsRepo.forAllTenant().deleteAll()
         _ <-
-          daikokuComponents.env.dataStore.messageRepo
-            .forAllTenant()
-            .deleteAll()
-        _ <-
           daikokuComponents.env.dataStore.stepValidatorRepo
             .forAllTenant()
             .deleteAll()
@@ -249,7 +245,6 @@ object testUtils {
         sessions: Seq[UserSession] = Seq.empty,
         resets: Seq[PasswordReset] = Seq.empty,
         creations: Seq[AccountCreation] = Seq.empty,
-        messages: Seq[Message] = Seq.empty,
         issues: Seq[ApiIssue] = Seq.empty,
         posts: Seq[ApiPost] = Seq.empty,
         cmsPages: Seq[CmsPage] = Seq.empty,
@@ -274,7 +269,6 @@ object testUtils {
           sessions,
           resets,
           creations,
-          messages,
           issues,
           posts,
           cmsPages,
@@ -301,7 +295,6 @@ object testUtils {
         sessions: Seq[UserSession] = Seq.empty,
         resets: Seq[PasswordReset] = Seq.empty,
         creations: Seq[AccountCreation] = Seq.empty,
-        messages: Seq[Message] = Seq.empty,
         issues: Seq[ApiIssue] = Seq.empty,
         posts: Seq[ApiPost] = Seq.empty,
         cmsPages: Seq[CmsPage] = Seq.empty,
@@ -413,14 +406,6 @@ object testUtils {
         _ <- Source(creations.toList)
           .mapAsync(1)(i =>
             daikokuComponents.env.dataStore.accountCreationRepo
-              .save(i)
-          )
-          .toMat(Sink.ignore)(Keep.right)
-          .run()
-        _ <- Source(messages.toList)
-          .mapAsync(1)(i =>
-            daikokuComponents.env.dataStore.messageRepo
-              .forAllTenant()
               .save(i)
           )
           .toMat(Sink.ignore)(Keep.right)
