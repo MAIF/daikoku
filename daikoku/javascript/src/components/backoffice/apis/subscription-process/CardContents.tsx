@@ -1,6 +1,6 @@
 import { useContext } from 'react';
 import * as Services from '../../../../services';
-import type { CardContentProps } from '../../../modules/flowEditor';
+import type { CardContentProps } from './../../../../types/flowEditor';
 import { I18nContext } from '../../../../contexts/i18n-context';
 import type { IValidationStep } from '../../../../types/api';
 import './summaries.css';

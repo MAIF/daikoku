@@ -431,8 +431,7 @@ export interface IKeyring {
 }
 
 export interface ISubscription extends Omit<IBaseSubscription, 'keyring'> {
-  // keyring: IKeyring | null;
-  keyring: string;
+  keyring: IKeyring | null;
 }
 
 export type ISubscriptionBatchKeyringChoice =
