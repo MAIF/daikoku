@@ -1,8 +1,8 @@
 import { Fragment, useEffect, useRef, useState } from 'react';
 import type { DragEvent } from 'react';
-import { GripHorizontal, Pencil, Trash } from 'lucide-react';
-import type { FlowEditorCard, FlowEditorProps } from './types';
-import './flow-editor.css';
+import { GripHorizontal, GripVertical, Pencil, Plus, PlusCircle, Trash } from 'lucide-react';
+import type { FlowEditorCard, FlowEditorProps } from '../../types/flowEditor';
+import classNames from 'classnames';
 
 const dragFormat = 'application/x-flow-editor-card';
 const defaultLabels = {
@@ -38,11 +38,11 @@ export const FlowEditor = <Card extends FlowEditorCard>({
       const target = event.target;
       if (
         target instanceof Element &&
-        editorRef.current?.contains(target) &&
-        target.closest('.flow-editor__palette-type:not(:disabled), .flow-editor__slot > button')
+        editorRef.current?.contains(target)
       ) {
         return;
       }
+      
       setSelectedType(null);
     };
     document.addEventListener('click', cancelOnOutsideClick);
@@ -155,9 +155,13 @@ export const FlowEditor = <Card extends FlowEditorCard>({
       activeType !== null && (!canInsertAt || canInsertAt(activeType, index));
     const canDropDraggedCard = dragging && canDropAt(index);
 
+    const isSlotAvailable = canInsertSelectedType || canDropDraggedCard;
     return (
       <div
-        className={`flow-editor__slot position-relative d-grid${dropAt === index ? ' flow-editor__slot--over' : ''}`}
+        className={classNames('flow-editor__slot position-relative d-grid', {
+          'flow-editor__slot--over': dropAt === index,
+          '--disabled': !isSlotAvailable
+        })}
         onDragOver={(event) => {
           if (isOwnDrag(event) && canDropAt(index)) {
             event.preventDefault();
@@ -174,9 +178,10 @@ export const FlowEditor = <Card extends FlowEditorCard>({
           className="flow-editor__connector position-absolute top-50 start-0 end-0 pe-none"
           aria-hidden="true"
         />
-        {(canInsertSelectedType || canDropDraggedCard) && (
+        {isSlotAvailable && (
           <button
-            className="position-relative rounded-circle p-0"
+            className="btn --icon-only --secondary"
+            style={{zIndex: 1}}
             type="button"
             aria-label={labels.insert(index + 1)}
             tabIndex={activeType === null ? -1 : 0}
@@ -184,7 +189,7 @@ export const FlowEditor = <Card extends FlowEditorCard>({
               if (activeType !== null) addCard(activeType, index);
             }}
           >
-            {index + 1}
+            <Plus />
           </button>
         )}
       </div>
@@ -229,7 +234,7 @@ export const FlowEditor = <Card extends FlowEditorCard>({
                 {definition.icon}
               </span>
             )}
-            <div className="flow-editor__card-heading">
+            <div className="flow-editor__card-heading flex-grow-1">
               <span className="flow-editor__card-type d-block fw-normal">
                 {definition?.label ?? card.type}
               </span>
@@ -253,7 +258,7 @@ export const FlowEditor = <Card extends FlowEditorCard>({
         <footer className="flow-editor__actions d-flex flex-wrap gap-1 justify-content-between p-2">
           {definition?.canDelete !== false &&
           <button
-            className="d-inline-flex align-items-center fw-medium"
+            className="btn --small --secondary"
             type="button"
             disabled={invalidId}
             aria-label={`Supprimer la carte ${index + 1}`}
@@ -262,12 +267,12 @@ export const FlowEditor = <Card extends FlowEditorCard>({
               setSelectedType(null);
             }}
           >
-            <Trash stroke="#29438d" size={18} aria-hidden="true" />
+            <Trash size={18} aria-hidden="true" />
             Supprimer
           </button>}
           {definition?.canEdit !== false &&
             <button
-              className="d-inline-flex align-items-center fw-medium"
+              className="btn --small --secondary"
               type="button"
               disabled={invalidId || !Content || (!definition?.onEdit && !onEdit)}
               onClick={() => {
@@ -275,7 +280,7 @@ export const FlowEditor = <Card extends FlowEditorCard>({
                 else onEdit?.(card);
               }}
             >
-              <Pencil stroke="#29438d" size={18} aria-hidden="true" />
+              <Pencil size={18} aria-hidden="true" />
               Modifier
             </button>}
         </footer>
@@ -306,16 +311,17 @@ export const FlowEditor = <Card extends FlowEditorCard>({
             const reason = unavailable
               ? (definition.unavailableReason ?? labels.unavailable)
               : undefined;
+            const isActive = activeType === type;
             return (
               <span key={type} title={reason} className="mw-100">
                 <button
                   type="button"
-                  className="flow-editor__palette-type d-inline-flex align-items-center gap-2 py-2 rounded-3 mw-100 text-start"
+                  className={classNames("btn --secondary --draggable", {active: isActive})}
                   aria-label={definition.label}
-                  aria-pressed={activeType === type}
+                  aria-pressed={isActive}
                   disabled={unavailable}
                   draggable={!unavailable}
-                  onClick={() => setSelectedType(activeType === type ? null : type)}
+                  onClick={() => setSelectedType(isActive ? null : type)}
                   onDragStart={(event) => {
                     if (unavailable) {
                       event.preventDefault();
@@ -329,6 +335,7 @@ export const FlowEditor = <Card extends FlowEditorCard>({
                   }}
                   onDragEnd={endDrag}
                 >
+                  <GripVertical size={18} className='drag-icon'/>
                   {definition.icon}
                   {definition.label}
                 </button>

@@ -189,6 +189,22 @@ $btn-disabled: variables.$neutral-color-600; // disabled (texte/bordure/fond gri
     opacity: 1;
     cursor: not-allowed;
   }
+
+  &.--draggable {
+    cursor: drag;
+
+    .drag-icon {
+      color: variables.$neutral-color-900
+    }
+
+    &:active, &.active {
+      cursor: grabbing;
+
+      .drag-icon {
+        color: variables.$neutral-color-300
+      }
+    }
+  }
 }
 
 // --primary : fond plein, texte blanc

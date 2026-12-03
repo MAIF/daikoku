@@ -1,25 +1,26 @@
 import { CodeInput, constraints, Form, format, Schema, type } from '@maif/react-forms';
-import { nanoid } from 'nanoid';
-import React, { useContext, useEffect, useRef, useState } from 'react';
 import {
   CreditCard,
-  Globe,
   FileText,
-  Mail,
-  ShieldCheck,
   Flag,
+  Globe,
   KeyRound,
-  LucideIcon
+  LucideIcon,
+  Mail,
+  ShieldCheck
 } from 'lucide-react';
-
+import { nanoid } from 'nanoid';
+import React, { useContext, useEffect, useRef, useState } from 'react';
 import { toast } from 'sonner';
+
 import { I18nContext } from '../../../contexts/i18n-context';
 import { ModalContext } from '../../../contexts/modalContextInstance';
 import { IValidationStep } from '../../../types/api';
+import { CardTypeCatalog } from '../../../types/flowEditor';
 import { ITenant } from '../../../types/tenant';
+import { FlowEditor } from '../../modules/FlowEditor';
 import { insertArrayIndex } from '../../utils/array';
 import { Help } from '../apikeys';
-import { CardTypeCatalog, FlowEditor } from '../../../modules/flow-editor';
 import { FormCard, HttpCard, MailCard, ValidationCard } from './subscription-process/CardContents';
 
 type MotivationFormProps = {

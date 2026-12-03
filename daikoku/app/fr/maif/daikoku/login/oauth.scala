@@ -505,7 +505,15 @@ object OAuth2Support {
           mapPayload
         )(using writeableOf_urlEncodedSimpleForm)
       })
-      accessToken = (response.json \ authConfig.accessTokenField).as[String]
+      accessToken <- EitherT.fromEither[Future] {
+        val body = response.json
+        (body \ authConfig.accessTokenField).validate[String].asEither.left.map { _ =>
+          val errorCode = (body \ "error").asOpt[String].getOrElse("not provided")
+          AppLogger.warn(s"OAuth2 token response: HTTP ${response.status}, error=$errorCode")
+          AppLogger.warn(s"OAuth2 token response: ${Json.stringify(body)}")
+          AuthenticationError("Missing or invalid OAuth2 access token")
+        }
+      }
       idToken = (response.json \ "id_token").asOpt[String]
 
       userJson <-
