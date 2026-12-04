@@ -154,7 +154,6 @@ export interface ITenant {
   environmentAggregationApiKeysSecurity: boolean;
   apiReferenceHideForGuest: boolean;
   authProvider: AuthProvider;
-  defaultMessage?: string;
   homePageVisible: boolean;
   homeCmsPage?: string;
   mode: DaikokuMode;

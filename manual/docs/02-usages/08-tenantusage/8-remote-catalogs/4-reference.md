@@ -151,7 +151,6 @@ state: published
 visibility: Public
 tags: [weather, forecast]
 categories: [Data]
-image: https://cdn.acme.io/apis/weather.png
 possibleUsagePlans: [plan-weather-gold]
 defaultUsagePlan: plan-weather-gold
 documentation:

@@ -1863,8 +1863,6 @@ object json {
               .asOpt[Boolean],
             apiReferenceHideForGuest = (json \ "apiReferenceHideForGuest")
               .asOpt[Boolean],
-            defaultMessage = (json \ "defaultMessage")
-              .asOpt[String],
             tenantMode = (json \ "tenantMode").asOpt(using TenantModeFormat),
             aggregationApiKeysSecurity = (json \ "aggregationApiKeysSecurity")
               .asOpt[Boolean],
@@ -1948,10 +1946,6 @@ object json {
         "apiReferenceHideForGuest" -> o.apiReferenceHideForGuest
           .map(JsBoolean)
           .getOrElse(JsBoolean(true))
-          .as[JsValue],
-        "defaultMessage" -> o.defaultMessage
-          .map(JsString.apply)
-          .getOrElse(JsNull)
           .as[JsValue],
         "tenantMode" -> o.tenantMode
           .map(TenantModeFormat.writes)

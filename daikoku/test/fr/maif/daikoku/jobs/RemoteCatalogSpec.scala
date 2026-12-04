@@ -411,7 +411,7 @@ class RemoteCatalogSpec
 
       (kindResult(deployCall("cat-file", "_deploy"), "team") \ "created")
         .as[Int] mustBe 1
-      val second = kindResult(deployCall("cat-file", "_deploy"), "team")
+      val second = kindResult(deployCall("cat-file", "_show fields that Daikoku readsdeploy"), "team")
       (second \ "created").as[Int] mustBe 0
       (second \ "updated").as[Int] mustBe 0
     }

@@ -395,11 +395,6 @@ object SchemaDefinition {
               resolve = _.value.apiReferenceHideForGuest
             ),
             Field(
-              "defaultMessage",
-              OptionType(StringType),
-              resolve = _.value.defaultMessage
-            ),
-            Field(
               "tenantMode",
               OptionType(StringType),
               resolve = _.value.tenantMode.map(_.name)
