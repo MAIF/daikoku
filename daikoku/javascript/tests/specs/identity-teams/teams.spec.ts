@@ -1,8 +1,8 @@
 import test, { expect } from '@playwright/test';
-import otoroshi_data from '../config/otoroshi/otoroshi-state.json' with { type: "json" };
-import { generateApi, generatePlan, saveApi, savePlan } from './apis';
-import { DWIGHT, JIM, MICHAEL } from './users';
-import { ACCUEIL, adminApikeyId, adminApikeySecret, apiDivision, exposedPort, loginAs, otoroshiAdminApikeyId, otoroshiAdminApikeySecret, tenant, tenantAdminTeam, updateUserRightForTeam } from './utils';
+import otoroshi_data from '../../config/otoroshi/otoroshi-state.json' with { type: "json" };
+import { generateApi, generatePlan, saveApi, savePlan } from '../apis';
+import { DWIGHT, JIM, MICHAEL } from '../users';
+import { ACCUEIL, adminApikeyId, adminApikeySecret, apiDivision, exposedPort, loginAs, otoroshiAdminApikeyId, otoroshiAdminApikeySecret, tenant, tenantAdminTeam, updateUserRightForTeam } from '../utils';
 
 
 test.beforeEach(async () => {

@@ -126,9 +126,9 @@ Data fetching uses TanStack Query; forms use `@maif/react-forms`. The built bund
   before committing.
 - **Commits**: Conventional-Commits style (`fix:`, `chore:`, `feat:`, …), matching the existing
   history.
-- **Theming**: colors are driven by a CMS-page `:root`, seeded by `default.css`, with a fallback
-  chain in `variables.scss`. Only reference primitives that already exist. (See the color-theme note
-  in agent memory for detail.)
+- **Frontend UI**: When adding or changing components, styles, or user-facing text, follow the
+  [frontend UI checklist](.github/CONTRIBUTING.md#frontend-ui-checklist) for design system reuse,
+  SCSS theme tokens, and English/French translations.
 - **PR workflow**: see `.github/CONTRIBUTING.md`.
 
 ## Gotchas

@@ -125,9 +125,34 @@ jobs:
       fail-fast: false
       matrix:
         suite:
-          - name: ldap
+          - name: ldap-identity-teams
             compose-file: ./daikoku/javascript/tests/docker-compose-ldap.yml
             playwright-config: playwright.config.js
+            test-path: specs/identity-teams/
+            health-url: http://localhost:13200/health
+            otoroshi-health-url: http://otoroshi-api.oto.tools:8080/health
+          - name: ldap-api-catalog
+            compose-file: ./daikoku/javascript/tests/docker-compose-ldap.yml
+            playwright-config: playwright.config.js
+            test-path: specs/api-catalog/
+            health-url: http://localhost:13200/health
+            otoroshi-health-url: http://otoroshi-api.oto.tools:8080/health
+          - name: ldap-subscription-keys
+            compose-file: ./daikoku/javascript/tests/docker-compose-ldap.yml
+            playwright-config: playwright.config.js
+            test-path: specs/subscription-keys/
+            health-url: http://localhost:13200/health
+            otoroshi-health-url: http://otoroshi-api.oto.tools:8080/health
+          - name: ldap-subscription-workflows
+            compose-file: ./daikoku/javascript/tests/docker-compose-ldap.yml
+            playwright-config: playwright.config.js
+            test-path: specs/subscription-workflows/
+            health-url: http://localhost:13200/health
+            otoroshi-health-url: http://otoroshi-api.oto.tools:8080/health
+          - name: ldap-catalog-workspace
+            compose-file: ./daikoku/javascript/tests/docker-compose-ldap.yml
+            playwright-config: playwright.config.js
+            test-path: specs/catalog-workspace/
             health-url: http://localhost:13200/health
             otoroshi-health-url: http://otoroshi-api.oto.tools:8080/health
           - name: oidc
@@ -152,6 +177,8 @@ jobs:
             playwright-config: playwright.consumption.config.js
             health-url: http://localhost:13200/health
             otoroshi-health-url: http://otoroshi-api.oto.tools:8080/health
+          - name: redoc
+            playwright-config: playwright.redoc.config.js
     name: "test-${{ matrix.suite.name }}"
     steps:
       - uses: actions/checkout@v7
@@ -161,6 +188,7 @@ jobs:
           node-version: 24
 
       - name: Log in to GitHub Container Registry
+        if: matrix.suite.name != 'redoc'
         uses: docker/login-action@v4
         with:
           registry: ${{ env.REGISTRY }}
@@ -168,6 +196,7 @@ jobs:
           password: ${{ secrets.GITHUB_TOKEN }}
 
       - name: Pull Daikoku image
+        if: matrix.suite.name != 'redoc'
         run: |
           TAG=${{ needs.build.outputs.image-tag }}
           if docker pull ${{ env.REGISTRY }}/${{ env.IMAGE_NAME }}:${TAG} 2>/dev/null; then
@@ -179,11 +208,13 @@ jobs:
           fi
 
       - name: Start environment
+        if: matrix.suite.name != 'redoc'
         uses: hoverkraft-tech/compose-action@v3.2.0
         with:
           compose-file: ${{ matrix.suite.compose-file }}
 
       - name: Wait for API to be ready
+        if: matrix.suite.name != 'redoc'
         run: |
           echo "Waiting for Daikoku to be up..."
           until curl --silent --fail ${{ matrix.suite.health-url }}; do
@@ -193,6 +224,7 @@ jobs:
           echo "daikoku is ready!"
 
       - name: Wait for otoroshi to be ready
+        if: matrix.suite.name != 'redoc'
         run: |
           echo "Waiting for Otoroshi to be up..."
           until curl --silent --fail ${{ matrix.suite.otoroshi-health-url }}; do
@@ -237,11 +269,28 @@ jobs:
           PG_DB: daikoku_demo_komainu
           OTOROSHI_URL: http://otoroshi-api.oto.tools:8080
 
+      - name: Check LDAP test groups
+        if: matrix.suite.name == 'ldap-identity-teams'
+        run: |
+          cd ./daikoku/javascript/tests
+          while IFS= read -r -d '' file; do
+            if [[ "$file" =~ \.(spec|test)\.([cm]?[jt]sx?)$ ]]; then
+              case "$file" in
+                specs/identity-teams/*|specs/api-catalog/*|specs/subscription-keys/*|specs/subscription-workflows/*|specs/catalog-workspace/*) ;;
+                *) echo "::error file=$file::LDAP test is outside the CI test groups"; exit 1 ;;
+              esac
+            fi
+          done < <(find specs -type f -print0)
+
       - name: Run Playwright tests (${{ matrix.suite.name }})
         run: |
           cd ./daikoku/javascript/tests
           if [[ "${{ matrix.suite.name }}" == "perf" ]]; then
-            CI=true npx playwright test --trace on  --config ${{ matrix.suite.playwright-config }}
+            CI=true npx playwright test --trace on --config ${{ matrix.suite.playwright-config }}
+          elif [[ "${{ matrix.suite.name }}" == "redoc" ]]; then
+            CI=true npx playwright test --trace on --reporter html --config ${{ matrix.suite.playwright-config }}
+          elif [[ "${{ matrix.suite.name }}" == ldap-* ]]; then
+            CI=true npx playwright test "${{ matrix.suite.test-path }}" --trace on --config ${{ matrix.suite.playwright-config }} --project chromium
           else
             CI=true npx playwright test --trace on --config ${{ matrix.suite.playwright-config }} --project chromium
           fi
@@ -256,6 +305,6 @@ jobs:
       - uses: actions/upload-artifact@v7
         if: ${{ !cancelled() && failure() }}
         with:
-          name: playwright-report
+          name: playwright-report-${{ matrix.suite.name }}
           path: daikoku/javascript/tests/playwright-report/
           retention-days: 7

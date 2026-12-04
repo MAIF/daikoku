@@ -9,9 +9,9 @@ import {
   type WorkspaceFolder,
   type WorkspacePlan,
   type WorkspaceTenant,
-} from '../../src/services/keyringWorkspace';
-import { UsagePlanVisibility, type IUsagePlanGQL } from '../../src/types/api';
-import { Display, ThirdPartyPaymentType } from '../../src/types/tenant';
+} from '../../../src/services/keyringWorkspace';
+import { UsagePlanVisibility, type IUsagePlanGQL } from '../../../src/types/api';
+import { Display, ThirdPartyPaymentType } from '../../../src/types/tenant';
 
 const tenant: WorkspaceTenant = {
   display: Display.environment,

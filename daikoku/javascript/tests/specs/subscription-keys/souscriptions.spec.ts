@@ -1,8 +1,8 @@
 import test, { expect, Locator, Page } from '@playwright/test';
-import otoroshi_data from '../config/otoroshi/otoroshi-state.json' with { type: "json" };
-import { generateApi, generatePlan, saveApi, savePlan } from './apis';
-import { JIM, MICHAEL, DWIGHT } from './users';
-import { ACCUEIL, adminApikeyId, adminApikeySecret, apiDivision, EMAIL_UI, exposedPort, findAndGoToTeam, HOME, loginAs, logistiqueCommandeProdApiKeyId, logout, otoroshiAdminApikeyId, otoroshiAdminApikeySecret, otoroshiDevCommandRouteId, otoroshiDevPaperRouteId, requestApiKey, expectOtoroshiApiKeyGone, expectOtoroshiApiKeyEntities, updateUserRightForTeam, vendeurs, vendeursPapierExtendedDevApiKeyId } from './utils';
+import otoroshi_data from '../../config/otoroshi/otoroshi-state.json' with { type: "json" };
+import { generateApi, generatePlan, saveApi, savePlan } from '../apis';
+import { JIM, MICHAEL, DWIGHT } from '../users';
+import { ACCUEIL, adminApikeyId, adminApikeySecret, apiDivision, EMAIL_UI, exposedPort, findAndGoToTeam, HOME, loginAs, logistiqueCommandeProdApiKeyId, logout, otoroshiAdminApikeyId, otoroshiAdminApikeySecret, otoroshiDevCommandRouteId, otoroshiDevPaperRouteId, requestApiKey, expectOtoroshiApiKeyGone, expectOtoroshiApiKeyEntities, updateUserRightForTeam, vendeurs, vendeursPapierExtendedDevApiKeyId } from '../utils';
 
 
 test.beforeEach(async () => {

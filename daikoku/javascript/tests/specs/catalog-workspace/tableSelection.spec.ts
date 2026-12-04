@@ -1,5 +1,5 @@
 import { expect, test } from '@playwright/test';
-import { updateSelectedRowCache } from '../../src/components/inputs/tableSelection';
+import { updateSelectedRowCache } from '../../../src/components/inputs/tableSelection';
 
 const first = { id: 'first', name: 'First' };
 const second = { id: 'second', name: 'Second' };

@@ -1,6 +1,6 @@
 import { expect, test } from '@playwright/test';
-import { JIM } from './users';
-import { ACCUEIL, loginAs, papierProdPlan, vendeurs } from './utils';
+import { JIM } from '../users';
+import { ACCUEIL, loginAs, papierProdPlan, vendeurs } from '../utils';
 
 test('shows pending request counts per plan', async ({ page }) => {
   let requests = [

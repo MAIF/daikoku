@@ -3,9 +3,9 @@ import { format } from 'date-fns';
 import { fr } from 'date-fns/locale';
 import { nanoid } from 'nanoid';
 
-import otoroshi_data from '../config/otoroshi/otoroshi-state-es.json';
-import { generateApi, generatePlan, saveApi, savePlan } from './apis';
-import { JIM, MICHAEL } from './users';
+import otoroshi_data from '../../config/otoroshi/otoroshi-state-es.json';
+import { generateApi, generatePlan, saveApi, savePlan } from '../apis';
+import { JIM, MICHAEL } from '../users';
 import {
   ACCUEIL,
   adminApi,
@@ -22,7 +22,7 @@ import {
   tenant,
   triggerTeamBillingSync,
   vendeurs,
-} from './utils';
+} from '../utils';
 import {
   advanceTestClock,
   configureTenantStripe,
@@ -43,7 +43,7 @@ import {
   stripeSubscription,
   subscribeViaStripeCheckout,
   updatePlanAsProducer,
-} from './stripe';
+} from '../stripe';
 
 /** A paid plan of API Division, subscribed by Vendeurs through the real
  * Checkout, on a Stripe customer attached to a fresh test clock: the billing

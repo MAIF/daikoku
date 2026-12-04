@@ -1,9 +1,9 @@
 import { expect, Page, test } from '@playwright/test';
-import otoroshi_data from '../config/otoroshi/otoroshi-state.json' with { type : "json" };;
-import { DWIGHT, MICHAEL } from './users';
+import otoroshi_data from '../../config/otoroshi/otoroshi-state.json' with { type : "json" };;
+import { DWIGHT, MICHAEL } from '../users';
 import {
   ACCUEIL, adminApikeyId, adminApikeySecret, chooseApiSettingsAction, createApi, exposedPort, loginAs, logout, otoroshiAdminApikeyId, otoroshiAdminApikeySecret
-} from './utils';
+} from '../utils';
 
 
 

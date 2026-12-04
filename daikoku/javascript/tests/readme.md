@@ -7,10 +7,35 @@ with `npm ci`, as the CI test job does. Specs importing frontend source modules
 need dependencies resolved from `daikoku/javascript/node_modules`; installing
 them only in `tests/node_modules` is not sufficient.
 
+## LDAP test groups
+
+The default Playwright configuration discovers all LDAP tests recursively under
+`specs`. CI runs the following groups in separate, isolated LDAP environments:
+
+- `identity-teams`: authentication, administration, teams and members.
+- `api-catalog`: API management, lifecycle and consultation.
+- `subscription-keys`: subscriptions, API keys, Otoroshi calls and Stripe billing.
+- `subscription-workflows`: subscription eligibility, help and process editing.
+- `catalog-workspace`: catalog selection, dashboard and keyring workspace.
+
+Put each new LDAP spec in one of these directories; CI rejects specs outside
+the groups. The shared helpers remain in `specs`.
+
+From `daikoku/javascript/tests`, run all LDAP tests against a running LDAP test
+environment with `npx playwright test --config playwright.config.js --project chromium`.
+To run one group, pass its directory, for example:
+
+```sh
+npx playwright test specs/identity-teams/ --config playwright.config.js --project chromium
+```
+
+Each environment must run with one worker because tests can reset shared state.
+
 ## ReDoc internal links
 
 From `daikoku/javascript/tests`, run `../node_modules/.bin/playwright test --config playwright.redoc.config.js`.
 This isolated browser test starts Vite on port 5174; it does not require the backend.
+CI runs it as a separate job without starting the Docker test environment.
 
 Since the front end is built with viteJS, it can be a pain to run tests.
 There are two ways to perform them:

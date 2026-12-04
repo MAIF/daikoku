@@ -1,8 +1,8 @@
 import { expect, test } from '@playwright/test';
-import type { ISubscriptionBatchSubmission } from '../../src/types/api';
-import { generateApi, generatePlan } from './apis';
-import { MICHAEL } from './users';
-import { ACCUEIL, loginAs } from './utils';
+import type { ISubscriptionBatchSubmission } from '../../../src/types/api';
+import { generateApi, generatePlan } from '../apis';
+import { MICHAEL } from '../users';
+import { ACCUEIL, loginAs } from '../utils';
 
 test.beforeEach(async ({ page }) => {
   const plan = generatePlan({ customName: 'Selection plan', aggregationApiKeysSecurity: true });

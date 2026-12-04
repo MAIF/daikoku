@@ -6,9 +6,9 @@ import {
   groupBatchPlansByKeyring,
   isPlanSelectableForBatch,
   isBatchPlanAvailable,
-} from '../../src/services/subscriptions';
-import type { IUsagePlanGQL } from '../../src/types/api';
-import { ThirdPartyPaymentType } from '../../src/types/tenant';
+} from '../../../src/services/subscriptions';
+import type { IUsagePlanGQL } from '../../../src/types/api';
+import { ThirdPartyPaymentType } from '../../../src/types/tenant';
 
 type BatchPlan = Parameters<typeof isPlanSelectableForBatch>[0];
 

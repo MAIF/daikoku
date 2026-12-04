@@ -1,5 +1,5 @@
 import type { Page } from '@playwright/test';
-import { approvalProcess, expect, test } from '../fixtures/subscriptionProcess';
+import { approvalProcess, expect, test } from '../../fixtures/subscriptionProcess';
 
 // The editor itself lives in a side sheet, which is a dialog too.
 const stepModal = (page: Page) =>

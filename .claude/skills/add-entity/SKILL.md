@@ -58,13 +58,13 @@ steps below, `X` is the entity name and `XId` its id type.
     `export const getX = (id: string): PromiseWithError<IX> => customFetch(\`/api/xs/${id}\`);`
 
 11. **UI / forms** — components under `components/{adminbackoffice,backoffice,frontend,inputs}`.
-    Forms use `@maif/react-forms`. Data fetching uses TanStack Query.
+    Forms use `@maif/react-forms`. Data fetching uses TanStack Query. When adding or changing UI,
+    follow the [frontend UI checklist](../../../.github/CONTRIBUTING.md#frontend-ui-checklist)
+    for design system reuse, SCSS theme tokens, and translations.
 
-## i18n (do not skip)
+## Backend i18n
 
 12. **Backend messages** — add keys to **both** `conf/messages.en` and `conf/messages.fr`.
-13. **Frontend translations** — add keys to **both** `javascript/src/locales/en/translation.json`
-    and `javascript/src/locales/fr/translation.json`.
 
 ## Verify
 

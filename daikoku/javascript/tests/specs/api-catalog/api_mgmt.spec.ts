@@ -1,7 +1,7 @@
 import { test, expect, Locator } from '@playwright/test';
-import { ACCUEIL, adminApikeyId, adminApikeySecret, chooseApiSettingsAction, createApi, dwightPaperApiKeyId, exposedPort, loginAs, logout, otoroshiAdminApikeyId, otoroshiAdminApikeySecret, otoroshiDevCommandRouteId, vendeursPapierExtendedDevApiKeyId } from './utils';
-import { JIM, MICHAEL } from './users';
-import otoroshi_data from '../config/otoroshi/otoroshi-state.json' with { type: "json" };
+import { ACCUEIL, adminApikeyId, adminApikeySecret, chooseApiSettingsAction, createApi, dwightPaperApiKeyId, exposedPort, loginAs, logout, otoroshiAdminApikeyId, otoroshiAdminApikeySecret, otoroshiDevCommandRouteId, vendeursPapierExtendedDevApiKeyId } from '../utils';
+import { JIM, MICHAEL } from '../users';
+import otoroshi_data from '../../config/otoroshi/otoroshi-state.json' with { type: "json" };
 
 
 test.beforeEach(async () => {

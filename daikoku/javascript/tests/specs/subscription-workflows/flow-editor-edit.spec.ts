@@ -1,4 +1,4 @@
-import { expect, test } from '../fixtures/subscriptionProcess';
+import { expect, test } from '../../fixtures/subscriptionProcess';
 
 test('email and HTTP cards open their own editing forms', async ({
   page,

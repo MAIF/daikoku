@@ -1,7 +1,7 @@
 import { expect, Locator, test } from '@playwright/test';
-import { ANDY, DWIGHT, JIM, MICHAEL, PAM, ROBERT } from './users';
-import { ACCUEIL, adminApikeyId, adminApikeySecret, apiCommande, apiPapier, commandeDevPlan, EMAIL_UI, exposedPort, loginAs, loginLocalAs, findAndGoToTeam, logistique, logout, subCommandeDevVendeurs, teamJim, tenant, vendeurs } from './utils';
-import { NotifProps, postNewNotif } from './notifications';
+import { ANDY, DWIGHT, JIM, MICHAEL, PAM, ROBERT } from '../users';
+import { ACCUEIL, adminApikeyId, adminApikeySecret, apiCommande, apiPapier, commandeDevPlan, EMAIL_UI, exposedPort, loginAs, loginLocalAs, findAndGoToTeam, logistique, logout, subCommandeDevVendeurs, teamJim, tenant, vendeurs } from '../utils';
+import { NotifProps, postNewNotif } from '../notifications';
 
 
 test.beforeEach(async () => {

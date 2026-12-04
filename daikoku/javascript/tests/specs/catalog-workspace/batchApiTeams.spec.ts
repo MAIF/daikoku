@@ -1,6 +1,6 @@
 import { expect, test } from '@playwright/test';
-import { eligibleBatchTeams } from '../../src/components/utils/teams';
-import type { IApiWithAuthorization, ITeamSimple } from '../../src/types';
+import { eligibleBatchTeams } from '../../../src/components/utils/teams';
+import type { IApiWithAuthorization, ITeamSimple } from '../../../src/types';
 
 const teams: Pick<ITeamSimple, '_id' | 'type'>[] = [
   { _id: 'owner', type: 'Organization' },

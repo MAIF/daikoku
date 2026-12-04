@@ -1,9 +1,9 @@
 import test, { expect, Page } from '@playwright/test';
 import { nanoid } from 'nanoid';
 
-import { generateApi, generatePlan, saveApi, savePlan } from './apis';
-import { JIM, MICHAEL } from './users';
-import { ACCUEIL, adminApi, apiDivision, exposedPort, loginAs, logout, vendeurs } from './utils';
+import { generateApi, generatePlan, saveApi, savePlan } from '../apis';
+import { JIM, MICHAEL } from '../users';
+import { ACCUEIL, adminApi, apiDivision, exposedPort, loginAs, logout, vendeurs } from '../utils';
 
 test.beforeEach(async () => {
   await adminApi('/state/reset', { method: 'POST' });

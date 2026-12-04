@@ -1,6 +1,6 @@
 import { expect, test } from '@playwright/test';
-import { JIM } from './users';
-import { ACCUEIL, adminApi, HOME, loginAs } from './utils';
+import { JIM } from '../users';
+import { ACCUEIL, adminApi, HOME, loginAs } from '../utils';
 
 test.beforeEach(async () => {
   const response = await adminApi('/state/reset', { method: 'POST' });

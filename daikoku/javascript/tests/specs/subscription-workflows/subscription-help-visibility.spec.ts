@@ -1,9 +1,9 @@
 import { expect, test } from '@playwright/test';
 import type { APIRequestContext, Page } from '@playwright/test';
-import { generateApi, generatePlan } from './apis';
-import { MICHAEL } from './users';
-import { adminApikeyId, adminApikeySecret, apiDivision, loginAs } from './utils';
-import type { IStateContext } from '../../src/types';
+import { generateApi, generatePlan } from '../apis';
+import { MICHAEL } from '../users';
+import { adminApikeyId, adminApikeySecret, apiDivision, loginAs } from '../utils';
+import type { IStateContext } from '../../../src/types';
 
 type Role = {
   isDaikokuAdmin: boolean;

@@ -10,9 +10,9 @@ import {
   otoroshiAdminApikeyId,
   otoroshiAdminApikeySecret,
   requestApiKey,
-} from "./utils";
-import { MICHAEL } from "./users";
-import otoroshi_data from '../config/otoroshi/otoroshi-state.json' with { type: "json" };
+} from "../utils";
+import { MICHAEL } from "../users";
+import otoroshi_data from '../../config/otoroshi/otoroshi-state.json' with { type: "json" };
 
 // keyring names come from the seed (dev/config + tests/config ndjson) and follow
 // the default naming applied on creation: "<api name> - <plan name>"

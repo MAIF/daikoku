@@ -1,8 +1,8 @@
 import test, { expect } from '@playwright/test';
-import otoroshi_data from '../config/otoroshi/otoroshi-state.json' with { type: "json" };
-import { JIM, MICHAEL, PAM } from './users';
-import { ACCUEIL, adminApikeyId, adminApikeySecret, apiCommande, apiDivision, apiPapier, exposedPort, HOME, loginAs, logistique, logout, otoroshiAdminApikeyId, otoroshiAdminApikeySecret, requestApiKey, subCommandeDevLogistique, subCommandeDevVendeurs, subCommandeProdLogistique, teamJim, vendeurs } from './utils';
-import { NotifProps, postNewNotif } from './notifications';
+import otoroshi_data from '../../config/otoroshi/otoroshi-state.json' with { type: "json" };
+import { JIM, MICHAEL, PAM } from '../users';
+import { ACCUEIL, adminApikeyId, adminApikeySecret, apiCommande, apiDivision, apiPapier, exposedPort, HOME, loginAs, logistique, logout, otoroshiAdminApikeyId, otoroshiAdminApikeySecret, requestApiKey, subCommandeDevLogistique, subCommandeDevVendeurs, subCommandeProdLogistique, teamJim, vendeurs } from '../utils';
+import { NotifProps, postNewNotif } from '../notifications';
 
 
 test.beforeEach(async () => {
