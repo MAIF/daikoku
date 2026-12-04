@@ -37,7 +37,7 @@ test('selecting a step shows insertion points and clicking elsewhere cancels', a
   await expect(email).toHaveAttribute('aria-pressed', 'true');
   await expect(insertionPoints).toHaveCount(4);
 
-  await editor.getByRole('heading').first().click();
+  await page.getByRole('heading', {name: 'Modifier l\'environnement'}).click();
 
   await expect(email).toHaveAttribute('aria-pressed', 'false');
   await expect(insertionPoints).toHaveCount(0);

@@ -55,7 +55,6 @@ Configuration prefix: `daikoku.init.tenant`.
 | `DAIKOKU_INIT_TENANT_NAME` | `name` | `Daikoku Default Tenant` | Tenant name. |
 | `DAIKOKU_INIT_TENANT_TITLE` | `title` | `Daikoku Default Tenant` | Portal title, independent of the tenant name. |
 | `DAIKOKU_INIT_TENANT_DEFAULT_LANGUAGE` | `defaultLanguage` | `En` | Default language identifier, such as `En`, `Fr` or `Es`. |
-| `DAIKOKU_INIT_TENANT_DEFAULT_MESSAGE` | `defaultMessage` | Unset | Default message displayed to users. |
 | `DAIKOKU_INIT_TENANT_IS_PRIVATE` | `isPrivate` | `true` | Require authentication to browse the portal. |
 | `DAIKOKU_INIT_TENANT_CREATION_SECURITY` | `creationSecurity` | Unset | When `true`, only teams with API creation permission can create APIs. |
 | `DAIKOKU_INIT_TENANT_TEAM_CREATION_SECURITY` | `teamCreationSecurity` | Unset | When `true`, restrict team creation to tenant administrators and Daikoku administrators. |

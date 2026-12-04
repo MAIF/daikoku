@@ -6,5 +6,4 @@ export * from './sessions';
 export * from './loggers';
 export * from './importexport';
 export * from './teams';
-export * from './messages';
 export * from './cms';

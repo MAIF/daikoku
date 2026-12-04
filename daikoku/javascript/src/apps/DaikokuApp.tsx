@@ -14,10 +14,9 @@ import {
 } from '../components/frontend';
 import { ApiEditor } from '../components/frontend/apiEditor/ApiEditor';
 
-import { MessagesProvider, MyProfile, NotificationList } from '../components/backoffice';
+import { MyProfile, NotificationList } from '../components/backoffice';
 
 import {
-  AdminMessages,
   AuditTrailList,
   CMSOffice,
   ImportExport,
@@ -45,7 +44,6 @@ import { RightPanel } from '../components/utils/sidebar/RightPanel';
 import { ColorThemeMigrationAlert } from '../components/utils/ColorThemeMigrationAlert';
 import { GlobalContext } from '../contexts/globalContext';
 import { I18nContext } from '../contexts/i18n-context';
-import { MessagesEvents } from '../services/messages';
 import { ITenant } from '../types';
 import { ResetPassword, ResetPasswordEnd, TwoFactorAuthentication } from './DaikokuHomeApp';
 import { MaintenancePage } from "../components/frontend/Maintenance";
@@ -60,15 +58,6 @@ const RouteWithFooterLayout = () => (
 export const DaikokuApp = () => {
   const { connectedUser, tenant } = useContext(GlobalContext)
   const { translate } = useContext(I18nContext);
-
-  useEffect(() => {
-    if (connectedUser && !connectedUser.isGuest) {
-      MessagesEvents.start();
-      return () => {
-        MessagesEvents.stop();
-      };
-    }
-  }, [connectedUser]);
 
   if (!connectedUser) {
     return (
@@ -151,7 +140,6 @@ export const DaikokuApp = () => {
   }
 
   return (
-    <MessagesProvider>
       <NavProvider>
         <ModalProvider>
           <ColorThemeMigrationAlert />
@@ -260,14 +248,6 @@ export const DaikokuApp = () => {
                   element={
                     <RouteWithTitle title={`${tenant.title} - ${translate('Notifications')}`}>
                       <AtomicDesign />
-                    </RouteWithTitle>
-                  }
-                />
-                <Route
-                  path="/settings/messages"
-                  element={
-                    <RouteWithTitle title={`${tenant.title} - ${translate({ key: 'Message', plural: true })}`}>
-                      <TenantSettingsPage><AdminMessages /></TenantSettingsPage>
                     </RouteWithTitle>
                   }
                 />
@@ -430,7 +410,6 @@ export const DaikokuApp = () => {
           </div>
         </ModalProvider>
       </NavProvider>
-    </MessagesProvider>
   );
 };
 

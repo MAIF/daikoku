@@ -304,6 +304,7 @@ test('configurer un environnement', async ({ page }) => {
   //quotas config
   await expect(prod.getByText('100 req./sec · 1000 req./jour · 1000 req./mois')).toBeVisible();
   await chooseEnvironmentAction(prod, 'Editer');
+  await environmentSheet.getByRole('tab', { name: 'Paramètres' }).click();
   await environmentSheet.getByRole('spinbutton', { name: 'Max. par seconde' }).fill('10');
   await environmentSheet.getByRole('spinbutton', { name: 'Max. par jour' }).fill('20');
   await environmentSheet.getByRole('spinbutton', { name: 'Max. par mois' }).clear();

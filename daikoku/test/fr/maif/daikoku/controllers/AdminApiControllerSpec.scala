@@ -2342,70 +2342,6 @@ class AdminApiControllerSpec
     "a call to audit event admin API" must {
       // todo: nothing validated
     }
-    "A call to Message admin API" must {
-      "GET :: Not Found" in {
-        val message = Message(
-          id = DatastoreId(IdGenerator.token(10)),
-          tenant = tenant.id,
-          messageType = MessageType.Tenant(tenant.id),
-          participants = Set(user.id, userAdmin.id),
-          readBy = Set.empty,
-          chat = user.id,
-          date = DateTime.now(),
-          sender = user.id,
-          message = "hello",
-          closed = None,
-          send = true
-        )
-        setupEnvBlocking(
-          tenants = Seq(tenant),
-          users = Seq(user, userAdmin),
-          teams = Seq(teamOwner),
-          subscriptions = Seq(adminApiSubscription),
-          keyrings = Seq(adminApiKeyring),
-          messages = Seq(message)
-        )
-
-        val resp = httpJsonCallWithoutSessionBlocking(
-          path = s"/admin-api/messages/unknown",
-          headers = getAdminApiHeader(adminApiKeyring)
-        )(using tenant)
-
-        resp.status mustBe 404
-      }
-
-      "GET :: Ok" in {
-        val message = Message(
-          id = DatastoreId(IdGenerator.token(10)),
-          tenant = tenant.id,
-          messageType = MessageType.Tenant(tenant.id),
-          participants = Set(user.id, userAdmin.id),
-          readBy = Set.empty,
-          chat = user.id,
-          date = DateTime.now(),
-          sender = user.id,
-          message = "hello",
-          closed = None,
-          send = true
-        )
-        setupEnvBlocking(
-          tenants = Seq(tenant),
-          users = Seq(user, userAdmin),
-          teams = Seq(teamOwner),
-          subscriptions = Seq(adminApiSubscription),
-          keyrings = Seq(adminApiKeyring),
-          messages = Seq(message)
-        )
-
-        val resp = httpJsonCallWithoutSessionBlocking(
-          path = s"/admin-api/messages/${message.id.value}",
-          headers = getAdminApiHeader(adminApiKeyring)
-        )(using tenant)
-
-        resp.status mustBe 200
-        resp.json mustBe message.asJson
-      }
-    }
 
     "A call to Issue admin API" must {
       "POST :: Conflict :: Issue already exists" in {
@@ -2519,37 +2455,6 @@ class AdminApiControllerSpec
         )(using tenant)
 
         respNotFound.status mustBe 404
-      }
-
-      "GET :: Not Found" in {
-        val message = Message(
-          id = DatastoreId(IdGenerator.token(10)),
-          tenant = tenant.id,
-          messageType = MessageType.Tenant(tenant.id),
-          participants = Set(user.id, userAdmin.id),
-          readBy = Set.empty,
-          chat = user.id,
-          date = DateTime.now(),
-          sender = user.id,
-          message = "hello",
-          closed = None,
-          send = true
-        )
-        setupEnvBlocking(
-          tenants = Seq(tenant),
-          users = Seq(user, userAdmin),
-          teams = Seq(teamOwner),
-          subscriptions = Seq(adminApiSubscription),
-          keyrings = Seq(adminApiKeyring),
-          messages = Seq(message)
-        )
-
-        val resp = httpJsonCallWithoutSessionBlocking(
-          path = s"/admin-api/messages/unknown",
-          headers = getAdminApiHeader(adminApiKeyring)
-        )(using tenant)
-
-        resp.status mustBe 404
       }
 
       "GET :: Ok" in {

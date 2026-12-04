@@ -1,22 +1,10 @@
 package fr.maif.daikoku.env
 
-import cats.data.{EitherT, OptionT}
+import cats.data.OptionT
 import cats.implicits.catsSyntaxOptionId
 import fr.maif.daikoku.domain.Tenant.getCustomizationCmsPage
-import fr.maif.daikoku.domain.UsagePlanVisibility.Admin
 import fr.maif.daikoku.domain.*
-import fr.maif.daikoku.domain.json.{
-  ApiDocumentationPageFormat,
-  ApiFormat,
-  ApiSubscriptionFormat,
-  SeqApiDocumentationDetailPageFormat,
-  TeamFormat,
-  TeamIdFormat,
-  TenantFormat,
-  TenantIdFormat,
-  UserFormat
-}
-import fr.maif.daikoku.env.evolution_1860.{logger, version}
+import fr.maif.daikoku.domain.json.{ApiDocumentationPageFormat, ApiFormat, ApiSubscriptionFormat, SeqApiDocumentationDetailPageFormat, TeamFormat, TeamIdFormat, TenantFormat, TenantIdFormat, UserFormat}
 import fr.maif.daikoku.logger.AppLogger
 import fr.maif.daikoku.utils.{IdGenerator, OtoroshiClient}
 import org.apache.pekko.Done
@@ -24,18 +12,39 @@ import org.apache.pekko.http.scaladsl.util.FastFuture
 import org.apache.pekko.stream.Materializer
 import org.apache.pekko.stream.scaladsl.{Sink, Source}
 import org.joda.time.DateTime
-import play.api.Logger
+import play.api.{Logger, MarkerContext}
 import play.api.libs.json.*
 import fr.maif.daikoku.services.CmsPage
 import fr.maif.daikoku.storage.DataStore
-import fr.maif.daikoku.utils.SubscriptionUtil.processChecksum
 
 import scala.concurrent.{ExecutionContext, Future}
 import scala.util.{Failure, Success, Try}
 
+final class EvolutionLogger(version: => String) {
+  private val underlying = Logger("evolution")
+
+  def info(message: => String)(implicit mc: MarkerContext): Unit =
+    underlying.info(s"[$version] $message")
+
+  def warn(message: => String)(implicit mc: MarkerContext): Unit =
+    underlying.warn(s"[$version] $message")
+
+  def debug(message: => String)(implicit mc: MarkerContext): Unit =
+    underlying.debug(s"[$version] $message")
+
+  def error(message: => String)(implicit mc: MarkerContext): Unit =
+    underlying.error(s"[$version] $message")
+
+  def error(message: => String, cause: => Throwable)(implicit mc: MarkerContext): Unit =
+    underlying.error(s"[$version] $message", cause)
+}
+
 sealed trait EvolutionScript {
-  val logger = Logger("evolution")
   def version: String
+  def description: String
+
+  val logger = new EvolutionLogger(version)
+
   def script: (
       Option[DatastoreId],
       DataStore,
@@ -48,12 +57,14 @@ sealed trait EvolutionScript {
       dataStore: DataStore,
       otoroshiClient: OtoroshiClient
   )(implicit mat: Materializer, ec: ExecutionContext): Future[Done] =
+    val start = System.currentTimeMillis()
+    logger.info(s"begin - $description")
     script(maybeId, dataStore, mat, ec, otoroshiClient)
 }
 
 object evolution_102 extends EvolutionScript {
   override def version: String = "1.0.2"
-
+  override def description: String = s"first evolution"
   override def script: (
       Option[DatastoreId],
       DataStore,
@@ -69,7 +80,6 @@ object evolution_102 extends EvolutionScript {
         _: OtoroshiClient
     ) => {
       given ExecutionContext = ec
-      logger.info("Begin evolution 1.0.2")
       dataStore.apiRepo
         .forAllTenant()
         .streamAllRaw()
@@ -117,7 +127,7 @@ object evolution_102 extends EvolutionScript {
 
 object evolution_150 extends EvolutionScript {
   override def version: String = "1.5.0"
-
+  override def description: String = s"Set isDefault at true on all api"
   override def script: (
       Option[DatastoreId],
       DataStore,
@@ -133,9 +143,6 @@ object evolution_150 extends EvolutionScript {
         _: OtoroshiClient
     ) => {
       given ExecutionContext = ec
-      logger.info(
-        s"Begin evolution $version - Set isDefault at true on all api"
-      )
 
       dataStore.apiRepo
         .forAllTenant()
@@ -148,7 +155,7 @@ object evolution_150 extends EvolutionScript {
                 .save(api.copy(isDefault = true))
             case JsError(errors) =>
               FastFuture.successful(
-                logger.error(s"Evolution $version : $errors")
+                logger.error(s"$errors")
               )
           }
         }
@@ -158,7 +165,7 @@ object evolution_150 extends EvolutionScript {
 
 object evolution_151 extends EvolutionScript {
   override def version: String = "1.5.1"
-
+  override def description: String = s"Convert unlogged home to CMS format"
   override def script: (
       Option[DatastoreId],
       DataStore,
@@ -174,9 +181,6 @@ object evolution_151 extends EvolutionScript {
         _: OtoroshiClient
     ) => {
       given ExecutionContext = ec
-      logger.info(
-        s"Begin evolution $version - Convert unlogged home to CMS format"
-      )
 
       dataStore.tenantRepo
         .streamAllRaw()
@@ -222,7 +226,7 @@ object evolution_151 extends EvolutionScript {
               }
             case JsError(errors) =>
               FastFuture.successful(
-                logger.error(s"Evolution $version : $errors")
+                logger.error(s"$errors")
               )
           }
         }
@@ -232,7 +236,7 @@ object evolution_151 extends EvolutionScript {
 
 object evolution_155 extends EvolutionScript {
   override def version: String = "1.5.5"
-
+  override def description: String = s"Rewrite all _humanReadableId - sorry for the inconvenience caused"
   override def script: (
       Option[DatastoreId],
       DataStore,
@@ -249,10 +253,6 @@ object evolution_155 extends EvolutionScript {
     ) => {
       given ExecutionContext = ec
 
-      logger.info(
-        s"Begin evolution $version - Rewrite all _humanReadableId - sorry for the inconvenience caused"
-      )
-
       val userSource = dataStore.userRepo
         .streamAllRaw()
         .mapAsync(10) { value =>
@@ -262,7 +262,7 @@ object evolution_155 extends EvolutionScript {
                 .save(v)
             case JsError(errors) =>
               FastFuture.successful(
-                logger.error(s"Evolution $version : $errors")
+                logger.error(s"$errors")
               )
           }
         }
@@ -275,7 +275,7 @@ object evolution_155 extends EvolutionScript {
                 .save(v)
             case JsError(errors) =>
               FastFuture.successful(
-                logger.error(s"Evolution $version : $errors")
+                logger.error(s"$errors")
               )
           }
         }
@@ -290,7 +290,7 @@ object evolution_155 extends EvolutionScript {
                 .save(v)
             case JsError(errors) =>
               FastFuture.successful(
-                logger.error(s"Evolution $version : $errors")
+                logger.error(s"$errors")
               )
           }
         }
@@ -305,7 +305,7 @@ object evolution_155 extends EvolutionScript {
                 .save(v)
             case JsError(errors) =>
               FastFuture.successful(
-                logger.error(s"Evolution $version : $errors")
+                logger.error(s"$errors")
               )
           }
         }
@@ -329,6 +329,7 @@ object evolution_157 extends EvolutionScript {
   import cats.data.OptionT
   import cats.implicits._
   override def version: String = "1.5.7"
+  override def description: String = s"sync all subscriptions metadata with associated plan metadata"
 
   override def script: (
       Option[DatastoreId],
@@ -344,9 +345,6 @@ object evolution_157 extends EvolutionScript {
         ec: ExecutionContext,
         otoroshiClient: OtoroshiClient
     ) => {
-      logger.info(
-        s"Begin evolution $version - sync all subscriptions metadata with associated plan metadata"
-      )
 
       implicit val execContext: ExecutionContext = ec
 
@@ -448,7 +446,7 @@ object evolution_157 extends EvolutionScript {
 
             case JsError(errors) =>
               FastFuture.successful(
-                logger.error(s"Evolution $version : $errors")
+                logger.error(s"$errors")
               )
           }
         }
@@ -460,6 +458,7 @@ object evolution_157 extends EvolutionScript {
 
 object evolution_157_b extends EvolutionScript {
   override def version: String = "1.5.7_b"
+  override def description: String = s"rewrite api documentation & doc.humanReadableId"
 
   override def script: (
       Option[DatastoreId],
@@ -475,9 +474,6 @@ object evolution_157_b extends EvolutionScript {
         ec: ExecutionContext,
         _: OtoroshiClient
     ) => {
-      logger.info(
-        s"Begin evolution $version - rewrite api documentation & doc.humanReadableId"
-      )
 
       implicit val execContext: ExecutionContext = ec
 
@@ -551,7 +547,7 @@ object evolution_157_b extends EvolutionScript {
                 .save(v)
             case JsError(errors) =>
               FastFuture.successful(
-                logger.error(s"Evolution $version : $errors")
+                logger.error(s"$errors")
               )
           }
         }
@@ -564,6 +560,7 @@ object evolution_157_b extends EvolutionScript {
 
 object evolution_157_c extends EvolutionScript {
   override def version: String = "1.5.7_c"
+  override def description: String = s"remove all team.subscriptions"
 
   override def script: (
       Option[DatastoreId],
@@ -579,9 +576,6 @@ object evolution_157_c extends EvolutionScript {
         ec: ExecutionContext,
         _: OtoroshiClient
     ) => {
-      logger.info(
-        s"Begin evolution $version - remove all team.subscriptions"
-      )
 
       implicit val execContext: ExecutionContext = ec
 
@@ -599,6 +593,7 @@ object evolution_157_c extends EvolutionScript {
 
 object evolution_1612_a extends EvolutionScript {
   override def version: String = "16.1.2_a"
+  override def description: String = s"set is default to true"
 
   override def script: (
       Option[DatastoreId],
@@ -615,8 +610,6 @@ object evolution_1612_a extends EvolutionScript {
         _: OtoroshiClient
     ) =>
       {
-        logger.info(s"Begin evolution $version - set is default to true")
-
         implicit val execContext: ExecutionContext = ec
 
         val future: Future[Long] = for {
@@ -651,6 +644,7 @@ object evolution_1612_a extends EvolutionScript {
 
 object evolution_1612_b extends EvolutionScript {
   override def version: String = "16.1.2_b"
+  override def description: String = s"flag all team as unverified"
 
   override def script: (
       Option[DatastoreId],
@@ -667,10 +661,6 @@ object evolution_1612_b extends EvolutionScript {
         _: OtoroshiClient
     ) =>
       {
-        logger.info(
-          s"Begin evolution $version - flag all team as unverified"
-        )
-
         implicit val execContext: ExecutionContext = ec
 
         val repo = dataStore.teamRepo.forAllTenant()
@@ -698,6 +688,7 @@ object evolution_1612_b extends EvolutionScript {
 
 object evolution_1612_c extends EvolutionScript {
   override def version: String = "16.1.2_c"
+  override def description: String = s"add routes in authorized entities"
 
   override def script: (
       Option[DatastoreId],
@@ -714,10 +705,6 @@ object evolution_1612_c extends EvolutionScript {
         _: OtoroshiClient
     ) =>
       {
-        logger.info(
-          s"Begin evolution $version - add routes in authorized entities"
-        )
-
         implicit val execContext: ExecutionContext = ec
 
         dataStore.apiRepo
@@ -762,6 +749,7 @@ object evolution_1612_c extends EvolutionScript {
 
 object evolution_1613 extends EvolutionScript {
   override def version: String = "16.1.3"
+  override def description: String = s"Update Apis to add property state & update all subscription process"
 
   override def script: (
       Option[DatastoreId],
@@ -777,9 +765,6 @@ object evolution_1613 extends EvolutionScript {
         ec: ExecutionContext,
         _: OtoroshiClient
     ) => {
-      logger.info(
-        s"Begin evolution $version - Update Apis to add property state & update all subscription process"
-      )
 
       implicit val executionContext: ExecutionContext = ec
 
@@ -837,6 +822,7 @@ object evolution_1613 extends EvolutionScript {
 
 object evolution_1613_b extends EvolutionScript {
   override def version: String = "16.1.3_b"
+  override def description: String = s"Update SubscriptionDemands notifications to real subscriptions demand"
 
   override def script: (
       Option[DatastoreId],
@@ -852,10 +838,6 @@ object evolution_1613_b extends EvolutionScript {
         ec: ExecutionContext,
         _: OtoroshiClient
     ) => {
-      logger.info(
-        s"Begin evolution $version - Update SubscriptionDemands notifications to real subscriptions demand"
-      )
-
       implicit val executionContext: ExecutionContext = ec
 
       val notificationRepo = dataStore.notificationRepo.forAllTenant()
@@ -959,6 +941,7 @@ object evolution_1613_b extends EvolutionScript {
 
 object evolution_1630 extends EvolutionScript {
   override def version: String = "16.3.0"
+  override def description: String = s"extract all usage plan to new table usage_plans"
 
   override def script: (
       Option[DatastoreId],
@@ -974,9 +957,6 @@ object evolution_1630 extends EvolutionScript {
         ec: ExecutionContext,
         _: OtoroshiClient
     ) => {
-      logger.info(
-        s"Begin evolution $version - extract all usage plan to new table usage_plans"
-      )
 
       implicit val executionContext: ExecutionContext = ec
       implicit val materializer: Materializer = mat
@@ -986,7 +966,7 @@ object evolution_1630 extends EvolutionScript {
         .streamAllRaw()
         .mapAsync(5)(api => {
           logger.debug(
-            s"### Begin evolution $version for ${(api \ "name").as[String]}"
+            s"### Begin evolution for ${(api \ "name").as[String]}"
           )
           val oldPlans = (api \ "possibleUsagePlans").as[JsArray].value
 
@@ -1068,7 +1048,7 @@ object evolution_1630 extends EvolutionScript {
             case JsError(errors) =>
               FastFuture.successful(
                 logger.error(
-                  s"error during evolution $version - wrong api format ${Json
+                  s"wrong api format ${Json
                       .stringify(updatedRawApi)} -- $errors"
                 )
               )
@@ -1080,6 +1060,7 @@ object evolution_1630 extends EvolutionScript {
 
 object evolution_1634 extends EvolutionScript {
   override def version: String = "16.3.4"
+  override def description: String = s"update all consumptions to set state"
 
   override def script: (
       Option[DatastoreId],
@@ -1095,9 +1076,6 @@ object evolution_1634 extends EvolutionScript {
         ec: ExecutionContext,
         _: OtoroshiClient
     ) => {
-      logger.info(
-        s"Begin evolution $version - update all consumptions to set state"
-      )
 
       implicit val executionContext: ExecutionContext = ec
       implicit val materializer: Materializer = mat
@@ -1137,6 +1115,7 @@ object evolution_1634 extends EvolutionScript {
 
 object evolution_1750 extends EvolutionScript {
   override def version: String = "17.5.0"
+  override def description: String = s"create cms api"
 
   override def script: (
       Option[DatastoreId],
@@ -1152,10 +1131,6 @@ object evolution_1750 extends EvolutionScript {
         ec: ExecutionContext,
         _: OtoroshiClient
     ) => {
-      logger.info(
-        s"Begin evolution $version - create cms api"
-      )
-
       implicit val executionContext: ExecutionContext = ec
 
       for {
@@ -1192,6 +1167,7 @@ object evolution_1750 extends EvolutionScript {
 
 object evolution_1820 extends EvolutionScript {
   override def version: String = "18.2.0"
+  override def description: String = s"update plan.customName since it is mandatory value"
 
   override def script: (
       Option[DatastoreId],
@@ -1207,15 +1183,12 @@ object evolution_1820 extends EvolutionScript {
         ec: ExecutionContext,
         _: OtoroshiClient
     ) => {
-      logger.info(
-        s"Begin evolution $version - update plan.customName since it is mandatory value"
-      )
 
       implicit val executionContext: ExecutionContext = ec
 
       def getOldTypeOfPlan(rawPlan: JsValue): (String, JsValue, JsValue) = {
         logger.debug(
-          s"[evolution $version] :: get type for ${Json.stringify(rawPlan)}"
+          s"get type for ${Json.stringify(rawPlan)}"
         )
 
         (rawPlan \ "customName").asOpt[String] match {
@@ -1274,7 +1247,7 @@ object evolution_1820 extends EvolutionScript {
             )
           case _ =>
             logger.error(
-              s"[evolution $version] :: no type found :: ${Json.prettyPrint(rawPlan)}"
+              s"no type found :: ${Json.prettyPrint(rawPlan)}"
             )
             (
               (rawPlan \ "customName").asOpt[String].getOrElse("--"),
@@ -1302,7 +1275,7 @@ object evolution_1820 extends EvolutionScript {
             case JsSuccess(plan, _) => plan
             case JsError(errors) =>
               logger.error(
-                s"[evolution $version] :: failed to parse plan: $errors\nRaw JSON: $patchedJson"
+                s"failed to parse plan: $errors\nRaw JSON: $patchedJson"
               )
               throw new RuntimeException(s"Failed to parse plan: $errors")
           }
@@ -1313,15 +1286,16 @@ object evolution_1820 extends EvolutionScript {
         .runWith(Sink.ignore)(using mat)
         .andThen {
           case Success(_) =>
-            logger.debug(s"[evolution $version] :: completed successfully")
+            logger.debug(s"completed successfully")
           case Failure(e) =>
-            logger.error(s"[evolution $version] :: failed with error", e)
+            logger.error(s"failed with error", e)
         }
     }
 }
 
 object evolution_1830 extends EvolutionScript {
   override def version: String = "18.3.0"
+  override def description: String = s"update tenants to use cms pages"
 
   override def script: (
       Option[DatastoreId],
@@ -1337,9 +1311,6 @@ object evolution_1830 extends EvolutionScript {
         ec: ExecutionContext,
         _: OtoroshiClient
     ) => {
-      logger.info(
-        s"Begin evolution $version - update tenants to use cms pages"
-      )
 
       implicit val executionContext: ExecutionContext = ec
 
@@ -1394,7 +1365,7 @@ object evolution_1830 extends EvolutionScript {
         })
         .mapAsync(1)(tuple => {
           logger.debug(
-            s"[evolution $version] :: save ${tuple._2.id.value} - ${tuple._2.id.value} - ${tuple._2.id.value}"
+            s"save ${tuple._2.id.value} - ${tuple._2.id.value} - ${tuple._2.id.value}"
           )
           for {
             _ <- dataStore.cmsRepo.forTenant(tuple._1).save(tuple._2)
@@ -1406,15 +1377,16 @@ object evolution_1830 extends EvolutionScript {
         .runWith(Sink.ignore)(using mat)
         .andThen {
           case Success(_) =>
-            logger.debug(s"[evolution $version] :: completed successfully")
+            logger.debug(s"completed successfully")
           case Failure(e) =>
-            logger.error(s"[evolution $version] :: failed with error", e)
+            logger.error(s"failed with error", e)
         }
     }
 }
 
 object evolution_1840_a extends EvolutionScript {
   override def version: String = "18.4.0"
+  override def description: String = s"Extract form step from admin step"
 
   override def script: (
       Option[DatastoreId],
@@ -1431,9 +1403,6 @@ object evolution_1840_a extends EvolutionScript {
         _: OtoroshiClient
     ) => {
       given ExecutionContext = ec
-      logger.info(
-        s"Begin evolution $version - Extract form step from admin step"
-      )
       dataStore.usagePlanRepo
         .forAllTenant()
         .streamAllRaw()
@@ -1563,6 +1532,7 @@ object evolution_1840_a extends EvolutionScript {
 
 object evolution_1840_b extends EvolutionScript {
   override def version: String = "18.4.0_b"
+  override def description: String = s"create account creation steps"
 
   override def script: (
       Option[DatastoreId],
@@ -1578,10 +1548,6 @@ object evolution_1840_b extends EvolutionScript {
         ec: ExecutionContext,
         _: OtoroshiClient
     ) => {
-      logger.info(
-        s"Begin evolution $version - create account creation steps"
-      )
-
       implicit val _ec = ec
 
       dataStore.tenantRepo
@@ -1675,14 +1641,14 @@ object evolution_1840_b extends EvolutionScript {
 
               case JsError(e) =>
                 logger.error(
-                  s"error during evolution $version => unable to evolve tenant ${(tenant \ "_id").as[String]}"
+                  s"unable to evolve tenant ${(tenant \ "_id").as[String]}"
                 )
                 logger.error(e.toString())
                 FastFuture.successful(())
             }
           case _ =>
             logger.error(
-              s"error during evolution $version => unable to evolve tenant - no admin team found"
+              s"unable to evolve tenant - no admin team found"
             )
             FastFuture.successful(())
         }
@@ -1692,6 +1658,7 @@ object evolution_1840_b extends EvolutionScript {
 
 object evolution_1840_c extends EvolutionScript {
   override def version: String = "18.4.0_c"
+  override def description: String = s"now subsumed by evolution_1900"
 
   // Originally populated subscription.bearerToken from Otoroshi. The bearer
   // is now stored on the Keyring entity (see evolution_1900), so this is a
@@ -1710,13 +1677,13 @@ object evolution_1840_c extends EvolutionScript {
         _: ExecutionContext,
         _: OtoroshiClient
     ) => {
-      logger.info(s"Skip evolution $version - now subsumed by evolution_1900")
       Future.successful(Done)
     }
 }
 
 object evolution_1860 extends EvolutionScript {
   override def version: String = "1.6.0"
+  override def description: String = s"Convert footer to CMS format"
 
   override def script: (
       Option[DatastoreId],
@@ -1733,9 +1700,6 @@ object evolution_1860 extends EvolutionScript {
         _: OtoroshiClient
     ) => {
       given ExecutionContext = ec
-      logger.info(
-        s"Begin evolution $version - Convert footer to CMS format"
-      )
 
       dataStore.tenantRepo
         .streamAllRaw()
@@ -1776,6 +1740,7 @@ object evolution_1860 extends EvolutionScript {
 
 object evolution_1892 extends EvolutionScript {
   override def version: String = "18.9.2"
+  override def description: String = s"re-run 18.9.0 clean orphaned entities (fixed)"
 
   override def script: (
       Option[DatastoreId],
@@ -1793,9 +1758,6 @@ object evolution_1892 extends EvolutionScript {
         _: OtoroshiClient
     ) =>
       {
-        logger.info(
-          s"Begin evolution $version - re-run 18.9.0 clean orphaned entities (fixed)"
-        )
 
         given ExecutionContext = ec
 
@@ -1966,6 +1928,7 @@ object evolution_1892 extends EvolutionScript {
 
 object evolution_1900 extends EvolutionScript {
   override def version: String = "19.0.0"
+  override def description: String = s"migrate parent/child subscriptions to keyrings"
 
   override def script: (
       Option[DatastoreId],
@@ -1983,10 +1946,6 @@ object evolution_1900 extends EvolutionScript {
         _: OtoroshiClient
     ) =>
       {
-        logger.info(
-          s"Begin evolution $version - migrate parent/child subscriptions to keyrings"
-        )
-
         given ExecutionContext = ec
 
         for {
@@ -2095,6 +2054,7 @@ object evolution_1900 extends EvolutionScript {
 
 object evolution_1901 extends EvolutionScript {
   override def version: String = "19.0.1"
+  override def description: String = s"migrate remaining internal subscriptions to keyrings"
 
   override def script: (
       Option[DatastoreId],
@@ -2110,9 +2070,6 @@ object evolution_1901 extends EvolutionScript {
         ec: ExecutionContext,
         _: OtoroshiClient
     ) => {
-      logger.info(
-        s"Begin evolution $version - migrate remaining internal subscriptions to keyrings"
-      )
       given ExecutionContext = ec
 
       evolution_1900.migrateSubscriptions(query =>
@@ -2123,6 +2080,7 @@ object evolution_1901 extends EvolutionScript {
 
 object evolution_18110 extends EvolutionScript {
   override def version: String = "18.11.0"
+  override def description: String = s"physically purge all logically deleted rows (_deleted = true)"
 
   // All tables created with `allFields = true` carry a `_deleted` column.
   // (messages, audit_events, user_sessions, evolutions don't have it.)
@@ -2167,10 +2125,6 @@ object evolution_18110 extends EvolutionScript {
         _: OtoroshiClient
     ) => {
       given ExecutionContext = ec
-      logger.info(
-        s"Begin evolution $version - physically purge all logically deleted rows (_deleted = true)"
-      )
-
       tablesWithDeletedFlag
         .foldLeft(Future.successful(())) { (acc, table) =>
           acc.flatMap { _ =>
@@ -2179,7 +2133,7 @@ object evolution_18110 extends EvolutionScript {
               .execute(query = s"DELETE FROM $table WHERE _deleted = true;")
               .map(purged =>
                 logger.info(
-                  s"[evolution $version] :: purged $purged rows from $table"
+                  s"purged $purged rows from $table"
                 )
               )
           }
@@ -2190,6 +2144,7 @@ object evolution_18110 extends EvolutionScript {
 
 object evolution_18110_b extends EvolutionScript {
   override def version: String = "18.11.0_b"
+  override def description: String = s"deduplicate personal teams and enforce one personal team per (tenant, user)"
 
   override def script: (
       Option[DatastoreId],
@@ -2206,9 +2161,6 @@ object evolution_18110_b extends EvolutionScript {
         _: OtoroshiClient
     ) => {
       given ExecutionContext = ec
-      logger.info(
-        s"Begin evolution $version - deduplicate personal teams and enforce one personal team per (tenant, user)"
-      )
 
       // Concurrent first-login requests used to race in LoginFilter.findUserTeam and
       // create several personal teams for the same user. Such races always produce
@@ -2250,13 +2202,13 @@ object evolution_18110_b extends EvolutionScript {
           .forAllTenant()
           .execute(query = dedupEmptyDuplicatePersonalTeams)
         _ = logger.info(
-          s"[evolution $version] :: removed $deleted duplicate (empty) personal teams"
+          s"removed $deleted duplicate (empty) personal teams"
         )
         _ <- dataStore.teamRepo
           .forAllTenant()
           .execute(query = createUniqueIndex)
         _ = logger.info(
-          s"[evolution $version] :: ensured unique index uniq_team_personal_user"
+          s"ensured unique index uniq_team_personal_user"
         )
       } yield Done)
     }
@@ -2264,6 +2216,7 @@ object evolution_18110_b extends EvolutionScript {
 
 object evolution_1910 extends EvolutionScript {
   override def version: String = "19.1.0"
+  override def description: String = s"drop the JSONB indexes no query reads any more"
 
   override def script: (
       Option[DatastoreId],
@@ -2280,9 +2233,6 @@ object evolution_1910 extends EvolutionScript {
         _: OtoroshiClient
     ) => {
       given ExecutionContext = ec
-      logger.info(
-        s"Begin evolution $version - drop the JSONB indexes no query reads any more"
-      )
 
       // Every entity carries its id twice: the `_id` column, which holds the
       // PRIMARY KEY, and the JSON key `content->>'_id'`. Since the storage
@@ -2322,7 +2272,7 @@ object evolution_1910 extends EvolutionScript {
             dataStore.userRepo
               .execute(query = s"DROP INDEX IF EXISTS $index;")
               .map { _ =>
-                logger.info(s"[evolution $version] :: dropped $index")
+                logger.info(s"dropped $index")
               }
           }
         }
@@ -2332,6 +2282,7 @@ object evolution_1910 extends EvolutionScript {
 
 object evolution_1910_b extends EvolutionScript {
   override def version: String = "19.1.0_b"
+  override def description: String = s"purge legacy soft-deleted rows (_deleted = true)"
 
   override def script: (
       Option[DatastoreId],
@@ -2348,9 +2299,6 @@ object evolution_1910_b extends EvolutionScript {
         _: OtoroshiClient
     ) => {
       given ExecutionContext = ec
-      logger.info(
-        s"Begin evolution $version - purge legacy soft-deleted rows (_deleted = true)"
-      )
 
       // Logical deletion is gone: every deletion path now removes rows
       // physically. Rows that were flagged `_deleted = true` before this
@@ -2395,7 +2343,7 @@ object evolution_1910_b extends EvolutionScript {
               .execute(query = s"DELETE FROM $table WHERE _deleted = true;")
               .map { deleted =>
                 logger.info(
-                  s"[evolution $version] :: purged $deleted legacy tombstones from $table"
+                  s"purged $deleted legacy tombstones from $table"
                 )
               }
           }
@@ -2406,6 +2354,7 @@ object evolution_1910_b extends EvolutionScript {
 
 object evolution_1910_c extends EvolutionScript {
   override def version: String = "19.1.0_c"
+  override def description: String = s"rebuild uniq_team_personal_user without its _deleted predicate"
 
   override def script: (
       Option[DatastoreId],
@@ -2422,9 +2371,6 @@ object evolution_1910_c extends EvolutionScript {
         _: OtoroshiClient
     ) => {
       given ExecutionContext = ec
-      logger.info(
-        s"Begin evolution $version - rebuild uniq_team_personal_user without its _deleted predicate"
-      )
 
       // The entities stopped writing the `_deleted` key, so the column is left
       // NULL on every new row. `NULL = false` is not true, so the partial index
@@ -2458,7 +2404,7 @@ object evolution_1910_c extends EvolutionScript {
         }
         .map { _ =>
           logger.info(
-            s"[evolution $version] :: rebuilt uniq_team_personal_user"
+            s"rebuilt uniq_team_personal_user"
           )
           Done
         }
@@ -2467,6 +2413,7 @@ object evolution_1910_c extends EvolutionScript {
 
 object evolution_1910_d extends EvolutionScript {
   override def version: String = "19.1.0_d"
+  override def description: String = s"drop the _deleted column and its indexes"
 
   // The tables created with the `_deleted` column (allFields = true in the
   // former PostgresDataStore.TABLES).
@@ -2523,9 +2470,6 @@ object evolution_1910_d extends EvolutionScript {
         _: OtoroshiClient
     ) => {
       given ExecutionContext = ec
-      logger.info(
-        s"Begin evolution $version - drop the _deleted column and its indexes"
-      )
 
       // Nothing reads or writes the flag any more: the read filter went with
       // the typed queries, the write family was dead code, and the entities
@@ -2551,7 +2495,7 @@ object evolution_1910_d extends EvolutionScript {
           acc.flatMap { _ =>
             dataStore.userRepo
               .execute(query = statement)
-              .map(_ => logger.info(s"[evolution $version] :: $statement"))
+              .map(_ => logger.info(s"$statement"))
           }
         }
         .map(_ => Done)
@@ -2560,6 +2504,7 @@ object evolution_1910_d extends EvolutionScript {
 
 object evolution_1920 extends EvolutionScript {
   override def version: String = "19.2.0"
+  override def description: String = s"provision managed empty groups in existing Otoroshi instances"
 
   private[daikoku] def provisionTenant(
       tenant: Tenant,
@@ -2603,7 +2548,7 @@ object evolution_1920 extends EvolutionScript {
               .flatMap {
                 case Right(_) =>
                   logger.info(
-                    s"Evolution $version: verified empty group for tenant ${tenant.id.value}, Otoroshi ${settings.id.value}"
+                    s"verified empty group for tenant ${tenant.id.value}, Otoroshi ${settings.id.value}"
                   )
                   Future.successful(Done)
                 case Left(error) =>
@@ -2633,9 +2578,6 @@ object evolution_1920 extends EvolutionScript {
         otoroshiClient: OtoroshiClient
     ) => {
       given ExecutionContext = ec
-      logger.info(
-        s"Begin evolution $version - provision managed empty groups in existing Otoroshi instances"
-      )
       dataStore.tenantRepo
         .streamAllRaw()
         .mapAsync(1) { value =>
@@ -2656,6 +2598,7 @@ object evolution_1920 extends EvolutionScript {
 
 object evolution_1920_b extends EvolutionScript {
   override def version: String = "19.2.0_b"
+  override def description: String = s"add an empty teamCreationProcess to the tenants that have none"
 
   override def script: (
       Option[DatastoreId],
@@ -2672,9 +2615,6 @@ object evolution_1920_b extends EvolutionScript {
         _: OtoroshiClient
     ) => {
       given ExecutionContext = ec
-      logger.info(
-        s"Begin evolution $version - add an empty teamCreationProcess to the tenants that have none"
-      )
 
       val statements = Seq(
         """UPDATE tenants
@@ -2697,8 +2637,44 @@ object evolution_1920_b extends EvolutionScript {
         }
         .map { _ =>
           logger.info(
-            s"[evolution $version] :: teamCreationProcess added to the tenants"
+            s"teamCreationProcess added to the tenants"
           )
+          Done
+        }
+    }
+}
+
+object evolution_1920_c extends EvolutionScript {
+  override def version: String = "19.2.0_c"
+  override def description: String = s"delete Message management"
+
+  override def script: (
+    Option[DatastoreId],
+      DataStore,
+      Materializer,
+      ExecutionContext,
+      OtoroshiClient
+    ) => Future[Done] =
+    (
+      _: Option[DatastoreId],
+      dataStore: DataStore,
+      _: Materializer,
+      ec: ExecutionContext,
+      _: OtoroshiClient
+    ) => {
+      given ExecutionContext = ec
+
+      dataStore.userRepo
+        .execute(query =
+          """DO $$
+            |BEGIN
+            |  IF to_regclass('messages') IS NOT NULL THEN
+            |    DROP TABLE messages;
+            |  END IF;
+            |END
+            |$$;""".stripMargin)
+        .map { _ =>
+          logger.info(s"dropped messages table")
           Done
         }
     }
@@ -2738,7 +2714,8 @@ object evolutions {
       evolution_1910_c,
       evolution_1910_d,
       evolution_1920,
-      evolution_1920_b
+      evolution_1920_b,
+      evolution_1920_c
     )
   def run(
       dataStore: DataStore,
@@ -2763,7 +2740,7 @@ object evolutions {
                     )
                   )
                   .map(f => {
-                    AppLogger.info(s"Evolution ${evolution.version} done")
+                    evolution.logger.info(s"[${evolution.version}] done")
                     f
                   })
               }
@@ -2781,7 +2758,7 @@ object evolutions {
                       )
                     )
                     .map(f => {
-                      AppLogger.info(s"Evolution ${evolution.version} done")
+                      evolution.logger.info(s"[${evolution.version}] done")
                       f
                     })
                 }
