@@ -4,8 +4,8 @@
 <meta charset="UTF-8">
 <meta name="generator" content="Docusaurus v3.9.2">
 <title data-rh="true">Daikoku Development Guide | Daikoku</title><meta data-rh="true" name="viewport" content="width=device-width,initial-scale=1"><meta data-rh="true" name="twitter:card" content="summary_large_image"><meta data-rh="true" property="og:image" content="https://maif.github.io/daikoku/img/daikoku-mini.jpg"><meta data-rh="true" name="twitter:image" content="https://maif.github.io/daikoku/img/daikoku-mini.jpg"><meta data-rh="true" property="og:url" content="https://maif.github.io/daikoku/docs/guides/develop-daikoku"><meta data-rh="true" property="og:locale" content="en"><meta data-rh="true" name="docusaurus_locale" content="en"><meta data-rh="true" name="docsearch:language" content="en"><meta data-rh="true" name="docusaurus_version" content="current"><meta data-rh="true" name="docusaurus_tag" content="docs-default-current"><meta data-rh="true" name="docsearch:version" content="current"><meta data-rh="true" name="docsearch:docusaurus_tag" content="docs-default-current"><meta data-rh="true" property="og:title" content="Daikoku Development Guide | Daikoku"><meta data-rh="true" name="description" content="How to set up a local development environment for Daikoku (frontend + backend) quickly."><meta data-rh="true" property="og:description" content="How to set up a local development environment for Daikoku (frontend + backend) quickly."><link data-rh="true" rel="icon" href="/daikoku/img/daikoku-mini.svg"><link data-rh="true" rel="canonical" href="https://maif.github.io/daikoku/docs/guides/develop-daikoku"><link data-rh="true" rel="alternate" href="https://maif.github.io/daikoku/docs/guides/develop-daikoku" hreflang="en"><link data-rh="true" rel="alternate" href="https://maif.github.io/daikoku/docs/guides/develop-daikoku" hreflang="x-default"><script data-rh="true" type="application/ld+json">{"@context":"https://schema.org","@type":"BreadcrumbList","itemListElement":[{"@type":"ListItem","position":1,"name":"Guides","item":"https://maif.github.io/daikoku/docs/guides/"},{"@type":"ListItem","position":2,"name":"Daikoku Development Guide","item":"https://maif.github.io/daikoku/docs/guides/develop-daikoku"}]}</script><link rel="stylesheet" href="/daikoku/assets/css/styles.ec4c36b5.css">
-<script src="/daikoku/assets/js/runtime~main.15409778.js" defer="defer"></script>
-<script src="/daikoku/assets/js/main.1ae49174.js" defer="defer"></script>
+<script src="/daikoku/assets/js/runtime~main.1afcdc0a.js" defer="defer"></script>
+<script src="/daikoku/assets/js/main.dfd2b396.js" defer="defer"></script>
 </head>
 <body class="navigation-with-keyboard">
 <svg style="display: none;"><defs>
@@ -61,13 +61,6 @@ This guide will help you set up a <strong>full Daikoku development environment</
 <p>You can specify dump postgres user using <code>--dumpuser</code> and schema using <code>--dumpschema</code> (default is <code>postgres</code> for user and <code>public</code> for schema).</p>
 <p>For instance:</p>
 <div class="language-sh codeBlockContainer_Ckt0 theme-code-block" style="--prism-color:#393A34;--prism-background-color:#f6f8fa"><div class="codeBlockContent_QJqH"><pre tabindex="0" class="prism-code language-sh codeBlock_bY9V thin-scrollbar" style="color:#393A34;background-color:#f6f8fa"><code class="codeBlockLines_e6Vv"><span class="token-line" style="color:#393A34"><span class="token plain">mise run dev </span><span class="token parameter variable" style="color:#36acaa">--mode</span><span class="token plain"> dump </span><span class="token parameter variable" style="color:#36acaa">--dumpuser</span><span class="token plain"> my_dump_user </span><span class="token parameter variable" style="color:#36acaa">--dumpschema</span><span class="token plain"> myschema</span><br></span></code></pre></div></div>
-<h3 class="anchor anchorTargetStickyNavbar_Vzrq" id="loading-postgres-dump">Embedded test services<a href="#loading-postgres-dump" class="hash-link" aria-label="Direct link to Loading postgres dump" title="Direct link to Loading postgres dump" translate="no">​</a></h3>
-<p>Using <code>mise run dev</code> start few more route services
-<ul>
-  <li><strong>Mail catcher (SMTP)</strong>: a local mail client starts on port <code>1080</code>, so you can read the emails the application sends during development.</li>
-  <li><strong>Validation endpoint</strong>: <code>http://step.validation.oto.tools:8080</code> always replies <code>200</code> with <code>{"accept": true}</code>.
-    It simulates an external service approving a step, and is typically used to test validation flows such as account creation, subscriptions, or team creation.</li>
-</ul>
 <hr>
 <h2 class="anchor anchorTargetStickyNavbar_Vzrq" id="without-mise">Without Mise<a href="#without-mise" class="hash-link" aria-label="Direct link to Without Mise" title="Direct link to Without Mise" translate="no">​</a></h2>
 <blockquote>
