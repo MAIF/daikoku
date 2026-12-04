@@ -84,7 +84,7 @@
     "prettier": "3.9.6",
     "rollup-plugin-visualizer": "^7.1.1",
     "sass": "^1.103.0",
-    "terser": "^5.50.0",
+    "terser": "^5.51.4",
     "typescript": "^7.0.2",
     "vite": "8.2.2",
     "vite-plugin-simple-html": "^1.1.0"
