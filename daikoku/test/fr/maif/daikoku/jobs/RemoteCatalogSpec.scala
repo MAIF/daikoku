@@ -409,9 +409,13 @@ class RemoteCatalogSpec
         keyrings = Seq(adminApiKeyring)
       )
 
-      (kindResult(deployCall("cat-file", "_deploy"), "team") \ "created")
-        .as[Int] mustBe 1
-      val second = kindResult(deployCall("cat-file", "_show fields that Daikoku readsdeploy"), "team")
+      val firstResponse = deployCall("cat-file", "_deploy")
+      firstResponse.status mustBe 200
+      (kindResult(firstResponse, "team") \ "created").as[Int] mustBe 1
+
+      val secondResponse = deployCall("cat-file", "_deploy")
+      secondResponse.status mustBe 200
+      val second = kindResult(secondResponse, "team")
       (second \ "created").as[Int] mustBe 0
       (second \ "updated").as[Int] mustBe 0
     }
