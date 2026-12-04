@@ -1103,3 +1103,9 @@ Thank you to all the contributors who worked on this release:
 - Bucket connexion error [#1307](https://github.com/MAIF/daikoku/issues/1307)
 - Tenant cant be exposed on multiple domain [#959](https://github.com/MAIF/daikoku/issues/959)
 
+## [v19.1.2] - 2026-12-04
+
+## :star: New Features
+
+- [oauth] - better implementation [#1339](https://github.com/MAIF/daikoku/issues/1339)
+
