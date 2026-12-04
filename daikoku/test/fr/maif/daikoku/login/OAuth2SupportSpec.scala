@@ -30,19 +30,23 @@ class OAuth2SupportSpec extends PlaySpec {
           "/callback"
         )
         requests.foreach { uri =>
-          val result = OAuth2Support.bindUser(
-            FakeRequest("GET", uri),
-            OAuth2Config(),
-            null,
-            null
-          ).value
+          val result = OAuth2Support
+            .bindUser(
+              FakeRequest("GET", uri),
+              OAuth2Config(),
+              null,
+              null
+            )
+            .value
           Await.result(result, 5.seconds).isLeft mustBe true
         }
 
         val messages = appender.list.asScala.map(_.getFormattedMessage).toSeq
         messages.exists(_.contains("error=access_denied")) mustBe true
         messages.exists(_.contains("error=other")) mustBe true
-        messages.exists(_.contains("missing the authorization code")) mustBe true
+        messages.exists(
+          _.contains("missing the authorization code")
+        ) mustBe true
         messages.exists(_.contains("private-description")) mustBe false
         messages.exists(_.contains("private-error")) mustBe false
       } finally {

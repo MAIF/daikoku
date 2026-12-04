@@ -42,7 +42,8 @@ class OidcLoginSpec
            |"RequireConsent":false,"RedirectUris":["$callbackUrl"],
            |"AllowedScopes":["openid","profile","email"]}]""".stripMargin
     ),
-    waitStrategy = Wait.forHttp("/.well-known/openid-configuration").forPort(8080)
+    waitStrategy =
+      Wait.forHttp("/.well-known/openid-configuration").forPort(8080)
   )
 
   private def authorizationCallback(oidcUrl: String): String = {
@@ -141,7 +142,8 @@ class OidcLoginSpec
           15.seconds
         )
         response.status mustBe 401
-        (response.json \ "error").as[String] mustBe "Missing or invalid OAuth2 access token"
+        (response.json \ "error")
+          .as[String] mustBe "Missing or invalid OAuth2 access token"
         response.cookies.exists(_.name == "daikoku-session") mustBe false
         val events = appender.list.asScala.toSeq
         events.exists(event =>
