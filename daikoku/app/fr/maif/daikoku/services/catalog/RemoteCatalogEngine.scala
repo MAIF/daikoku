@@ -111,6 +111,8 @@ class RemoteCatalogEngine(
 
   private type RunResult = Either[Seq[RemoteCatalogError], WriteOutcome]
 
+  private case class CatalogUser(id: String, email: String)
+
   // ---------------------------------------------------------------------------
   // Entry points
   // ---------------------------------------------------------------------------
@@ -484,15 +486,20 @@ class RemoteCatalogEngine(
   private def reconcile(
       tenant: Tenant,
       catalog: Option[RemoteCatalog],
-      entities: Seq[RemoteEntity],
+      declared: Seq[RemoteEntity],
       dryRun: Boolean
   ): Future[RunResult] = {
     val metadataKey = catalog.map(c => s"remote_catalog=${c.id.value}")
 
+    val references =
+      declared.flatMap(entity => referencedUsers(entity.kind, entity.content))
     val databaseReads =
-      readDatabaseState(tenant).zip(readKnownUsers(entities))
+      readDatabaseState(tenant).zip(readCatalogUsers(references))
 
-    databaseReads.flatMap { (databaseState, knownUsers) =>
+    databaseReads.flatMap { (databaseState, catalogUsers) =>
+      val knownUsers = catalogUsers.map(_.id).toSet
+      val (emailErrors, entities) = resolveUserEmails(declared, catalogUsers)
+
       val toDelete =
         computeEntitiesToDelete(databaseState, metadataKey, entities)
       val finalIds =
@@ -507,7 +514,7 @@ class RemoteCatalogEngine(
         checkTeamFolders(tenant, catalog, entities, databaseState("team"))
 
       teamFolderErrors.flatMap { teamErrors =>
-        val allErrors = checkErrors ++ teamErrors
+        val allErrors = emailErrors ++ checkErrors ++ teamErrors
 
         if (allErrors.nonEmpty) {
           Future.successful(Left(allErrors))
@@ -543,42 +550,135 @@ class RemoteCatalogEngine(
       .map(_.toMap)
   }
 
-  // one query for every user of the catalog
-  // e.g. team-a (members user-1, user-2), sub-1 (by user-3), user-2 unknown -> Set("user-1", "user-3")
-  private def readKnownUsers(
-      entities: Seq[RemoteEntity]
-  ): Future[Set[String]] = {
-    val referenced = entities.flatMap(referencedUsers).distinct
+  // one query for every user of the catalog, referenced by id or by email
+  // e.g. team-a (members user-1, Alice@acme.io), sub-1 (by user-3), user-3 unknown
+  //   -> Seq(CatalogUser("user-1", "bob@acme.io"), CatalogUser("user-2", "alice@acme.io"))
+  private def readCatalogUsers(
+      references: Seq[String]
+  ): Future[Seq[CatalogUser]] = {
+    val referenced = references.distinct
 
     if (referenced.isEmpty) {
-      Future.successful(Set.empty)
+      Future.successful(Seq.empty)
     } else {
       val table = env.dataStore.userRepo.tableName
 
       env.dataStore
         .asInstanceOf[PostgresDataStore]
         .queryRawMapped(
-          s"SELECT _id FROM $table WHERE _id = ANY($$1::text[])",
-          Seq(Col.str("_id")),
-          Seq(referenced.toArray)
+          s"SELECT _id, content->>'email' AS email FROM $table " +
+            s"WHERE _id = ANY($$1::text[]) OR lower(content->>'email') = ANY($$2::text[])",
+          Seq(Col.str("_id"), Col.str("email")),
+          Seq(referenced.toArray, referenced.map(_.toLowerCase).toArray)
         )
-        .map(_.map(row => (row \ "_id").as[String]).toSet)
+        .map(_.map { row =>
+          CatalogUser((row \ "_id").as[String], (row \ "email").as[String])
+        })
     }
   }
 
-  // e.g. team -> its members, api-subscription -> its "by"
-  private def referencedUsers(entity: RemoteEntity): Seq[String] =
-    entity.kind match {
+  // e.g. team -> the userId or the email of its members, api-subscription -> its "by"
+  private def referencedUsers(kind: String, content: JsValue): Seq[String] =
+    kind match {
       case "team" =>
-        (entity.content \ "users")
+        (content \ "users")
           .asOpt[Seq[JsObject]]
           .getOrElse(Seq.empty)
-          .flatMap(member => (member \ "userId").asOpt[String])
+          .flatMap { member =>
+            (member \ "userId").asOpt[String] ++ (member \ "email")
+              .asOpt[String]
+          }
       case "api-subscription" =>
-        (entity.content \ "by").asOpt[String].toSeq
+        (content \ "by").asOpt[String].toSeq
       case _ =>
         Seq.empty
     }
+
+  // a team member or a subscriber declared by email gets its user id
+  // e.g. team-a { users: [{ email: "Alice@acme.io", teamPermission: "User" }] }, alice being user-2
+  //   -> team-a { users: [{ userId: "user-2", teamPermission: "User" }] }
+  //      sub-1 { by: "alice@acme.io" } -> sub-1 { by: "user-2" }
+  //      an email of nobody -> an error, the entity left as it is
+  private def resolveUserEmails(
+      entities: Seq[RemoteEntity],
+      users: Seq[CatalogUser]
+  ): (Seq[RemoteCatalogError], Seq[RemoteEntity]) = {
+    val userIds = users.map(_.id).toSet
+    val idsByEmail = users.groupMap(_.email.toLowerCase)(_.id)
+
+    def userIdOf(email: String): Either[String, String] =
+      idsByEmail.getOrElse(email.toLowerCase, Seq.empty) match {
+        case Seq(id) => Right(id)
+        case Seq()   => Left(s"User $email not found")
+        case _       => Left(s"Several users have the email $email")
+      }
+
+    def resolveMember(member: JsObject): Either[String, JsObject] = {
+      val userId = (member \ "userId").asOpt[String]
+      val email = (member \ "email").asOpt[String]
+
+      (userId, email) match {
+        case (Some(id), Some(_)) =>
+          Left(s"Member $id has a userId and an email: give only one")
+        case (None, Some(address)) =>
+          userIdOf(address).map(id =>
+            member - "email" + ("userId" -> JsString(id))
+          )
+        case _ =>
+          Right(member)
+      }
+    }
+
+    def resolveTeam(team: RemoteEntity): Either[String, RemoteEntity] = {
+      val members =
+        (team.content \ "users").asOpt[Seq[JsObject]].getOrElse(Seq.empty)
+      val resolved = members.map(resolveMember)
+      val errors = resolved.collect { case Left(error) => error }
+
+      if (members.isEmpty) {
+        Right(team)
+      } else if (errors.nonEmpty) {
+        Left(errors.mkString(", "))
+      } else {
+        val users = JsArray(resolved.collect { case Right(member) => member })
+
+        Right(team.copy(content = team.content + ("users" -> users)))
+      }
+    }
+
+    def resolveSubscription(
+        subscription: RemoteEntity
+    ): Either[String, RemoteEntity] =
+      (subscription.content \ "by").asOpt[String] match {
+        case Some(by)
+            if !userIds.contains(by) && idsByEmail.contains(by.toLowerCase) =>
+          userIdOf(by).map(id =>
+            subscription.copy(content =
+              subscription.content + ("by" -> JsString(id))
+            )
+          )
+        case _ =>
+          Right(subscription)
+      }
+
+    val resolved = entities.map { entity =>
+      entity.kind match {
+        case "team"             => resolveTeam(entity)
+        case "api-subscription" => resolveSubscription(entity)
+        case _                  => Right(entity)
+      }
+    }
+
+    val errors =
+      entities.zip(resolved).collect { case (entity, Left(message)) =>
+        RemoteCatalogError(entity.source, message, Some(entity.runEntity))
+      }
+    val resolvedEntities = entities.zip(resolved).map { case (entity, result) =>
+      result.getOrElse(entity)
+    }
+
+    (errors, resolvedEntities)
+  }
 
   private def computeEntitiesToDelete(
       databaseState: DatabaseState,
@@ -931,7 +1031,7 @@ class RemoteCatalogEngine(
           documentsOf(kind, controllers(kind), tenant, filters(kind))
         )
 
-    val documents = selection match {
+    val selected = selection match {
       case ExportSelection.WholeTenant(_) =>
         val subscriptionsFirst =
           kindOrder.filterNot(_ == "keyring") :+ "keyring"
@@ -940,6 +1040,7 @@ class RemoteCatalogEngine(
       case ExportSelection.OneEntity(_, _, _) =>
         documentsIn(kindOrder)
     }
+    val documents = withUserEmails(selected)
 
     format match {
       case ExportFormat.Zip =>
@@ -953,6 +1054,61 @@ class RemoteCatalogEngine(
         documents
           .map { case (_, document) => ByteString(Yaml.write(document)) }
           .intersperse(ByteString("---\n"))
+    }
+  }
+
+  // one query for the users of 200 documents
+  private def withUserEmails(
+      documents: Source[(String, JsObject), ?]
+  ): Source[(String, JsObject), ?] =
+    documents
+      .grouped(200)
+      .mapAsync(1) { batch =>
+        val userIds = batch.flatMap { case (_, document) =>
+          referencedUsers(
+            (document \ "kind").as[String],
+            (document \ "spec").as[JsObject]
+          )
+        }
+
+        readCatalogUsers(userIds).map { users =>
+          val emailsById = users.map(user => user.id -> user.email).toMap
+
+          batch.map { case (path, document) =>
+            path -> writeUserEmails(document, emailsById)
+          }
+        }
+      }
+      .mapConcat(identity)
+
+  // e.g. team { users: [{ userId: "user-2", teamPermission: "User" }] }, user-2 being alice
+  //   -> team { users: [{ email: "alice@acme.io", teamPermission: "User" }] }
+  //      subscription { by: "user-2" } -> subscription { by: "alice@acme.io" }
+  //      a user that no longer exists keeps its id
+  private def writeUserEmails(
+      document: JsObject,
+      emailsById: Map[String, String]
+  ): JsObject = {
+    val spec = (document \ "spec").as[JsObject]
+
+    def memberByEmail(member: JsObject): JsObject =
+      emailsById.get((member \ "userId").as[String]) match {
+        case Some(email) => Json.obj("email" -> email) ++ (member - "userId")
+        case None        => member
+      }
+
+    (document \ "kind").as[String] match {
+      case "team" =>
+        val members = (spec \ "users").as[Seq[JsObject]].map(memberByEmail)
+
+        document + ("spec" -> (spec + ("users" -> JsArray(members))))
+      case "api-subscription" =>
+        val subscriber = (spec \ "by").as[String]
+        val by = emailsById.getOrElse(subscriber, subscriber)
+
+        document + ("spec" -> (spec + ("by" -> JsString(by))))
+      case _ =>
+        document
     }
   }
 

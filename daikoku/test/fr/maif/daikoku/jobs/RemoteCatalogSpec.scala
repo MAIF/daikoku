@@ -65,6 +65,22 @@ class RemoteCatalogSpec
   private def teamDoc(t: Team): JsObject =
     t.asJson.as[JsObject] ++ Json.obj("kind" -> "team")
 
+  // e.g. teamWithMembersFile("team-weather", Json.obj("email" -> "bob@acme.io", "teamPermission" -> "User"))
+  private def teamWithMembersFile(id: String, members: JsObject*): String = {
+    val team = teamDoc(aTeam(id, "Weather")) ++
+      Json.obj("users" -> JsArray(members))
+
+    writeFile(Json.stringify(team))
+  }
+
+  private def memberByEmail(email: String): JsObject =
+    Json.obj("email" -> email, "teamPermission" -> "Administrator")
+
+  private def memberIds(teamId: String): Seq[String] =
+    (getTeam(teamId).json \ "users")
+      .as[Seq[JsObject]]
+      .map(member => (member \ "userId").as[String])
+
   private def planDoc(p: UsagePlan): JsObject =
     p.asJson.as[JsObject] ++ Json.obj("kind" -> "usage-plan")
 
@@ -1130,6 +1146,109 @@ class RemoteCatalogSpec
       getKeyring("keyring-cat").status mustBe 404
     }
 
+    "add a team member declared by email, whatever its case" in {
+      val path = teamWithMembersFile(
+        "team-weather",
+        memberByEmail(userAdmin.email.toUpperCase),
+        Json.obj("userId" -> user.id.value, "teamPermission" -> "User")
+      )
+      setupEnvBlocking(
+        tenants = Seq(tenant),
+        users = Seq(userAdmin, user),
+        remoteCatalogs = Seq(fileCatalog("cat-file", path)),
+        teams = Seq(defaultAdminTeam),
+        subscriptions = Seq(adminApiSubscription),
+        keyrings = Seq(adminApiKeyring)
+      )
+
+      val deploy = deployCall("cat-file", "_deploy")
+      withClue(deploy.body) {
+        deploy.status mustBe 200
+      }
+      memberIds("team-weather") must contain theSameElementsAs Seq(
+        userAdmin.id.value,
+        user.id.value
+      )
+
+      val second = kindResult(deployCall("cat-file", "_deploy"), "team")
+      (second \ "updated").as[Int] mustBe 0
+    }
+
+    "accept the email of the subscriber as the by of a subscription, in dry-run" in {
+      val (api, plan) = apiWithOnePlan("by-email")
+      val subscription = adminApiSubscription.copy(
+        id = ApiSubscriptionId("sub-by-email"),
+        api = api.id,
+        plan = plan.id,
+        keyring = KeyringId("keyring-cat")
+      )
+      val path = writeFile(
+        Json.stringify(
+          JsArray(
+            Seq(
+              apiDoc(api),
+              planDoc(plan),
+              keyringDoc("keyring-cat", "From the catalog"),
+              subscription.asJson.as[JsObject] ++
+                Json.obj("kind" -> "api-subscription", "by" -> userAdmin.email)
+            )
+          )
+        )
+      )
+      setupEnvBlocking(
+        tenants = Seq(tenant),
+        users = Seq(tenantAdmin, userAdmin),
+        remoteCatalogs = Seq(multiKindCatalog(path)),
+        teams = Seq(defaultAdminTeam),
+        subscriptions = Seq(adminApiSubscription),
+        keyrings = Seq(adminApiKeyring)
+      )
+
+      val test = deployCall("cat-file", "_test")
+      withClue(test.body) {
+        test.status mustBe 200
+      }
+      idsOf(test.json, "created") must contain("sub-by-email")
+    }
+
+    "reject a team member whose email belongs to nobody, and apply nothing" in {
+      val path =
+        teamWithMembersFile("team-weather", memberByEmail("nobody@acme.io"))
+      setupEnvBlocking(
+        tenants = Seq(tenant),
+        users = Seq(userAdmin),
+        remoteCatalogs = Seq(fileCatalog("cat-file", path)),
+        teams = Seq(defaultAdminTeam),
+        subscriptions = Seq(adminApiSubscription),
+        keyrings = Seq(adminApiKeyring)
+      )
+
+      val deploy = deployCall("cat-file", "_deploy")
+      deploy.status mustBe 400
+      errorMessages(deploy) must contain("User nobody@acme.io not found")
+      getTeam("team-weather").status mustBe 404
+    }
+
+    "reject a team member whose email belongs to several users" in {
+      val twin = userAdmin.copy(id = UserId("user-twin"))
+      val path =
+        teamWithMembersFile("team-weather", memberByEmail(userAdmin.email))
+      setupEnvBlocking(
+        tenants = Seq(tenant),
+        users = Seq(userAdmin, twin),
+        remoteCatalogs = Seq(fileCatalog("cat-file", path)),
+        teams = Seq(defaultAdminTeam),
+        subscriptions = Seq(adminApiSubscription),
+        keyrings = Seq(adminApiKeyring)
+      )
+
+      val deploy = deployCall("cat-file", "_deploy")
+      deploy.status mustBe 400
+      errorMessages(deploy) must contain(
+        s"Several users have the email ${userAdmin.email}"
+      )
+    }
+
     "not write anything in dry-run (_test)" in {
       val path =
         writeFile(Json.stringify(teamDoc(aTeam("team-weather", "Weather"))))
@@ -1489,6 +1608,39 @@ class RemoteCatalogSpec
       )
       resp.body[String] must include(adminApiKeyring.apiKey.clientSecret)
       resp.body[String] must include(adminApiKeyring.integrationToken)
+    }
+
+    "export the members of a team and the subscriber of a subscription by email" in {
+      setupEnvBlocking(
+        tenants = Seq(tenant),
+        users = Seq(tenantAdmin, userAdmin),
+        teams = Seq(defaultAdminTeam, teamConsumer),
+        subscriptions = Seq(adminApiSubscription, consumerSubscription),
+        keyrings = Seq(adminApiKeyring, consumerKeyring)
+      )
+      val session = loginWithBlocking(tenantAdmin, tenant)
+
+      val resp = exportCall(
+        session,
+        s"kind=team&id=${teamConsumer.id.value}&children=true&format=yaml"
+      )
+      val exported =
+        RemoteContentParser.parseRawContent(resp.body, "export").toOption.value
+      val members = (exported.find(_.kind == "team").value.content \ "users")
+        .as[Seq[JsObject]]
+      val subscription =
+        exported.find(_.kind == "api-subscription").value.content
+
+      members.flatMap(m => (m \ "email").asOpt[String]) mustBe Seq(
+        userAdmin.email
+      )
+      // the users without an account keep their id
+      members.flatMap(m => (m \ "userId").asOpt[String]) must
+        contain theSameElementsAs Seq(
+          userApiEditor.id.value,
+          user.id.value
+        )
+      (subscription \ "by").as[String] mustBe userAdmin.email
     }
 
     "export the 2000 subscriptions of an api" in {

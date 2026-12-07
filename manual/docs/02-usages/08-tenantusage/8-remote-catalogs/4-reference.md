@@ -38,6 +38,8 @@ metadata:
 - `type`: `Organization` for the teams you declare. Daikoku creates the `Personal` and `Admin` teams
   itself.
 - `users`: the members, each with `Administrator`, `ApiEditor` or `User`. Every user must exist.
+  A member is given by its `userId` or by its `email` (`- email: alice@acme.io`), not both. The
+  email is matched whatever its case; a run stops when it belongs to nobody, or to several users.
 - `apiKeyVisibility`: who sees the API keys of the team: `Administrator`, `ApiEditor` or `User` and
   above.
 - `apisCreationPermission`: lets the team create APIs when the tenant restricts API creation.
@@ -281,7 +283,7 @@ customReadOnly: false
 ```
 
 - `team` is the consumer team, `keyring` one of its keyrings: the subscription uses its API key.
-- `by`: the user recorded as the subscriber. It must exist.
+- `by`: the user recorded as the subscriber, given by its id or by its email. It must exist.
 - `validUntil`: the date the subscription ends.
 - `customMetadata`, `customMaxPerSecond`, `customMaxPerDay`, `customMaxPerMonth`, `customReadOnly`:
   override the plan for this subscription.
