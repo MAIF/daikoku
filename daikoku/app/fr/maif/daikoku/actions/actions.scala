@@ -226,7 +226,7 @@ class CmsApiAction(val parser: BodyParser[AnyContent], env: Env)
                     Results.Unauthorized
                   )
                 case Some((clientId, clientSecret)) =>
-                  env.dataStore.apiSubscriptionRepo
+                  env.dataStore.keyringRepo
                     .findByApiKey(tenant.id, clientId, clientSecret)
                     .map(_.length == 1)
                     .flatMap({

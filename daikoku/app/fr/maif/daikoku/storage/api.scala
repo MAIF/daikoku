@@ -1175,19 +1175,6 @@ trait ApiSubscriptionRepo
       Seq(keyring.value, excluding.value)
     )
 
-  /** Resolves the subscription an Otoroshi apikey belongs to. */
-  def findByApiKey(tenant: TenantId, clientId: String, clientSecret: String)(
-      implicit
-      dbConn: DbConn,
-      ec: ExecutionContext
-  ): Future[Seq[ApiSubscription]] =
-    select(
-      tenant,
-      "content->'apiKey'->>'clientId' = $2 " +
-        "AND content->'apiKey'->>'clientSecret' = $3",
-      Seq(clientId, clientSecret)
-    )
-
   /** Subscriptions whose validity window has run out. */
   def findExpiredBefore(tenant: TenantId, millis: Long)(implicit
       dbConn: DbConn,
