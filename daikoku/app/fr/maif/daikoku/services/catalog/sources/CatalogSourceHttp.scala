@@ -33,7 +33,7 @@ class CatalogSourceHttp extends CatalogSource {
       .getOrElse(Map.empty)
     val timeout =
       (catalog.source.config \ "timeout").asOpt[Long].getOrElse(30000L)
-    val sourceName = s"http://$url"
+    val sourceName = url
 
     val blocked =
       if (url.isEmpty) {
