@@ -638,7 +638,7 @@ export const ValidationWorkflowEditor = ({ iconTarget: IconTarget = KeyRound, ..
   const hasStepsToSave = !!draft.length || !!props.process.length;
 
   return (
-    <div>
+    <div className="validation-workflow-editor">
       {props.documentation && <button
         className='btn --secondary mb-5'
         onClick={() => setShowDocumentation(!showDocumentation)}>

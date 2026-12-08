@@ -72,8 +72,9 @@ test('moving a card changes the order saved in the process', async ({
   const editor = page.getByRole('region', { name: 'Éditeur de processus' });
   const http = editor.getByRole('article', { name: 'Requête HTTP', exact: true });
 
+  await editor.getByRole('button', { name: 'Réduire le processus' }).click();
   await http
-    .getByRole('img', { name: 'Déplacer la carte 3', exact: true })
+    .getByRole('img', { name: "Déplacer l'étape", exact: true })
     .dragTo(editor.locator('.flow-editor__slot').nth(1));
 
   await expect(editor.getByRole('article').nth(0)).toHaveAccessibleName('Formulaire');

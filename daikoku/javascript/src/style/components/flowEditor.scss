@@ -1,15 +1,52 @@
 @use '../variables.scss' as *;
 
+.side-sheet__body:has(> [role='tabpanel']:not([hidden]) > .validation-workflow-editor),
+.right-panel>.overflow-y-auto:has(> .validation-workflow-editor) {
+  display: flex;
+  flex-direction: column;
+}
+
+.side-sheet__body>[role='tabpanel']:not([hidden]):has(> .validation-workflow-editor),
+.validation-workflow-editor,
+.validation-workflow-editor>.flow-editor {
+  display: flex;
+  flex: 1 0 auto;
+  flex-direction: column;
+}
+
+.validation-workflow-editor>button {
+  align-self: flex-start;
+}
+
+.flow-editor {
+  position: relative;
+}
 
 .flow-editor .flow-editor__viewport {
   box-sizing: border-box;
+  flex: 1 0 auto;
+  display: flex;
+  align-items: center;
+  padding-bottom: 6rem;
+
+  background-image: radial-gradient($neutral-color-200 1px, transparent 1px);
+  background-size: 20px 20px;
 }
 
-.flow-editor .flow-editor__palette {
+.flow-editor .flow-editor__zoom-controls {
+  position: absolute;
+  right: 1rem;
+  bottom: 1.5rem;
+  z-index: 1;
+}
+
+.flow-editor .flow-editor__palette,
+.flow-editor__zoom {
   padding: 0.75rem;
   background: $neutral-color-000;
   box-shadow: 0 4px 8px 0 color-mix(in srgb, $neutral-color-900 24%, transparent);
   margin-top: 1rem;
+  border-radius: 8px;
 }
 
 .flow-editor .flow-editor__palette-type {
@@ -82,7 +119,7 @@
 }
 
 .flow-editor .flow-editor__content,
-.flow-editor .flow-editor__card > [role='alert'] {
+.flow-editor .flow-editor__card>[role='alert'] {
   padding: 0.75rem;
 }
 
@@ -109,7 +146,7 @@
   content: '';
 }
 
-.flow-editor .flow-editor__slot > button {
+.flow-editor .flow-editor__slot>button {
   width: 2rem;
   height: 2rem;
 }

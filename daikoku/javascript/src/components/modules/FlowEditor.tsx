@@ -1,11 +1,14 @@
 import { Fragment, useContext, useEffect, useRef, useState } from 'react';
 import type { DragEvent } from 'react';
-import { GripHorizontal, GripVertical, Pencil, Plus, PlusCircle, Trash } from 'lucide-react';
+import { GripHorizontal, GripVertical, Minus, Pencil, Plus, Trash } from 'lucide-react';
 import type { FlowEditorCard, FlowEditorProps } from '../../types/flowEditor';
 import classNames from 'classnames';
 import { I18nContext } from '../../contexts';
 
 const dragFormat = 'application/x-flow-editor-card';
+const minZoom = 50;
+const maxZoom = 150;
+const zoomStep = 10;
 
 export const FlowEditor = <Card extends FlowEditorCard>({
   value,
@@ -25,6 +28,7 @@ export const FlowEditor = <Card extends FlowEditorCard>({
   const [error, setError] = useState<string | null>(null);
   const [dropAt, setDropAt] = useState<number | null>(null);
   const [dragging, setDragging] = useState(false);
+  const [zoom, setZoom] = useState(100);
   const editorRef = useRef<HTMLElement>(null);
   useEffect(() => {
     if (selectedType === null) return;
@@ -36,7 +40,7 @@ export const FlowEditor = <Card extends FlowEditorCard>({
       ) {
         return;
       }
-      
+
       setSelectedType(null);
     };
     document.addEventListener('click', cancelOnOutsideClick);
@@ -175,7 +179,7 @@ export const FlowEditor = <Card extends FlowEditorCard>({
         {isSlotAvailable && (
           <button
             className="btn --icon-only --secondary"
-            style={{zIndex: 1}}
+            style={{ zIndex: 1 }}
             type="button"
             aria-label={labels.insert(index + 1)}
             tabIndex={activeType === null ? -1 : 0}
@@ -194,8 +198,8 @@ export const FlowEditor = <Card extends FlowEditorCard>({
     const definition = definitionFor(card.type);
     const invalidId = !card.id || idCounts.get(card.id) !== 1;
     const Content = definition?.Content;
-    const type = definition?.label ?? card.type 
-    const title = invalidId ? undefined: definition?.getTitle?.(card);
+    const type = definition?.label ?? card.type
+    const title = invalidId ? undefined : definition?.getTitle?.(card);
     return (
       <article className="flow-editor__card" aria-label={definition?.label ?? card.type}>
         <header className="flow-editor__card-header">
@@ -252,22 +256,22 @@ export const FlowEditor = <Card extends FlowEditorCard>({
         )}
         <footer className="flow-editor__actions d-flex flex-wrap gap-1 justify-content-between p-2">
           {definition?.canDelete !== false &&
-          <button
-            className="btn --small --secondary"
-            type="button"
-            disabled={invalidId}
-            aria-label={translate({
-              key: 'flow.editor.step.delete.aria.label',
-              replacements: [title ?? type]
-            })}
-            onClick={() => {
-              onChange(value.filter((_, position) => position !== index));
-              setSelectedType(null);
-            }}
-          >
-            <Trash size={18} aria-hidden="true" />
-            {translate('flow.editor.step.delete')}
-          </button>}
+            <button
+              className="btn --small --secondary"
+              type="button"
+              disabled={invalidId}
+              aria-label={translate({
+                key: 'flow.editor.step.delete.aria.label',
+                replacements: [title ?? type]
+              })}
+              onClick={() => {
+                onChange(value.filter((_, position) => position !== index));
+                setSelectedType(null);
+              }}
+            >
+              <Trash size={18} aria-hidden="true" />
+              {translate('flow.editor.step.delete')}
+            </button>}
           {definition?.canEdit !== false &&
             <button
               className="btn --small --secondary"
@@ -300,51 +304,53 @@ export const FlowEditor = <Card extends FlowEditorCard>({
         <div className="flow-editor__palette-help d-flex flex-wrap align-items-center gap-2 mb-2 small">
           {labels.hint}
         </div>
-        <div className="flow-editor__palette-types d-flex flex-wrap align-items-center gap-2">
-          {catalogTypes.map((type) => {
-            const definition = cardTypes[type];
-            if (!definition) return null;
+        <div className="d-flex flex-wrap justify-content-between align-items-center gap-2">
+          <div className="flow-editor__palette-types d-flex flex-wrap align-items-center gap-2">
+            {catalogTypes.map((type) => {
+              const definition = cardTypes[type];
+              if (!definition) return null;
 
-            const unavailable = definition.canAdd === false;
-            const reason = unavailable
-              ? (definition.unavailableReason ?? labels.unavailable)
-              : undefined;
-            const isActive = activeType === type;
-            return (
-              <span key={type} title={reason} className="mw-100">
-                <button
-                  type="button"
-                  className={classNames("btn --secondary --draggable", {active: isActive})}
-                  aria-label={definition.label}
-                  aria-pressed={isActive}
-                  disabled={unavailable}
-                  draggable={!unavailable}
-                  onClick={() => setSelectedType(isActive ? null : type)}
-                  onDragStart={(event) => {
-                    if (unavailable) {
-                      event.preventDefault();
-                      return;
-                    }
-                    setSelectedType(null);
-                    dragSource.current = { kind: 'type', type };
-                    setDragging(true);
-                    event.dataTransfer.effectAllowed = 'copy';
-                    event.dataTransfer.setData(dragFormat, type);
-                  }}
-                  onDragEnd={endDrag}
-                >
-                  <GripVertical size={18} className='drag-icon'/>
-                  {definition.icon}
-                  {definition.label}
-                </button>
-              </span>
-            );
-          })}
+              const unavailable = definition.canAdd === false;
+              const reason = unavailable
+                ? (definition.unavailableReason ?? labels.unavailable)
+                : undefined;
+              const isActive = activeType === type;
+              return (
+                <span key={type} title={reason} className="mw-100">
+                  <button
+                    type="button"
+                    className={classNames("btn --secondary --draggable", { active: isActive })}
+                    aria-label={definition.label}
+                    aria-pressed={isActive}
+                    disabled={unavailable}
+                    draggable={!unavailable}
+                    onClick={() => setSelectedType(isActive ? null : type)}
+                    onDragStart={(event) => {
+                      if (unavailable) {
+                        event.preventDefault();
+                        return;
+                      }
+                      setSelectedType(null);
+                      dragSource.current = { kind: 'type', type };
+                      setDragging(true);
+                      event.dataTransfer.effectAllowed = 'copy';
+                      event.dataTransfer.setData(dragFormat, type);
+                    }}
+                    onDragEnd={endDrag}
+                  >
+                    <GripVertical size={18} className='drag-icon' />
+                    {definition.icon}
+                    {definition.label}
+                  </button>
+                </span>
+              );
+            })}
+          </div>
         </div>
       </div>
       {error && <p role="alert">{error}</p>}
-      <div className="flow-editor__viewport w-100 overflow-x-auto p-3">
-        <div className="flow-editor__sequence d-flex align-items-center">
+      <div className="flow-editor__viewport w-100 overflow-x-auto px-3 pt-3">
+        <div className="flow-editor__sequence d-flex align-items-center" style={{ zoom: zoom / 100 }}>
           <div className="flow-editor__endpoint flex-shrink-0">{start}</div>
           {value.map((card, index) => (
             <Fragment
@@ -356,6 +362,35 @@ export const FlowEditor = <Card extends FlowEditorCard>({
           ))}
           {renderSlot(value.length)}
           <div className="flow-editor__endpoint flex-shrink-0">{end}</div>
+        </div>
+      </div>
+      <div
+        className="flow-editor__zoom-controls d-flex justify-content-end"
+        role="group"
+        aria-label={translate('flow.editor.zoom.label')}
+      >
+        <div className='flow-editor__zoom  d-flex align-items-center gap-2 p-3'>
+          <button
+            type="button"
+            className="btn --secondary --small --icon-only"
+            aria-label={translate('flow.editor.zoom.out')}
+            title={translate('flow.editor.zoom.out')}
+            disabled={zoom <= minZoom}
+            onClick={() => setZoom(current => Math.max(minZoom, current - zoomStep))}
+          >
+            <Minus size={18} aria-hidden="true" />
+          </button>
+          <output aria-live="polite">{zoom}%</output>
+          <button
+            type="button"
+            className="btn --secondary --small --icon-only"
+            aria-label={translate('flow.editor.zoom.in')}
+            title={translate('flow.editor.zoom.in')}
+            disabled={zoom >= maxZoom}
+            onClick={() => setZoom(current => Math.min(maxZoom, current + zoomStep))}
+          >
+            <Plus size={18} aria-hidden="true" />
+          </button>
         </div>
       </div>
     </section>
