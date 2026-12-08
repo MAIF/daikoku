@@ -1,5 +1,5 @@
 import { useContext, useEffect, useState } from 'react';
-import { useNavigate, useSearchParams } from 'react-router-dom';
+import { useSearchParams } from 'react-router-dom';
 
 import { I18nContext, ModalContext } from '../../contexts';
 import * as Services from '../../services';
@@ -9,7 +9,6 @@ import { IBaseModalProps } from './types';
 
 export const JoinTeamInvitationModal = (props: IBaseModalProps) => {
   const [team, setTeam] = useState<string>();
-  const navigate = useNavigate();
   const [searchParams, setSearchParams] = useSearchParams();
 
   const { translate, Translation } = useContext(I18nContext);
@@ -31,9 +30,9 @@ export const JoinTeamInvitationModal = (props: IBaseModalProps) => {
   const signup = () => {
     props.close();
     if (tenant.loginProvider === 'Local') {
-      navigate('/signup');
+      window.location.href = '/signup'
     } else {
-      navigate(`/auth/${tenant.loginProvider}/login`)
+      window.location.href = `/auth/${tenant.loginProvider}/login`
     }
   }
 

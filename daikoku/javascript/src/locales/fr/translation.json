@@ -349,11 +349,6 @@
   "Audit trail (Kafka)": "Piste d'audit (Kafka)",
   "Alerting": "Alerting",
   "Bucket": "Bucket",
-  "tenant_edit.home_page": "Page d'accueil",
-  "tenant_edit.404_page": "404 page",
-  "tenant_edit.authenticated_cmspage": "Page authentifié",
-  "tenant_edit.authenticated_cmspage_help": "Affiché quand un utilisateur non connecté accède à une page nécessitant d'être connecté",
-  "tenant_edit.home_page.visibility": "Visibilité de la page d'accueil",
   "Session max. age": "Age max. de session (s)",
   "Second": {
     "s": "Seconde",

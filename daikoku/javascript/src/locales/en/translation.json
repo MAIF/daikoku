@@ -348,11 +348,6 @@
   "Audit trail (Kafka)": "Audit trail (Kafka)",
   "Alerting": "Alerting",
   "Bucket": "Bucket",
-  "tenant_edit.home_page": "Home page",
-  "tenant_edit.404_page": "404 page",
-  "tenant_edit.authenticated_cmspage": "Authenticated page",
-  "tenant_edit.authenticated_cmspage_help": "Display when an unlogged user navigates to a page with authentication",
-  "tenant_edit.home_page.visibility": "Home page visibility",
   "Session max. age": "Session max. age (s)",
   "Second": {
     "s": "Second",

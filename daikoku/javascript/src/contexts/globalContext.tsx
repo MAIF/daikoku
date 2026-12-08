@@ -51,7 +51,6 @@ const initContext: TGlobalContext = {
     environmentAggregationApiKeysSecurity: true,
     apiReferenceHideForGuest: true,
     authProvider: AuthProvider.local,
-    homePageVisible: true,
     mode: DaikokuMode.dev,
     tenantMode: TenanMode.default,
     display: Display.default,

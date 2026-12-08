@@ -1263,18 +1263,15 @@ class TenantControllerSpec()
       resp.status mustBe 404
     }
     "navigate to an unknown cms page with the 404 cms page defined" in {
-      val notFoundPage =
-        defaultCmsPage.copy(name = "404 page", id = CmsPageId("404_page_id"))
+      val notFoundPage = defaultCmsPage.copy(
+        name = "404 page",
+        id = CmsPageId("404_page_id"),
+        path = Some("/404"),
+        exact = true
+      )
 
       setupEnvBlocking(
-        tenants = Seq(
-          tenant.copy(style =
-            Some(
-              tenant.style.get
-                .copy(notFoundCmsPage = Some(notFoundPage.id.value))
-            )
-          )
-        ),
+        tenants = Seq(tenant),
         users = Seq(tenantAdmin),
         teams = Seq(defaultAdminTeam),
         cmsPages = Seq(notFoundPage),

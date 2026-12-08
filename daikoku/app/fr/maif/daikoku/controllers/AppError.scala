@@ -71,6 +71,7 @@ object AppError {
   case object UnexpectedError extends AppError
   case class InternalServerError(message: String) extends AppError
   case class BadRequestError(message: String) extends AppError
+  case class BadRequestWithCode(code: String, message: String) extends AppError
   case class SmtpAuthenticationError(message: String) extends AppError
   case class AuthenticationError(message: String) extends AppError
   case class UserNotAllowed(email: String) extends AppError
@@ -141,6 +142,7 @@ object AppError {
       case InternalServerError(message) =>
         play.api.mvc.Results.InternalServerError(toJson(error))
       case BadRequestError(message)         => BadRequest(toJson(error))
+      case BadRequestWithCode(_, _)         => BadRequest(toJson(error))
       case SmtpAuthenticationError(message) => BadRequest(toJson(error))
       case AuthenticationError(message) =>
         play.api.mvc.Results.Unauthorized(toJson(error))
@@ -158,6 +160,7 @@ object AppError {
       case PaymentError(e)            => e
       case ParsingPayloadError(msg)   => s"Error while parsing payload: $msg"
       case BadRequestError(e)         => e
+      case BadRequestWithCode(_, e)   => e
       case SmtpAuthenticationError(e) => e
       case ApiVersionConflict         => "This version already existed"
       case TeamNameAlreadyExists      => "The name of this team already exists"
@@ -235,6 +238,8 @@ object AppError {
       case ParsingPayloadError(msg) =>
         Json.obj("error" -> "Error while parsing payload", "msg" -> msg)
       case InternalServerError(msg) => Json.obj("error" -> msg)
+      case BadRequestWithCode(code, message) =>
+        Json.obj("error" -> message, "code" -> code)
       case _ => Json.obj("error" -> error.getErrorMessage())
     }
   }

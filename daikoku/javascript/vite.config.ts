@@ -4,6 +4,12 @@ import { visualizer } from "rollup-plugin-visualizer";
 import { defineConfig } from 'vite';
 
 
+const cmsAuthScreen = {
+  target: "http://localhost:9000",
+  changeOrigin: false,
+  bypass: (req: { url?: string }) => (req.url?.includes('native') ? req.url : undefined),
+};
+
 // https://vitejs.dev/config/
 export default defineConfig({
   define: {
@@ -38,6 +44,10 @@ export default defineConfig({
       "/login/oauth2/callback": { target: "http://localhost:9000", changeOrigin: false },
       "/auth/oauth2/login": { target: "http://localhost:9000", changeOrigin: false },
       "/auth/OAuth2/login": { target: "http://localhost:9000", changeOrigin: false },
+      "^/auth/[^/]+/login": cmsAuthScreen,
+      "^/signup": cmsAuthScreen,
+      "^/reset": cmsAuthScreen,
+      "^/2fa": cmsAuthScreen,
       "/logout": { target: "http://localhost:9000", changeOrigin: false },
       "/assets": { target: "http://localhost:9000", changeOrigin: false },
       "/robots.txt": { target: "http://localhost:9000", changeOrigin: false },

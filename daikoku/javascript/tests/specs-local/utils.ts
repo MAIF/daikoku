@@ -11,6 +11,11 @@ export const HOME = `http://localhost:${exposedPort}/`;
 
 export const tenant = 'default';
 
+const adminApiHeaders = {
+  "Authorization": `Basic ${btoa(adminApikeyId + ":" + adminApikeySecret)}`,
+  "Content-Type": "application/json",
+};
+
 /**
  * Reset Daikoku state and clear the fake-SMTP inbox.
  */
@@ -20,6 +25,45 @@ export const resetState = async () => {
     headers: { "Authorization": `Basic ${btoa(adminApikeyId + ":" + adminApikeySecret)}` }
   });
   await fetch(`${EMAIL_UI}/api/emails`, { method: 'DELETE' });
+};
+
+export const giveLocalPassword = async (user: IUser) => {
+  await fetch(`http://localhost:${exposedPort}/admin-api/users/${user.id}`, {
+    method: 'PATCH',
+    headers: adminApiHeaders,
+    body: JSON.stringify([
+      {
+        op: "replace",
+        path: "/password",
+        value: "$2a$10$/Vpj1lFN0AcCfbutd7FJwO0j1vU4X0fR6t.4vvWBqSEqtoUFFxfDG",
+      },
+      {
+        op: "replace",
+        path: "/origins/0",
+        value: "LOCAL",
+      },
+    ]),
+  });
+};
+
+export const createCmsPage = async (path: string, body: string) => {
+  const name = path.replaceAll('/', '-');
+
+  await fetch(`http://localhost:${exposedPort}/admin-api/cms-pages`, {
+    method: 'POST',
+    headers: adminApiHeaders,
+    body: JSON.stringify({
+      _id: name,
+      _tenant: tenant,
+      visible: true,
+      authenticated: false,
+      name,
+      contentType: "text/html",
+      body,
+      path,
+      exact: true,
+    }),
+  });
 };
 
 /**

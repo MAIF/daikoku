@@ -7,27 +7,24 @@ daikoku push
 ```
 
 You can visualize each files pushed to the Daikoku in the terminal.
-Once done, you can open your browser and login to your Daikoku to set up the pages on your tenant.
 
-# Select pages from Tenant Administration
+# Pages with a reserved path
 
-Once you have created pages using the Daikoku CLI and pushed them, you can choose which pages will be used to the:
+There is nothing to select in the tenant administration: three pages are recognized by their path.
 
-- home page : this is the first page displayed to the client
-- 404 page : no need to explain this
-- authenticated page : you can choose which pages will be displayed when an unauthenticated user navigates to a page requiring authentication
-- cacheTTL : duration used by the manager to delay re-rendering of a page
+| Page | Path | File in your project | Displayed when |
+|---|---|---|---|
+| Home | `/` | `src/pages/page.html` | a visitor opens the root of your Daikoku |
+| 404 | `/404` | `src/pages/404.html` | a visitor opens a CMS page that does not exist |
+| Login required | `/login-required` | `src/pages/login-required.html` | an unauthenticated visitor opens a page that requires authentication |
 
-Let's select the pages: 
-
-```sh
-home page   -> /
-404 page    -> /404
-```
-
-1. Save the changes.
-2. Navigate to the following URL on your Daikoku : `http(s)://daikoku-url/_/`
+Navigate to the root of your Daikoku : `http(s)://daikoku-url/`
 
 Congratulations, you have a custom site exposed in front of your Daikoku!
+
+:::warning
+As soon as it is pushed, `src/pages/page.html` replaces the home page of your Daikoku.
+If you only use the CLI for your mails, your styles or your API pages, delete this file from your project.
+:::
 
 

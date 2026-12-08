@@ -19,7 +19,7 @@ import fr.maif.daikoku.env.Env
 import fr.maif.daikoku.logger.AppLogger
 import fr.maif.daikoku.login.*
 import fr.maif.daikoku.login.AuthProvider.*
-import fr.maif.daikoku.services.{AccountCreationService, UserService}
+import fr.maif.daikoku.services.{AccountCreationService, CmsPage, UserService}
 import fr.maif.daikoku.utils.*
 import fr.maif.daikoku.utils.Cypher.decrypt
 import fr.maif.daikoku.utils.future.EnhancedObject
@@ -29,6 +29,7 @@ import org.apache.pekko.http.scaladsl.util.FastFuture
 import org.apache.pekko.pattern.after
 import org.joda.time.DateTime
 import org.mindrot.jbcrypt.BCrypt
+import play.api.i18n.MessagesApi
 import play.api.libs.json.{JsNull, JsObject, JsString, JsValue, Json}
 import play.api.mvc.*
 import play.api.routing.Router.RequestImplicits.WithHandlerDef
@@ -60,6 +61,7 @@ class LoginController(
   implicit val ev: Env = env
   implicit val tr: Translator = translator
   implicit val as: ActorSystem = env.defaultActorSystem
+  implicit val m: MessagesApi = messagesApi
 
   def maintenanceLogin(provider: String) =
     Action.async { request =>
@@ -171,6 +173,78 @@ class LoginController(
     }
   }
 
+  private def findAuthCmsPage(
+      ctx: DaikokuTenantActionContext[AnyContent],
+      cmsPagePath: String
+  ): Future[Option[CmsPage]] = {
+    val nativeRequested = ctx.request.getQueryString("native").isDefined
+
+    if (nativeRequested) {
+      FastFuture.successful(None)
+    } else {
+      env.dataStore.cmsRepo
+        .findByPath(ctx.tenant.id, cmsPagePath)
+        .map(_.filter(_.visible))
+    }
+  }
+
+  private def renderAuthCmsPage(
+      ctx: DaikokuTenantActionContext[AnyContent],
+      page: CmsPage
+  ): Future[Result] = {
+    val request = ctx.request.asInstanceOf[Request[JsValue]]
+
+    page
+      .render(
+        page.maybeWithoutUserToUserContext(ctx.tenant, request.some),
+        req = None
+      )
+      .map { case (body, contentType) => Ok(body).as(contentType) }
+  }
+
+  private def authScreen(
+      ctx: DaikokuTenantActionContext[AnyContent],
+      cmsPagePath: String
+  ): Future[Result] =
+    findAuthCmsPage(ctx, cmsPagePath).flatMap {
+      case Some(page) => renderAuthCmsPage(ctx, page)
+
+      case None if env.config.isDev =>
+        val query = Seq("native=true", ctx.request.rawQueryString)
+          .filter(_.nonEmpty)
+          .mkString("&")
+
+        val url = env.getDaikokuUrl(
+          ctx.tenant,
+          s"${ctx.request.path}?$query",
+          request = ctx.request
+        )
+
+        FastFuture.successful(Redirect(url))
+
+      case None => assets.at("index.html").apply(ctx.request)
+    }
+
+  def signupPage() =
+    DaikokuTenantAction.async { ctx =>
+      authScreen(ctx, "/auth/signup")
+    }
+
+  def resetPage() =
+    DaikokuTenantAction.async { ctx =>
+      authScreen(ctx, "/auth/reset")
+    }
+
+  def resetValidatePage() =
+    DaikokuTenantAction.async { ctx =>
+      authScreen(ctx, "/auth/reset-password")
+    }
+
+  def twoFactorPage() =
+    DaikokuTenantAction.async { ctx =>
+      authScreen(ctx, "/auth/2fa")
+    }
+
   def loginPage(provider: String) =
     DaikokuTenantAction.async { ctx =>
       AuthProvider(provider) match {
@@ -225,17 +299,8 @@ class LoginController(
                   )*
                 )
               )
-            case _ if env.config.isDev =>
-              FastFuture.successful(
-                Redirect(
-                  env.getDaikokuUrl(
-                    ctx.tenant,
-                    s"/auth/${p.name}/login",
-                    request = ctx.request
-                  )
-                )
-              )
-            case _ => assets.at("index.html").apply(ctx.request)
+            case _ =>
+              authScreen(ctx, "/auth/login")
           }
       }
     }
@@ -814,19 +879,37 @@ class LoginController(
   ): Either[AppError, Unit] = {
 
     if (name.trim().isEmpty()) {
-      Left(AppError.BadRequestError("Name should not be empty"))
+      Left(
+        AppError.BadRequestWithCode("name.empty", "Name should not be empty")
+      )
     } else if (email.trim().isEmpty()) {
-      Left(AppError.BadRequestError("Email address should not be empty"))
+      Left(
+        AppError.BadRequestWithCode(
+          "email.empty",
+          "Email address should not be empty"
+        )
+      )
     } else {
       (password.trim(), confirmPassword.trim()) match {
         case (pwd1, pwd2) if pwd1 != pwd2 =>
-          Left(AppError.BadRequestError("Your passwords does not match"))
+          Left(
+            AppError.BadRequestWithCode(
+              "password.mismatch",
+              "Your passwords does not match"
+            )
+          )
         case (pwd1, pwd2) if pwd1.isEmpty || pwd2.isEmpty =>
-          Left(AppError.BadRequestError("Your password can't be empty"))
+          Left(
+            AppError.BadRequestWithCode(
+              "password.empty",
+              "Your password can't be empty"
+            )
+          )
         case (pwd1, _) if passwordPattern.matcher(pwd1).matches() => Right(())
         case _ =>
           Left(
-            AppError.BadRequestError(
+            AppError.BadRequestWithCode(
+              "password.weak",
               "Your password should be longer than 8 characters and contains letters, capitalized letters, numbers and special characters (#$^+=!*()@%&) !"
             )
           )
@@ -858,7 +941,10 @@ class LoginController(
             case _                                => false
           }),
           (),
-          AppError.EntityConflict("Email address already exists")
+          AppError.BadRequestWithCode(
+            "email.exists",
+            "Email address already exists"
+          )
         )
         randomId = IdGenerator.token(128)
         accountCreationId = DemandId(IdGenerator.token(32))

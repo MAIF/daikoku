@@ -51,30 +51,24 @@ class HomeController(
 
   def index() =
     DaikokuUnauthenticatedAction.async { ctx =>
-      ctx.tenant.style match {
-        case Some(value) if value.homePageVisible =>
-          (value.homeCmsPage, value.notFoundCmsPage) match {
-            case (Some(pageId), _) =>
-              cmsPageByIdWithoutAction(ctx, entity = CmsPageId(pageId))
-            case (_, Some(notFoundPage)) =>
-              cmsPageByIdWithoutAction(ctx, entity = CmsPageId(notFoundPage))
-            case _ if env.config.isDev =>
-              FastFuture.successful(
-                Redirect(
-                  env.getDaikokuUrl(ctx.tenant, "/apis", request = ctx.request)
-                )
-              )
-            case _ =>
-              assets.at("index.html").apply(ctx.request)
-          }
-        case _ if env.config.isDev =>
+      val homePage = env.dataStore.cmsRepo
+        .findByPath(ctx.tenant.id, "/")
+        .map(_.filter(_.visible))
+
+      homePage.flatMap {
+        case Some(page) if page.authenticated && ctx.user.isEmpty =>
+          redirectToLoginPage(ctx)
+
+        case Some(page) => render(ctx, page)
+
+        case None if env.config.isDev =>
           FastFuture.successful(
             Redirect(
               env.getDaikokuUrl(ctx.tenant, "/apis", request = ctx.request)
             )
           )
-        case _ =>
-          assets.at("index.html").apply(ctx.request)
+
+        case None => assets.at("index.html").apply(ctx.request)
       }
     }
 
@@ -469,38 +463,14 @@ class HomeController(
   private def cmsPageNotFound[A](
       ctx: DaikokuUnauthenticatedActionContext[A]
   ): Future[Result] = {
-    val optionFoundPage: Option[DaikokuStyle] = ctx.tenant.style
-      .find(p => p.homePageVisible && p.notFoundCmsPage.nonEmpty)
+    val notFoundPage = env.dataStore.cmsRepo
+      .findByPath(ctx.tenant.id, "/404")
+      .map(_.filter(_.visible))
 
-    optionFoundPage match {
-      case Some(p) =>
-        env.dataStore.cmsRepo
-          .forTenant(ctx.tenant)
-          .findById(p.notFoundCmsPage.get)
-          .flatMap {
-            case Some(page) =>
-              page
-                .render(
-                  page.maybeWithoutUserToUserContext(
-                    ctx.tenant,
-                    ctx.request.asInstanceOf[Request[libs.json.JsValue]].some,
-                    ctx.user,
-                    ctx.session,
-                    ctx.impersonator,
-                    ctx.isTenantAdmin,
-                    ctx.apiCreationPermitted,
-                    ctx.ctx
-                  ),
-                  req = None
-                )
-                .map(res => Ok(res._1).as(res._2))
-            case _ =>
-              Errors.craftResponseResultF(
-                "Page not found !",
-                Results.NotFound
-              )
-          }
-      case _ =>
+    notFoundPage.flatMap {
+      case Some(page) => render(ctx, page)
+
+      case None =>
         Errors.craftResponseResultF(
           "Page not found !",
           Results.NotFound

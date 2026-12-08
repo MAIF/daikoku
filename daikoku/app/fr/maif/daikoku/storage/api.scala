@@ -2115,7 +2115,9 @@ trait CmsPageRepo extends TenantCapableRepo[CmsPage, CmsPageId] {
   private val cmsScope: String =
     "content->>'_tenant' = $1"
 
-  /** The page served at a given url path. */
+  /** The page served at a given url path: a visible one first when several
+    * share it.
+    */
   def findByPath(tenant: TenantId, path: String)(implicit
       dbConn: DbConn,
       ec: ExecutionContext
@@ -2123,7 +2125,8 @@ trait CmsPageRepo extends TenantCapableRepo[CmsPage, CmsPageId] {
     val repo = forTenant(tenant)
     repo.queryOne(
       s"SELECT content FROM ${repo.tableName} " +
-        s"WHERE $cmsScope AND content->>'path' = $$2 LIMIT 1",
+        s"WHERE $cmsScope AND content->>'path' = $$2 " +
+        "ORDER BY content->>'visible' DESC NULLS LAST LIMIT 1",
       Seq(tenant.value, path)
     )
   }

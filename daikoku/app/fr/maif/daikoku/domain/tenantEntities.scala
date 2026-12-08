@@ -71,10 +71,6 @@ case class DaikokuStyle(
     title: String = "New Organization",
     description: String = "A new organization to host very fine APIs",
     unloggedHome: String = "",
-    homePageVisible: Boolean = false,
-    homeCmsPage: Option[String] = None,
-    notFoundCmsPage: Option[String] = None,
-    authenticatedCmsPage: Option[String] = None,
     logo: Option[String] = None,
     logoMin: Option[String] = None,
     logoDark: Option[String] = None,
@@ -386,12 +382,6 @@ case class Tenant(
       "authProvider" -> authProvider.name,
       "defaultLanguage" -> defaultLanguage
         .fold(JsNull.as[JsValue])(JsString.apply),
-      "homePageVisible" -> style.exists(_.homePageVisible),
-      "homeCmsPage" -> style
-        .flatMap(_.homeCmsPage)
-        .map(JsString.apply)
-        .getOrElse(JsNull)
-        .as[JsValue],
       "creationSecurity" -> creationSecurity
         .map(JsBoolean)
         .getOrElse(JsBoolean(false))

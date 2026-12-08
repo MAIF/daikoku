@@ -1,0 +1,56 @@
+_authenticated: false
+_exact: true
+---
+
+<!DOCTYPE html>
+<html lang="en">
+
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>{{translate 'Create your account'}}</title>
+    {{daikoku-auth-script}}
+</head>
+
+<body>
+    <main>
+        <h1>{{translate 'Create your account'}}</h1>
+
+        <form data-daikoku-auth="signup">
+            <label>
+                {{translate 'Name'}}
+                <input type="text" name="name" autocomplete="name" required>
+            </label>
+
+            <label>
+                {{translate 'Email address'}}
+                <input type="email" name="email" autocomplete="email" required>
+            </label>
+
+            <label>
+                {{translate 'Password'}}
+                <input type="password" name="password" autocomplete="new-password" required>
+            </label>
+
+            <label>
+                {{translate 'Confirm password'}}
+                <input type="password" name="confirmPassword" autocomplete="new-password" required>
+            </label>
+
+            <p data-daikoku-auth-error="email.exists" hidden>{{translate 'This email address is already used'}}</p>
+            <p data-daikoku-auth-error="password.mismatch" hidden>{{translate 'Your passwords do not match'}}</p>
+            <p data-daikoku-auth-error="password.weak" hidden>{{translate 'Your password is too weak'}}</p>
+            <p data-daikoku-auth-error hidden>{{translate 'Your account could not be created'}}</p>
+
+            <p data-daikoku-auth-success hidden>{{translate 'Check your mailbox to confirm your account'}}</p>
+
+            <button type="submit">{{translate 'Create your account'}}</button>
+        </form>
+
+        <nav>
+            <a href="/auth/Local/login">{{translate 'Back to sign in'}}</a>
+        </nav>
+    </main>
+</body>
+
+</html>

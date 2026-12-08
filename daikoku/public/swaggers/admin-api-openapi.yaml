@@ -256,22 +256,6 @@ components:
           type:
             - string
             - "null"
-        homePageVisible:
-          type:
-            - boolean
-            - "null"
-        homeCmsPage:
-          type:
-            - string
-            - "null"
-        notFoundCmsPage:
-          type:
-            - string
-            - "null"
-        authenticatedCmsPage:
-          type:
-            - string
-            - "null"
         logo:
           type:
             - string

@@ -185,6 +185,10 @@ object evolution_151 extends EvolutionScript {
       dataStore.tenantRepo
         .streamAllRaw()
         .mapAsync(10) { value =>
+          val homePageVisible = (value \ "style" \ "homePageVisible")
+            .asOpt[Boolean]
+            .getOrElse(false)
+
           TenantFormat.reads(value) match {
             case JsSuccess(tenant, _) =>
               tenant.style match {
@@ -201,7 +205,7 @@ object evolution_151 extends EvolutionScript {
                             CmsPage(
                               id = CmsPageId(homeId),
                               tenant = tenant.id,
-                              visible = value.homePageVisible,
+                              visible = homePageVisible,
                               authenticated = false,
                               name = "Old unlogged home",
                               forwardRef = None,
@@ -216,11 +220,6 @@ object evolution_151 extends EvolutionScript {
                               lastPublishedDate = Some(DateTime.now())
                             )
                           )
-                        dataStore.tenantRepo.save(
-                          tenant.copy(style =
-                            tenant.style.map(_.copy(homeCmsPage = Some(homeId)))
-                          )
-                        )
                     }
                 case None => FastFuture.successful(())
               }
@@ -2680,6 +2679,148 @@ object evolution_1920_c extends EvolutionScript {
     }
 }
 
+object evolution_1920_d extends EvolutionScript {
+  override def version: String = "19.2.0_d"
+  override def description: String = s"serve the home, 404 and login required pages chosen on the tenants from their conventional paths"
+
+  private case class LegacyPageSetting(
+      key: String,
+      path: String,
+      needsHomePageVisible: Boolean
+  )
+
+  private val legacyPageSettings = Seq(
+    LegacyPageSetting(
+      key = "homeCmsPage",
+      path = "/",
+      needsHomePageVisible = true
+    ),
+    LegacyPageSetting(
+      key = "notFoundCmsPage",
+      path = "/404",
+      needsHomePageVisible = true
+    ),
+    LegacyPageSetting(
+      key = "authenticatedCmsPage",
+      path = "/login-required",
+      needsHomePageVisible = false
+    )
+  )
+
+  private def forwardPage(
+      chosen: CmsPage,
+      path: String,
+      occupant: Option[CmsPage]
+  ): CmsPage = {
+    val pageAtPath = occupant.getOrElse(
+      CmsPage(
+        id = CmsPageId(IdGenerator.token(32)),
+        tenant = chosen.tenant,
+        visible = chosen.visible,
+        authenticated = chosen.authenticated,
+        name = chosen.name,
+        forwardRef = None,
+        tags = List(),
+        metadata = Map(),
+        contentType = chosen.contentType,
+        body = "",
+        path = Some(path),
+        exact = true
+      )
+    )
+
+    pageAtPath.copy(
+      forwardRef = Some(chosen.id),
+      visible = chosen.visible,
+      authenticated = chosen.authenticated
+    )
+  }
+
+  private def chosenPage(
+      tenant: JsValue,
+      setting: LegacyPageSetting,
+      pages: Seq[CmsPage]
+  ): Option[CmsPage] = {
+    val homePageVisible =
+      (tenant \ "style" \ "homePageVisible").asOpt[Boolean].getOrElse(false)
+
+    val active = homePageVisible || !setting.needsHomePageVisible
+
+    val chosenPageId = (tenant \ "style" \ setting.key)
+      .asOpt[String]
+      .filter(_ => active)
+
+    chosenPageId.flatMap(id => pages.find(_.id.value == id))
+  }
+
+  private def pagesToSave(
+      setting: LegacyPageSetting,
+      chosen: CmsPage,
+      pages: Seq[CmsPage]
+  ): Seq[CmsPage] = {
+    val others = pages.filter(page =>
+      page.path.contains(setting.path) && page.id != chosen.id
+    )
+
+    if (chosen.path.contains(setting.path)) {
+      others.map(_.copy(path = None))
+    } else {
+      val forward = forwardPage(chosen, setting.path, others.headOption)
+      val displaced = others.drop(1).map(_.copy(path = None))
+
+      forward +: displaced
+    }
+  }
+
+  private[daikoku] def migrateTenant(
+      tenant: JsValue,
+      dataStore: DataStore
+  )(implicit ec: ExecutionContext): Future[Unit] = {
+    val tenantId = (tenant \ "_id").as(using TenantIdFormat)
+    val repo = dataStore.cmsRepo.forTenant(tenantId)
+
+    repo.findAll().flatMap { pages =>
+      val updates = legacyPageSettings.flatMap { setting =>
+        chosenPage(tenant, setting, pages)
+          .map(chosen => pagesToSave(setting, chosen, pages))
+          .getOrElse(Seq.empty)
+      }
+
+      updates.foldLeft(Future.successful(())) { (previous, page) =>
+        previous.flatMap { _ =>
+          logger.info(
+            s"tenant ${tenantId.value}: page ${page.id.value} saved with path ${page.path.getOrElse("none")}"
+          )
+
+          repo.save(page).map(_ => ())
+        }
+      }
+    }
+  }
+
+  override def script: (
+      Option[DatastoreId],
+      DataStore,
+      Materializer,
+      ExecutionContext,
+      OtoroshiClient
+  ) => Future[Done] =
+    (
+        _: Option[DatastoreId],
+        dataStore: DataStore,
+        mat: Materializer,
+        ec: ExecutionContext,
+        _: OtoroshiClient
+    ) => {
+      given ExecutionContext = ec
+
+      dataStore.tenantRepo
+        .streamAllRaw()
+        .mapAsync(1)(tenant => migrateTenant(tenant, dataStore))
+        .runWith(Sink.ignore)(using mat)
+    }
+}
+
 object evolutions {
   val list: List[EvolutionScript] =
     List(
@@ -2713,6 +2854,8 @@ object evolutions {
       evolution_1910_b,
       evolution_1910_c,
       evolution_1910_d,
+      // reads legacy tenant keys that any later tenant save drops: keep it before evolution_1920
+      evolution_1920_d,
       evolution_1920,
       evolution_1920_b,
       evolution_1920_c

@@ -1,0 +1,38 @@
+_authenticated: false
+_exact: true
+---
+
+<!DOCTYPE html>
+<html lang="en">
+
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>{{translate 'Forgot your password ?'}}</title>
+    {{daikoku-auth-script}}
+</head>
+
+<body>
+    <main>
+        <h1>{{translate 'Forgot your password ?'}}</h1>
+
+        <form data-daikoku-auth="reset">
+            <label>
+                {{translate 'Email address'}}
+                <input type="email" name="email" autocomplete="email" required>
+            </label>
+
+            <p data-daikoku-auth-error hidden>{{translate 'The email could not be sent'}}</p>
+
+            <p data-daikoku-auth-success hidden>{{translate 'Check your mailbox to choose a new password'}}</p>
+
+            <button type="submit">{{translate 'Send me a reset link'}}</button>
+        </form>
+
+        <nav>
+            <a href="/auth/Local/login">{{translate 'Back to sign in'}}</a>
+        </nav>
+    </main>
+</body>
+
+</html>

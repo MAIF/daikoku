@@ -14,6 +14,7 @@ import org.scalatestplus.play.PlaySpec
 import org.testcontainers.containers.BindMode
 import play.api.libs.json.Json
 import play.api.libs.ws.DefaultBodyWritables.writeableOf_urlEncodedForm
+import play.api.libs.ws.WSBodyReadables.readableAsString
 
 import java.util.Base64
 import scala.concurrent.Await
@@ -429,6 +430,51 @@ class LoginControllerSpec()
       )
       userFetch.get.failedLoginAttempts mustBe 0
       userFetch.get.lastFailedLogin mustBe None
+    }
+  }
+
+  "a CMS page at /auth/login" can {
+    val cmsMarker = "cms-login-page"
+
+    val loginCmsPage = defaultCmsPage.copy(
+      body = s"<h1>$cmsMarker</h1>",
+      path = Some("/auth/login"),
+      exact = true
+    )
+
+    def getLoginScreen(query: String = "") =
+      Await.result(
+        daikokuComponents.env.wsClient
+          .url(s"http://127.0.0.1:$port/auth/${AuthProvider.Local}/login$query")
+          .withHttpHeaders("Host" -> tenant.domain)
+          .withFollowRedirects(false)
+          .get(),
+        5.seconds
+      )
+
+    "replace the default login screen" in {
+      setupEnvBlocking(
+        tenants = Seq(tenant),
+        users = Seq(daikokuAdmin),
+        cmsPages = Seq(loginCmsPage)
+      )
+
+      val resp = getLoginScreen()
+
+      resp.status mustBe 200
+      resp.body[String].must(include(cmsMarker))
+    }
+
+    "be bypassed with ?native=true" in {
+      setupEnvBlocking(
+        tenants = Seq(tenant),
+        users = Seq(daikokuAdmin),
+        cmsPages = Seq(loginCmsPage)
+      )
+
+      val resp = getLoginScreen("?native=true")
+
+      resp.body[String].must(not(include(cmsMarker)))
     }
   }
 }

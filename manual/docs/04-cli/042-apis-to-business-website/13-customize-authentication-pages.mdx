@@ -1,0 +1,99 @@
+import CmsAuthPages from '@site/src/components/CmsAuthPages';
+
+# Customize the authentication pages
+
+The login, signup, forgotten password, new password and two-factor screens are the ones a visitor sees before being signed in.
+Each of them can be replaced by a page of your CMS.
+
+There is nothing to configure: Daikoku looks for a CMS page at a fixed path.
+If the page exists, it is served. If it does not, the default screen is displayed.
+
+| Screen | URL | CMS page path | File in your project |
+|---|---|---|---|
+| Login | `/auth/:provider/login` | `/auth/login` | `src/pages/auth/login.html` |
+| Signup | `/signup` | `/auth/signup` | `src/pages/auth/signup.html` |
+| Forgotten password | `/reset` | `/auth/reset` | `src/pages/auth/reset.html` |
+| New password | `/reset/password` | `/auth/reset-password` | `src/pages/auth/reset-password.html` |
+| Two-factor | `/2fa` | `/auth/2fa` | `src/pages/auth/2fa.html` |
+
+The login page is used by the Local and LDAP providers. The four other screens only exist with the Local provider.
+
+## Connect your forms
+
+Add the `{{daikoku-auth-script}}` helper in the `<head>` of the page. It loads the script that sends your forms to Daikoku.
+
+Then mark each form with the `data-daikoku-auth` attribute. The fields are read by their `name`.
+
+| `data-daikoku-auth` | Fields |
+|---|---|
+| `login` | `username`, `password` |
+| `signup` | `name`, `email`, `password`, `confirmPassword` |
+| `reset` | `email` |
+| `reset-validate` | `email`, `password`, `confirmPassword` |
+| `2fa` | `code` |
+| `2fa-backup` | `backupCodes` |
+
+```html title="src/pages/auth/login.html"
+<form data-daikoku-auth="login">
+    <input type="text" name="username">
+    <input type="password" name="password">
+    <button type="submit">Sign in</button>
+</form>
+```
+
+While a form is being sent, its buttons are disabled.
+
+## Display messages
+
+The script does not write any text. It only shows and hides the blocks you provide, so the wording is yours.
+Give each block the `hidden` attribute and place it inside the form.
+
+| Attribute | Shown when |
+|---|---|
+| `data-daikoku-auth-error="code"` | the form failed with this error code |
+| `data-daikoku-auth-error` | the form failed and no block matches the code |
+| `data-daikoku-auth-success` | the form succeeded without redirection (signup, forgotten password, new password) |
+
+```html
+<p data-daikoku-auth-error="email.exists" hidden>{{translate 'This email address is already used'}}</p>
+<p data-daikoku-auth-error hidden>{{translate 'Your account could not be created'}}</p>
+<p data-daikoku-auth-success hidden>{{translate 'Check your mailbox to confirm your account'}}</p>
+```
+
+A key given to `{{translate}}` that has no translation is displayed as is.
+
+| Form | Error codes |
+|---|---|
+| `signup` | `name.empty`, `email.empty`, `email.exists`, `password.empty`, `password.mismatch`, `password.weak` |
+| `reset-validate` | `password.reset.error.unknown.user`, `password.reset.error.invalid`, `password.reset.error.expires` |
+
+The other forms do not return a code: use a block without value.
+
+The script also dispatches two events on the form: `daikoku-auth:error`, with the code in `event.detail.code`, and `daikoku-auth:success`.
+
+## Get the default screen back
+
+Add `?native=true` to the URL to display the default screen, whatever your CMS contains. For instance `/auth/Local/login?native=true`.
+
+Use it if a broken page prevents you from signing in. Deleting the CMS page brings the default screen back as well.
+
+## Write your own script
+
+The helper is optional. These are the calls it makes, if you prefer to send the forms yourself.
+
+| Form | Endpoint | Body |
+|---|---|---|
+| `login` | `POST /auth/:provider/callback?redirect=` | form-urlencoded `username`, `password` |
+| `signup` | `POST /account` | JSON `name`, `email`, `password`, `confirmPassword` |
+| `reset` | `POST /account/reset` | JSON `email` |
+| `reset-validate` | `POST /account/reset/validate?id=` | JSON `email`, `password`, `confirmPassword` |
+| `2fa` | `GET /api/2fa?token=&code=` | |
+| `2fa-backup` | `PUT /api/2fa` | JSON `backupCodes` |
+
+The `redirect`, `id` and `token` values come from the query string of the page.
+
+## Start from the model pages
+
+These five pages are a working starting point, without any style. Unzip the archive at the root of your project, then run `daikoku push`.
+
+<CmsAuthPages />

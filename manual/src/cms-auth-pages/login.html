@@ -1,0 +1,42 @@
+_authenticated: false
+_exact: true
+---
+
+<!DOCTYPE html>
+<html lang="en">
+
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>{{translate 'Sign in'}}</title>
+    {{daikoku-auth-script}}
+</head>
+
+<body>
+    <main>
+        <h1>{{translate 'Sign in'}}</h1>
+
+        <form data-daikoku-auth="login">
+            <label>
+                {{translate 'Email address'}}
+                <input type="text" name="username" autocomplete="username" required>
+            </label>
+
+            <label>
+                {{translate 'Password'}}
+                <input type="password" name="password" autocomplete="current-password" required>
+            </label>
+
+            <p data-daikoku-auth-error hidden>{{translate 'Wrong email address or password'}}</p>
+
+            <button type="submit">{{translate 'Sign in'}}</button>
+        </form>
+
+        <nav>
+            <a href="/reset">{{translate 'Forgot your password ?'}}</a>
+            <a href="/signup">{{translate 'Create your account'}}</a>
+        </nav>
+    </main>
+</body>
+
+</html>
