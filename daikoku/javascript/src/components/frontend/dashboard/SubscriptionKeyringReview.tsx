@@ -7,7 +7,7 @@ import {
   type WorkspaceFolder,
   type WorkspacePlan,
 } from '../../../services/keyringWorkspace';
-import { Callout } from '../../inputs/Callout';
+import { Callout } from '../../utils/InfoCallout';
 
 function ReviewPlans({ items }: { items: WorkspacePlan[] }) {
   const { translate } = useContext(I18nContext);
@@ -71,32 +71,35 @@ export function SubscriptionKeyringReview({
         </button>
       </header>
       <Callout
-        level="info"
-        title="info"
-        body={translate('subscription.workspace.review.approvals')}
-      />
+        variant="info"
+      >
+        {translate('subscription.workspace.review.approvals')}
+      </ Callout>
       {deprecatedApis.length > 0 && (
         <Callout
-          level="warning"
+          variant="warning"
           title={translate({ key: 'subscription.workspace.deprecated.warning.title', plural: deprecatedApis.length > 1 })}
-          body={
-            <div className='d-flex flex-column gap-2'>
-              <div className='d-flex gap-2'>{deprecatedApis.join(', ')}</div>
-              <div className='fst-italic'>
-                {translate({
-                  key: 'subscription.workspace.deprecated.warning',
-                })}
-              </div>
+        >
+          <div className='d-flex flex-column gap-2'>
+            <div className='d-flex gap-2'>{deprecatedApis.join(', ')}</div>
+            <div className='fst-italic'>
+              {translate({
+                key: 'subscription.workspace.deprecated.warning',
+              })}
             </div>
-          }
-        />
+          </div>
+        </Callout >
       )}
-      {error && <p className="alert alert-danger" role="alert">{error}</p>}
+      {error && <Callout variant="danger">
+        {error}
+      </Callout>
+      }
       {unavailable && (
-        <p className="alert alert-danger" role="alert">
+        <Callout variant="danger">
           {translate('subscription.workspace.unavailable')}
-        </p>
-      )}
+        </Callout>
+      )
+      }
       <table className="keyring-workspace__review-table my-4">
         <thead>
           <tr>
@@ -123,22 +126,24 @@ export function SubscriptionKeyringReview({
           ))}
         </tbody>
       </table>
-      {unassigned.length > 0 && (
-        <section className="my-4">
-          <details>
-            <summary>
-              <strong>
-                {translate({
-                  key: 'subscription.workspace.proposal.excluded',
-                  replacements: [String(unassigned.length)],
-                })}
-              </strong>
-            </summary>
-            <ReviewPlans items={unassigned} />
-          </details>
-          <p className="small text-muted mt-2">{translate('subscription.workspace.review.excluded')}</p>
-        </section>
-      )}
+      {
+        unassigned.length > 0 && (
+          <section className="my-4">
+            <details>
+              <summary>
+                <strong>
+                  {translate({
+                    key: 'subscription.workspace.proposal.excluded',
+                    replacements: [String(unassigned.length)],
+                  })}
+                </strong>
+              </summary>
+              <ReviewPlans items={unassigned} />
+            </details>
+            <p className="small text-muted mt-2">{translate('subscription.workspace.review.excluded')}</p>
+          </section>
+        )
+      }
       <div className="keyring-workspace__review-actions d-flex justify-content-end">
         <button
           type="button"

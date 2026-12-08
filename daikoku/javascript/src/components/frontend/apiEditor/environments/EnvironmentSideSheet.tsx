@@ -13,7 +13,7 @@ import * as Services from '../../../../services';
 import { IApi, isError, ITeamSimple, IUsagePlan, IValidationStep } from '../../../../types';
 import { ValidationWorkflowEditor } from '../../../backoffice/apis/ValidationWorkflowEditor';
 import { ChoiceChips } from '../../../inputs';
-import { InfoCallout, SideSheet, SideSheetActions, Spinner, tabPanelId, Tabs } from '../../../utils';
+import { Callout, SideSheet, SideSheetActions, Spinner, tabPanelId, Tabs } from '../../../utils';
 import { billingSchema, generalSchema, otoroshiSchema, quotasSchema } from './planSchemas';
 
 export type EnvironmentSheetTab = 'settings' | 'general' | 'process';
@@ -247,7 +247,7 @@ export const EnvironmentSideSheet = ({ api, ownerTeam, plan, creation, initialTa
         footer={(requestClose) => <SideSheetActions onCancel={requestClose} onSave={save} saveDisabled />}
       >
         {availableEnvsQuery.isSuccess && availableEnvs.length === 0 && (
-          <InfoCallout>{translate('api.editor.environment.choose.none')}</InfoCallout>
+          <Callout>{translate('api.editor.environment.choose.none')}</Callout>
         )}
 
         {availableEnvs.length > 0 && (
@@ -306,9 +306,9 @@ export const EnvironmentSideSheet = ({ api, ownerTeam, plan, creation, initialTa
           onChange={setCustomQuotas}
         />
         <div className="my-3">
-          <InfoCallout>
+          <Callout>
             {translate(customQuotas ? 'usage.plan.form.quotas.selector.true.description' : 'usage.plan.form.quotas.selector.false.description')}
-          </InfoCallout>
+          </Callout>
         </div>
         {customQuotas && <Form ref={quotasRef} schema={quotasFormSchema} value={plan} onSubmit={() => {}} footer={() => <></>} />}
 
@@ -324,13 +324,13 @@ export const EnvironmentSideSheet = ({ api, ownerTeam, plan, creation, initialTa
           disabled={billedByStripe || (!paid && !paymentAvailable)}
         />
         <div className="my-3">
-          <InfoCallout>
+          <Callout>
             {billedByStripe && translate('usage.plan.form.pricing.stripe.locked')}
             {!billedByStripe && !paymentAvailable && translate('usage.plan.form.pricing.payment.unavailable')}
             {!billedByStripe &&
               paymentAvailable &&
               translate(paid ? 'usage.plan.form.pricing.selector.true.description' : 'usage.plan.form.pricing.selector.false.description')}
-          </InfoCallout>
+          </Callout>
         </div>
         {paid && (
           <Form

@@ -44,9 +44,8 @@ import { SubscriptionKeyringProposal } from './SubscriptionKeyringProposal';
 import { SubscriptionKeyringReview } from './SubscriptionKeyringReview';
 import { useSubscriptionBatch } from './useSubscriptionBatch';
 import './subscriptionKeyringWorkspace.scss';
-import { Callout } from '../../inputs/Callout';
 import { Checkbox } from '../../inputs';
-import { BeautifulTitle } from '../..';
+import { Callout } from '../..';
 
 export type KeyringWorkspaceLocationState = {
   apis: IApiWithAuthorization[];
@@ -585,9 +584,9 @@ function KeyringWorkspace({ apis, team, selectionQueryKey }: KeyringWorkspaceLoc
           <h1>{translate('subscription.workspace.title')}</h1>
           <div className="d-flex flex-row gap-2 align-item-center">
             <div className="badge --info --ghost"><strong><Users /> {team.name}</strong></div>
-              <div className="badge --info">
-                <strong>Brouillon</strong>
-              </div>
+            <div className="badge --info">
+              <strong>Brouillon</strong>
+            </div>
           </div>
         </div>
         <div className="d-flex gap-2 flex-wrap">
@@ -682,10 +681,11 @@ function KeyringWorkspace({ apis, team, selectionQueryKey }: KeyringWorkspaceLoc
               .map(({ api }) => (
                 <Callout
                   key={api.api._id}
-                  level="info"
+                  variant="info"
                   title={api.api.name}
-                  body={translate('subscription.batch.no.plans')}
-                />
+                >
+                  {translate('subscription.batch.no.plans')}
+                </Callout>
               ))}
             <input
               type="search"

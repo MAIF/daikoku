@@ -33,7 +33,7 @@ import {
   isError,
 } from '../../../types';
 import { DynamicTable, DynamicTableColumnCtx, DynamicTableFeatures, FetchData } from '../../inputs';
-import { BeautifulTitle, Can, InfoCallout, apikey, escapeRegExp, formatDate, manage } from '../../utils';
+import { BeautifulTitle, Can, Callout, apikey, escapeRegExp, formatDate, manage } from '../../utils';
 import classNames from 'classnames';
 import { useExportEntity } from '../../utils/useExportEntity';
 import { DynamicTableProps } from '../../inputs/DynamicTable';
@@ -574,7 +574,7 @@ export const KeyringCard = ({ api, keyring, currentTeam, pendingCount = 0 }: Key
     rotationInfo: {
       type: type.string,
       label: null,
-      render: () => <InfoCallout>{translate('apikey.rotation.info')}</InfoCallout>,
+      render: () => <Callout>{translate('apikey.rotation.info')}</Callout>,
     },
     rotationEvery: {
       type: type.number,

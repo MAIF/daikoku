@@ -24,7 +24,7 @@ import {
   IUsagePlan,
   IUsagePlanGQL,
 } from '../../../../types';
-import { InfoCallout, SideSheet, SideSheetActions } from '../../../utils';
+import { Callout, SideSheet, SideSheetActions } from '../../../utils';
 import { CmsViewerByPath } from '../../CmsViewer';
 import { candidateTeams, teamRestriction, toUsagePlan } from '../environments/planUtils';
 import { canAggregate, findCompatibleKeyrings, KeyringApiGQL } from './compatibleKeyrings';
@@ -266,7 +266,7 @@ export const ApiKeyRequestSideSheet = (props: ApiKeyRequestSideSheetProps) => {
     >
       {api.state === 'deprecated' && (
         <div className="mb-3">
-          <InfoCallout title={translate({ key: 'team.api.state.information.title', replacements: [api.name] })}>
+          <Callout title={translate({ key: 'team.api.state.information.title', replacements: [api.name] })}>
             <CmsViewerByPath
               path={`/apis/${api._humanReadableId}/api-depreciation-warning/${language.toLowerCase()}`}
               fallBack={() => (
@@ -280,7 +280,7 @@ export const ApiKeyRequestSideSheet = (props: ApiKeyRequestSideSheetProps) => {
                 />
               )}
             />
-          </InfoCallout>
+          </Callout>
         </div>
       )}
 

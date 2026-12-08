@@ -1,19 +1,11 @@
-import { Fragment, useEffect, useRef, useState } from 'react';
+import { Fragment, useContext, useEffect, useRef, useState } from 'react';
 import type { DragEvent } from 'react';
 import { GripHorizontal, GripVertical, Pencil, Plus, PlusCircle, Trash } from 'lucide-react';
 import type { FlowEditorCard, FlowEditorProps } from '../../types/flowEditor';
 import classNames from 'classnames';
+import { I18nContext } from '../../contexts';
 
 const dragFormat = 'application/x-flow-editor-card';
-const defaultLabels = {
-  palette: 'Available steps',
-  hint: 'Drag a step into the flow, or select it then choose an insertion point.',
-  insert: (position: number) => `Insert at position ${position}`,
-  unavailable: 'This step cannot be added.',
-  invalidPosition: 'This step cannot be placed here.',
-  cannotMove: 'This step cannot be moved.',
-  listChanged: 'The list changed during the move. Please try again.',
-};
 
 export const FlowEditor = <Card extends FlowEditorCard>({
   value,
@@ -21,12 +13,14 @@ export const FlowEditor = <Card extends FlowEditorCard>({
   onEdit,
   onAdd,
   cardTypes,
-  labels = defaultLabels,
+  labels,
   start,
   end,
   canInsertAt,
   canMoveTo
 }: FlowEditorProps<Card>) => {
+  const { translate } = useContext(I18nContext);
+
   const [selectedType, setSelectedType] = useState<Card['type'] | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [dropAt, setDropAt] = useState<number | null>(null);
@@ -200,7 +194,8 @@ export const FlowEditor = <Card extends FlowEditorCard>({
     const definition = definitionFor(card.type);
     const invalidId = !card.id || idCounts.get(card.id) !== 1;
     const Content = definition?.Content;
-    const title = invalidId ? undefined : definition?.getTitle?.(card);
+    const type = definition?.label ?? card.type 
+    const title = invalidId ? undefined: definition?.getTitle?.(card);
     return (
       <article className="flow-editor__card" aria-label={definition?.label ?? card.type}>
         <header className="flow-editor__card-header">
@@ -209,8 +204,8 @@ export const FlowEditor = <Card extends FlowEditorCard>({
             role="img"
             aria-disabled={invalidId || definition?.canMove === false}
             draggable={!invalidId && definition?.canMove !== false}
-            aria-label={`Déplacer la carte ${index + 1}`}
-            title="Glisser vers un emplacement entre deux cartes"
+            aria-label={translate('flow.editor.step.header.aria.label')}
+            title={translate('flow.editor.step.header.title')}
             onDragStart={(event) => {
               if (invalidId || definition?.canMove === false) {
                 event.preventDefault();
@@ -244,7 +239,7 @@ export const FlowEditor = <Card extends FlowEditorCard>({
         </header>
         {invalidId ? (
           <p role="alert">
-            Identifiant absent ou dupliqué : cette carte ne peut pas être modifiée.
+            {translate('flow.editor.step.invalid.id')}
           </p>
         ) : Content ? (
           <div className="flow-editor__content">
@@ -252,7 +247,7 @@ export const FlowEditor = <Card extends FlowEditorCard>({
           </div>
         ) : (
           <p role="alert">
-            Type indisponible : {card.type}. Les données sont conservées ; édition impossible.
+            {translate('flow.editor.step.unavailable.type')}
           </p>
         )}
         <footer className="flow-editor__actions d-flex flex-wrap gap-1 justify-content-between p-2">
@@ -261,14 +256,17 @@ export const FlowEditor = <Card extends FlowEditorCard>({
             className="btn --small --secondary"
             type="button"
             disabled={invalidId}
-            aria-label={`Supprimer la carte ${index + 1}`}
+            aria-label={translate({
+              key: 'flow.editor.step.delete.aria.label',
+              replacements: [title ?? type]
+            })}
             onClick={() => {
               onChange(value.filter((_, position) => position !== index));
               setSelectedType(null);
             }}
           >
             <Trash size={18} aria-hidden="true" />
-            Supprimer
+            {translate('flow.editor.step.delete')}
           </button>}
           {definition?.canEdit !== false &&
             <button
@@ -281,7 +279,7 @@ export const FlowEditor = <Card extends FlowEditorCard>({
               }}
             >
               <Pencil size={18} aria-hidden="true" />
-              Modifier
+              {translate('flow.editor.step.edit')}
             </button>}
         </footer>
       </article>
@@ -292,7 +290,7 @@ export const FlowEditor = <Card extends FlowEditorCard>({
     <section
       ref={editorRef}
       className={`flow-editor w-100 text-start${dragging || activeType !== null ? ' flow-editor--inserting' : ''}`}
-      aria-label="Éditeur de processus"
+      aria-label={translate('flow.editor.aria.label')}
     >
       <div
         className="flow-editor__palette position-sticky top-0 z-2 rounded-3"

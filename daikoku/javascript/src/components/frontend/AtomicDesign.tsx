@@ -1,8 +1,8 @@
 import { useState } from "react";
 import Pagination from "../utils/Pagination";
 import Select from "react-select";
-import { Callout } from "../inputs/Callout";
 import { Checkbox } from "../inputs/Checkbox";
+import { Callout } from "../utils";
 
 export const AtomicDesign = () => {
   const [page, setPage] = useState(0);
@@ -163,12 +163,19 @@ export const AtomicDesign = () => {
             </div>
 
             <h1 className="mt-3">Callout</h1>
-            <Callout level="primary" title="Primary callout" body="test" />
-            <Callout level="info" title="Info callout" body="test" />
-            <Callout level="warning" title="Warning callout" body="test" />
-            <Callout level="danger" title="Danger callout" body="test" />
-            <Callout level="success" title="Success callout" body="test" />
-            <Callout level="neutral" title="Neutral callout" body="test" />
+            <br />
+            <Callout title="info callout title" className="mt-1">
+              info callout
+            </Callout>
+            <Callout title="success callout title" variant="success" className="mt-1">
+              success callout
+            </Callout>
+            <Callout title="warning callout title" variant="warning" className="mt-1">
+              warning callout
+            </Callout>
+            <Callout title="danger callout title" variant="danger" className="mt-1">
+              danger callout
+            </Callout>
 
             <h1 className="mt-3">Number indicator</h1>
             <div className="d-flex gap-2">

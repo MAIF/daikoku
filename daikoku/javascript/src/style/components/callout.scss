@@ -42,6 +42,22 @@
       color: variables.$warning-color;
     }
   }
+  &.--success {
+    border-color: variables.$success-color;
+
+    .info-callout__icon {
+      background-color: variables.$success-color-bg;
+      color: variables.$success-color;
+    }
+  }
+  &.--danger {
+    border-color: variables.$danger-color;
+
+    .info-callout__icon {
+      background-color: variables.$danger-color-bg;
+      color: variables.$danger-color;
+    }
+  }
 }
 
 $theme-colors: (

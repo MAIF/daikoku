@@ -79,7 +79,11 @@ test.describe('creating a process from scratch', () => {
     await dialog.getByRole('textbox').nth(1).fill('first@example.org');
     await dialog.getByRole('button', { name: 'Ajouter', exact: true }).click();
     await dialog.getByRole('textbox').nth(2).fill('second@example.org');
-    await dialog.getByRole('button', { name: 'all', exact: true }).click();
+    await expect(dialog.getByText('Validations requises', { exact: true })).toBeVisible();
+    await expect(
+      dialog.getByRole('button', { name: 'Un seul destinataire', exact: true })
+    ).toBeVisible();
+    await dialog.getByRole('button', { name: 'Chaque destinataire', exact: true }).click();
     await dialog.getByRole('button', { name: 'Créer', exact: true }).click();
 
     await expect(editor.getByRole('article')).toHaveCount(2);
@@ -106,6 +110,9 @@ test.describe('creating a process from scratch', () => {
     await editor.getByRole('button', { name: 'Admin. équipe', exact: true }).click();
     await editor.getByRole('button', { name: 'Insérer en position 1', exact: true }).click();
 
+    await expect(
+      page.getByText('Une étape formulaire a été ajoutée car elle est nécessaire à la validation par les administrateurs de l’équipe.')
+    ).toBeVisible();
     await expect(editor.getByRole('article')).toHaveCount(2);
     await expect(editor.getByRole('article').nth(0)).toHaveAccessibleName('Formulaire');
     await expect(editor.getByRole('article').nth(1)).toHaveAccessibleName('Admin. équipe');
@@ -128,9 +135,9 @@ test.describe('creating a process from scratch', () => {
       await editor.getByRole('button', { name: 'Requête HTTP', exact: true }).click();
       await editor.getByRole('button', { name: 'Insérer en position 1', exact: true }).click();
       const dialog = page.getByRole('dialog');
-      await dialog.getByRole('textbox', { name: 'title', exact: true }).fill('Check the request');
+      await dialog.getByRole('textbox', { name: 'Titre', exact: true }).fill('Check the request');
       await dialog
-        .getByRole('textbox', { name: 'url', exact: true })
+        .getByRole('textbox', { name: 'URL', exact: true })
         .fill('https://example.org/check');
       await dialog.getByRole('button', { name: 'Créer', exact: true }).click();
     });

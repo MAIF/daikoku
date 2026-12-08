@@ -44,7 +44,7 @@
 .flow-editor .flow-editor__card {
   flex: 0 0 22rem;
   width: 22rem;
-  border: 1px solid #94a3b8;
+  border: 1px solid $neutral-color-200;
   border-radius: 0.75rem;
   background: $neutral-color-000;
   overflow-wrap: anywhere;
@@ -52,7 +52,7 @@
 
 .flow-editor .flow-editor__card-header {
   padding: 0.75rem;
-  border-bottom: 1px solid #e2e8f0;
+  border-bottom: 1px solid $neutral-color-100;
 }
 
 .flow-editor .flow-editor__type-icon {
@@ -94,7 +94,7 @@
 
 .flow-editor .flow-editor__connector {
   height: 2px;
-  background: #29438d;
+  background: $primary-color;
 }
 
 .flow-editor .flow-editor__connector::after {
@@ -103,8 +103,8 @@
   top: -4px;
   width: 9px;
   height: 9px;
-  border-top: 2px solid #29438d;
-  border-right: 2px solid #29438d;
+  border-top: 2px solid $primary-color;
+  border-right: 2px solid $primary-color;
   transform: rotate(45deg);
   content: '';
 }
@@ -123,7 +123,7 @@
 }
 
 .flow-editor--inserting .flow-editor__slot:not(.--disabled) {
-  outline: 2px dashed #94a3b8;
+  outline: 2px dashed $primary-color;
   outline-offset: -4px;
   border-radius: 0.5rem;
 }
