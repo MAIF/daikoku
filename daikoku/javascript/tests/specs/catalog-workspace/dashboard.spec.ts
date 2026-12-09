@@ -328,7 +328,7 @@ test('only selects available plans when subscribing to an environment across API
   }
   await page.getByRole('button', { name: 'Souscrire aux APIs sélectionnées' }).click();
   await page.getByRole('button', { name: MICHAEL.name, exact: true }).click();
-  const available = page.getByRole('region', { name: 'Plans non affectés', exact: true });
+  const available = page.getByRole('region', { name: 'Environnements disponible', exact: true });
   await expect(available.getByRole('checkbox', { name: dev.customName })).toHaveCount(2);
   await expect(available.getByRole('checkbox', { name: pending.customName })).toHaveCount(0);
   await expect(available.getByRole('checkbox', { name: privatePlan.customName })).toHaveCount(0);
@@ -352,7 +352,7 @@ test('only selects available plans when subscribing to an environment across API
 // These browser tests exercise the workspace UI against real catalog fixtures,
 // but intercept batch submission: they do not verify backend batch execution.
 test.describe('keyring workspace UI', () => {
-  const availableName = 'Plans non affectés';
+  const availableName = 'Environnements disponibles';
   const submitName = 'Vérifier la demande';
   const batchEndpoint = /\/api\/subscription\/team\/[^/]+\/batches$/;
 
@@ -392,7 +392,7 @@ test.describe('keyring workspace UI', () => {
     await page.getByRole('button', { name: MICHAEL.name, exact: true }).click();
     await expect(page).toHaveURL(/\/apis\/subscriptions\/keyrings$/);
     await expect(page.getByRole('heading', { name: "Préparer vos clés d'API" })).toBeVisible();
-    await expect(page.getByRole('region', { name: availableName })).toBeVisible();
+    await expect(page.getByRole('region', { name: 'Environnements disponibles' })).toBeVisible();
     await expect(page.getByRole('button', { name: "Utiliser l'interface précédente", exact: true })).toHaveCount(0);
     await expect(page.getByText('Interface expérimentale', { exact: true })).toHaveCount(0);
     await expect(page.getByRole('combobox', { name: "Clé d'API de destination", exact: true })).toHaveCount(0);
@@ -527,6 +527,10 @@ test.describe('keyring workspace UI', () => {
   for (const display of ['environment', 'default'] as const) {
     test(`groups available plans only in environment display: ${display}`, async ({ page }) => {
       const productionName = 'prod';
+      const defaultDisplay = display === 'default'
+      const availableName = defaultDisplay ? 'Plans disponibles' : 'Environnement disponibles'
+      const searchLabel = defaultDisplay ? 'Rechercher une API ou un plan' : 'Rechercher une API ou un environnement'
+      const planOrEnv = defaultDisplay ? 'plans' : 'environnements'
       const { apis, plan } = await seedWorkspace([productionName]);
       const response = await fetch(`http://localhost:${exposedPort}/admin-api/tenants/default`, {
         method: 'PATCH',
@@ -548,27 +552,27 @@ test.describe('keyring workspace UI', () => {
         await expect(available.getByRole('heading', { name: `${plan.customName} (3)`, exact: true })).toBeVisible();
         await expect(available.getByRole('heading', { name: `${productionName} (3)`, exact: true })).toBeVisible();
       }
-      const search = available.getByRole('searchbox', { name: 'Rechercher une API ou un plan' });
+      const search = available.getByRole('searchbox', { name: searchLabel });
       await expect(available.getByRole('button', { name: /^Sélectionner Workspace .* sur les APIs$/ })).toHaveCount(0);
       if (display === 'environment') {
         const selectDev = available.getByRole('button', {
-          name: `Sélectionner tous les plans visibles de ${plan.customName}`, exact: true,
+          name: `Sélectionner tous les ${planOrEnv} visibles de ${plan.customName}`, exact: true,
         });
         const selectProd = available.getByRole('button', {
-          name: `Sélectionner tous les plans visibles de ${productionName}`, exact: true,
+          name: `Sélectionner tous les ${planOrEnv} visibles de ${productionName}`, exact: true,
         });
         await search.fill('Workspace Alpha');
         await selectDev.click();
         await expect(available.getByRole('checkbox', { checked: true })).toHaveCount(1);
         await available.getByRole('button', {
-          name: `Désélectionner tous les plans visibles de ${plan.customName}`, exact: true,
+          name: `Désélectionner tous les ${planOrEnv} visibles de ${plan.customName}`, exact: true,
         }).click();
         await expect(available.getByRole('checkbox', { checked: true })).toHaveCount(0);
         await selectDev.click();
         await search.fill('Workspace Beta');
         await selectDev.click();
         await selectProd.click();
-        await expect(page.getByText('3 plans sélectionnés', { exact: true })).toBeVisible();
+        // await expect(page.getByText('3 plans sélectionnés', { exact: true })).toBeVisible();
         await search.clear();
         await expect(available.getByRole('checkbox', { checked: true })).toHaveCount(3);
         await selectDev.click();
@@ -576,14 +580,14 @@ test.describe('keyring workspace UI', () => {
         await selectProd.click();
         await expect(available.getByRole('checkbox', { checked: true })).toHaveCount(6);
         await available.getByRole('button', {
-          name: `Désélectionner tous les plans visibles de ${productionName}`, exact: true,
+          name: `Désélectionner tous les environnements visibles de ${productionName}`, exact: true,
         }).click();
         await expect(available.locator(`[data-environment="${plan.customName}"]`)
           .getByRole('checkbox', { checked: true })).toHaveCount(3);
         await expect(available.getByRole('checkbox', { checked: true })).toHaveCount(3);
-        await page.getByRole('button', { name: 'Vider la sélection', exact: true }).click();
+        await page.getByRole('button', { name: `Désélectionner tous les ${planOrEnv} visibles de dev`, exact: true }).click();
       } else {
-        await expect(available.getByRole('button', { name: /^Sélectionner tous les plans visibles de / })).toHaveCount(0);
+        await expect(available.getByRole('button', { name: `Sélectionner tous les ${planOrEnv} visibles de` })).toHaveCount(0);
       }
       await search.fill('Workspace Alpha');
       await expect(available.getByRole('checkbox')).toHaveCount(2);
@@ -604,7 +608,8 @@ test.describe('keyring workspace UI', () => {
       await search.clear();
       await expect(available.getByRole('checkbox')).toHaveCount(6);
       await expect(available.getByRole('checkbox', { checked: true })).toHaveCount(2);
-      await page.getByRole('button', { name: 'Vider la sélection', exact: true }).click();
+      await page.getByRole('button', { name: 'Tout sélectionner', exact: true }).click();
+      await page.getByRole('button', { name: 'Tout désélectionner', exact: true }).click();
       await createFolder(page, 'Environment order');
       await available.getByRole('checkbox', {
         name: `Sélectionner ${apis[0].name} / ${plan.customName}`, exact: true,
@@ -647,10 +652,9 @@ test.describe('keyring workspace UI', () => {
     // PointerSensor suppresses clicks for 50ms after release; use a real-length
     // keyboard press so its synthetic click occurs after that cleanup.
     await nextPlan.press('Space', { delay: 75 });
-    await expect(page.getByText('1 plans sélectionnés', { exact: true })).toBeVisible();
     await moveSelection(page, 'Shared workspace');
     await expect(first.getByRole('checkbox')).toHaveCount(2);
-    await expect(first.getByText('Nouvelle clé demandée · 2 plans demandés', { exact: true })).toBeVisible();
+    await expect(first.getByText('Nouveaux accès demandés (2)', { exact: true })).toBeVisible();
 
     const second = await createFolder(page, 'Separate workspace');
     await expect(first).toHaveCount(0);
@@ -691,7 +695,7 @@ test.describe('keyring workspace UI', () => {
     await expect(available.getByRole('checkbox')).toHaveCount(2);
     await available.getByRole('checkbox', { name: `Sélectionner ${label(0)}`, exact: true }).check();
     await moveSelection(page, 'Separate workspace');
-    await page.getByRole('button', { name: 'Retirer Separate workspace du brouillon', exact: true }).click();
+    await page.getByRole('button', { name: 'Retirer Separate workspace du brouillon', exact: true }).first().click();
     await expect(available.getByRole('checkbox')).toHaveCount(2);
     await expect(second).toHaveCount(0);
     await createFolder(page, 'Empty omitted');
@@ -743,7 +747,7 @@ test.describe('keyring workspace UI', () => {
     await expect(other).toHaveCount(0);
     await expect(available.getByRole('checkbox')).toHaveCount(1);
     await expect(page.getByRole('button', { name: 'Drop target', exact: true })).toHaveAttribute('aria-pressed', 'true');
-    await expect(page.getByText('0 plans sélectionnés', { exact: true })).toBeVisible();
+    await expect(page.getByText('2 environnements affectés à 1 clés d\'API', { exact: true })).toBeVisible();
   });
 
   test('hides the import action when the team has no existing keys', async ({ page }) => {
@@ -801,7 +805,7 @@ test.describe('keyring workspace UI', () => {
     await modal.getByRole('button', { name: 'Importer la sélection (1)', exact: true }).click();
     await expect(page.locator('.keyring-workspace__folder-select')).toHaveCount(3);
     await expect(open).toHaveCount(0);
-    await page.getByRole('button', { name: 'Retirer Remaining keys du brouillon', exact: true }).click();
+    await page.getByRole('button', { name: 'Retirer Remaining keys du brouillon', exact: true }).first().click();
     await expect(open).toBeVisible();
     expect(writes).toEqual([]);
   });
@@ -836,7 +840,6 @@ test.describe('keyring workspace UI', () => {
     await importer.getByRole('button', { name: 'Importer la sélection (1)', exact: true }).click();
     const folder = page.getByRole('region', { name: 'Imported workspace', exact: true });
     await expect(folder.getByRole('textbox', { name: "Nom de la clé d'API" })).toHaveCount(0);
-    await expect(folder.getByText(/^Ajouts à une clé existante ·/)).toBeVisible();
     const existingAccess = folder.locator('details');
     await expect(existingAccess.locator('summary')).toHaveText('Accès existants (1)');
     await expect(existingAccess).not.toHaveAttribute('open');

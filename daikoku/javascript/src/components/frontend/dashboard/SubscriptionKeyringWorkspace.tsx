@@ -236,11 +236,8 @@ function WorkspaceKeyringImport({
           disabled={selectedIds.length === 0}
           onClick={() => onImport(selectedIds)}
         >
-          <Import size={18} className="me-2" />
-          {translate({
-            key: 'subscription.workspace.import.confirm',
-            replacements: [String(selectedIds.length)],
-          })}
+          {translate('subscription.workspace.import.confirm')}
+          <span className="number-indicator --primary-invert">{selectedIds.length}</span>
         </button>
       </div>
     </>
@@ -668,8 +665,8 @@ function KeyringWorkspace({ apis, team, selectionQueryKey }: KeyringWorkspaceLoc
             id="unassigned"
             label={translate(`subscription.workspace.${tenant.display}.unassigned`)}
           >
-            <h2>
-              {translate(`subscription.workspace.${tenant.display}.unassigned`)} <small>({unassigned.length})</small>
+            <h2 className='d-flex align-items-center gap-2'>
+              {translate(`subscription.workspace.${tenant.display}.unassigned`)} <span className='number-indicator --primary'>{unassigned.length}</span>
             </h2>
             {availablePlanSets
               .filter(({ plans }) => plans.length === 0)
@@ -728,8 +725,8 @@ function KeyringWorkspace({ apis, team, selectionQueryKey }: KeyringWorkspaceLoc
                           className="btn --secondary --small"
                           aria-label={translate({
                             key: selection.allSelected
-                              ? 'subscription.workspace.unselect.environment'
-                              : 'subscription.workspace.select.environment',
+                              ? `subscription.workspace.${tenant.display}.unselect.environment`
+                              : `subscription.workspace.${tenant.display}.select.environment`,
                             replacements: [name],
                           })}
                           disabled={
@@ -933,12 +930,10 @@ function KeyringWorkspace({ apis, team, selectionQueryKey }: KeyringWorkspaceLoc
                       {folder.keyring && (
                         <>
                           <details className="keyring-workspace__existing-access">
-                            <summary>
+                            <summary className='d-flex align-items-center gap-2'>
                               <LockKeyhole size={16} className="mx-2" aria-hidden="true" />
-                              {translate({
-                                key: 'subscription.workspace.existing.access',
-                                replacements: [String(existingAccess.length)],
-                              })}
+                              {translate('subscription.workspace.existing.access')}
+                              <span className="number-indicator --primary">{existingAccess.length}</span>
                             </summary>
                             <ul className="list-unstyled mb-0">
                               {existingAccess.map((subscription) => (
@@ -955,11 +950,9 @@ function KeyringWorkspace({ apis, team, selectionQueryKey }: KeyringWorkspaceLoc
                           </details>
                         </>
                       )}
-                      <h3 className="h6 mb-3">
-                        {translate({
-                          key: 'subscription.workspace.requested.access',
-                          replacements: [String(folder.items.length)],
-                        })}
+                      <h3 className="h6 d-flex align-items-center gap-2">
+                        {translate('subscription.workspace.requested.access')}
+                        <span className='number-indicator --primary'>{folder.items.length}</span>
                       </h3>
                       {folder.items.map((item) => (
                         <WorkspacePlanCard

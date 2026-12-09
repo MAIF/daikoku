@@ -145,7 +145,7 @@ test('shows assigned plans in the review table on narrow screens', async ({ page
 
   const review = page.getByRole('table');
   await expect(review.getByRole('columnheader', { name: 'Clé API' })).toBeVisible();
-  await expect(review.getByRole('columnheader', { name: 'Plans' })).toBeVisible();
+  await expect(review.getByRole('columnheader', { name: 'Accès' })).toBeVisible();
   const keyRow = review.getByRole('row').filter({ hasText: 'Selection key' });
   await expect(keyRow.getByText('Nouveau', { exact: true })).toBeVisible();
   await expect(keyRow.getByText('Selection plan', { exact: true })).toHaveCount(19);

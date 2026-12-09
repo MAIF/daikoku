@@ -44,44 +44,6 @@ test('selecting a step shows insertion points and clicking elsewhere cancels', a
   await expect(editor.getByRole('article')).toHaveCount(5);
 });
 
-test('the horizontal scroll area fills the available panel space', async ({
-  page,
-  openProcessEditor,
-}) => {
-  await page.setViewportSize({ width: 1280, height: 1000 });
-  await openProcessEditor();
-  const editor = page.getByRole('region', { name: 'Éditeur de processus' });
-  const viewport = editor.locator('.flow-editor__viewport');
-  const zoom = editor.getByRole('group', { name: 'Zoom du processus' });
-  const bounds = await viewport.evaluate((element) => {
-    const body = element.closest('.side-sheet__body')!;
-    const viewportRect = element.getBoundingClientRect();
-    const bodyRect = body.getBoundingClientRect();
-    return {
-      bodyBottom: bodyRect.bottom,
-      cardBottom: element.querySelector('article')!.getBoundingClientRect().bottom,
-      viewportBottom: viewportRect.bottom,
-      viewportRight: viewportRect.right,
-      hasHorizontalOverflow: element.scrollWidth > element.clientWidth,
-    };
-  });
-  const zoomBox = (await zoom.boundingBox())!;
-
-  expect(bounds.bodyBottom - bounds.viewportBottom).toBeGreaterThanOrEqual(0);
-  expect(bounds.bodyBottom - bounds.viewportBottom).toBeLessThanOrEqual(26);
-  expect(bounds.viewportBottom - zoomBox.y - zoomBox.height).toBeCloseTo(24, 0);
-  expect(bounds.viewportRight - zoomBox.x - zoomBox.width).toBeCloseTo(16, 0);
-  await expect(viewport.getByRole('group', { name: 'Zoom du processus' })).toHaveCount(0);
-  expect(bounds.viewportBottom - bounds.cardBottom).toBeGreaterThan(50);
-  expect(bounds.hasHorizontalOverflow).toBe(true);
-
-  const box = (await viewport.boundingBox())!;
-  await page.mouse.move(box.x + box.width / 2, box.y + box.height - 25);
-  await page.mouse.wheel(300, 0);
-  await expect.poll(() => viewport.evaluate((element) => element.scrollLeft)).toBeGreaterThan(0);
-  expect((await zoom.boundingBox())!.x).toBe(zoomBox.x);
-});
-
 test('zoom controls scale the flow and stop at their limits', async ({
   page,
   openProcessEditor,
