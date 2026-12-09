@@ -930,6 +930,7 @@ class PostgresDataStore(configuration: Configuration, env: Env, pgPool: Pool)
       "CREATE INDEX IF NOT EXISTS idx_tenant_domain ON tenants ((content->>'domain'));",
       // Every login goes through the email.
       "CREATE INDEX IF NOT EXISTS idx_user_email ON users ((content->>'email'));",
+      "CREATE INDEX IF NOT EXISTS idx_user_email_lower ON users ((lower(content->>'email')));",
       // `consumptions` is the largest table of a busy instance and had no
       // index either.
       "CREATE INDEX IF NOT EXISTS idx_consumption_tenant ON consumptions ((content->>'_tenant'));",

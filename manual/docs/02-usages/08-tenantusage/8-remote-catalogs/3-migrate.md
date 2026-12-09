@@ -20,8 +20,9 @@ A tenant built by hand can be moved under a catalog without recreating anything.
    subscriptions and the API keys that only hold those: Daikoku creates them with each tenant.
    The files hold the credentials as stored (API keys, headers, testing
    credentials): keep them somewhere safe. The members of a team and the subscriber of a
-   subscription are written by email, so the files also apply to another Daikoku where the same
-   people have an account. The same export is available on the admin API:
+   subscription are written by email, so the files also apply to another Daikoku: a member who has
+   no account there gets one, while the subscriber of a subscription must already have one. The
+   same export is available on the admin API:
    `GET /admin-api/remote-catalogs/_export?all=false`.
 
 2. **Commit** the files in a repository. Rearrange them as you like, for instance in

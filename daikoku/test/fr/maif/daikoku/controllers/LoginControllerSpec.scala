@@ -14,6 +14,7 @@ import org.scalatestplus.play.PlaySpec
 import org.testcontainers.containers.BindMode
 import play.api.libs.json.Json
 import play.api.libs.ws.DefaultBodyWritables.writeableOf_urlEncodedForm
+import play.api.libs.ws.WSResponse
 
 import java.util.Base64
 import scala.concurrent.Await
@@ -57,6 +58,30 @@ class LoginControllerSpec()
     adminPassword = "adminpassword".some,
     nameFields = Seq("cn")
   ).asJson
+
+  private def localLogin(username: String, password: String): WSResponse = {
+    val credentials =
+      s"${adminApiKeyring.apiKey.clientId}:${adminApiKeyring.apiKey.clientSecret}"
+    val adminApiHeader =
+      s"Basic ${Base64.getEncoder.encodeToString(credentials.getBytes())}"
+
+    Await.result(
+      daikokuComponents.env.wsClient
+        .url(s"http://127.0.0.1:$port/auth/${AuthProvider.Local}/callback")
+        .withHttpHeaders(
+          "Host" -> tenant.domain,
+          "Content-Type" -> "application/x-www-form-urlencoded",
+          "Authorization" -> adminApiHeader
+        )
+        .withFollowRedirects(false)
+        .withMethod("POST")
+        .withBody(
+          Map("username" -> Seq(username), "password" -> Seq(password))
+        )(using writeableOf_urlEncodedForm)
+        .execute(),
+      5.seconds
+    )
+  }
 
   "an authProvider Local user" can {
     "try multiple login" in {
@@ -277,6 +302,41 @@ class LoginControllerSpec()
         5.seconds
       )
       userFetch.get.failedLoginAttempts mustBe 0
+    }
+
+    "log in whatever the case of its email" in {
+      val stored = user.copy(email = "Bobby@Gmail.com")
+
+      setupEnvBlocking(
+        tenants = Seq(tenant),
+        users = Seq(daikokuAdmin, stored, userAdmin),
+        teams = Seq(defaultAdminTeam),
+        keyrings = Seq(adminApiKeyring),
+        subscriptions = Seq(adminApiSubscription)
+      )
+
+      localLogin("bobby@gmail.com", "password").status mustBe 303
+    }
+
+    "be found by its exact email before one of another case" in {
+      val twin =
+        user.copy(id = UserId("user-twin"), email = user.email.toUpperCase)
+
+      setupEnvBlocking(
+        tenants = Seq(tenant),
+        users = Seq(user, twin)
+      )
+
+      def idOf(email: String): Option[UserId] =
+        Await
+          .result(
+            daikokuComponents.env.dataStore.userRepo.findByEmail(email),
+            5.seconds
+          )
+          .map(_.id)
+
+      idOf(user.email) mustBe Some(user.id)
+      idOf(twin.email) mustBe Some(twin.id)
     }
   }
 

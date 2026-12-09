@@ -81,6 +81,28 @@ class RemoteCatalogSpec
       .as[Seq[JsObject]]
       .map(member => (member \ "userId").as[String])
 
+  // e.g. Map("user-1" -> "Administrator")
+  private def memberPermissions(teamId: String): Map[String, String] =
+    (getTeam(teamId).json \ "users")
+      .as[Seq[JsObject]]
+      .map { member =>
+        (member \ "userId").as[String] -> (member \ "teamPermission").as[String]
+      }
+      .toMap
+
+  private def userByEmail(email: String): Option[User] =
+    Await.result(
+      daikokuComponents.env.dataStore.userRepo.findByEmail(email),
+      10.seconds
+    )
+
+  // the users a run reports as created, e.g. Seq("bob@acme.io")
+  private def createdUserEmails(run: WSResponse): Seq[String] =
+    (run.json \ "created")
+      .as[Seq[JsObject]]
+      .filter(entity => (entity \ "kind").as[String] == "user")
+      .map(entity => (entity \ "name").as[String])
+
   private def planDoc(p: UsagePlan): JsObject =
     p.asJson.as[JsObject] ++ Json.obj("kind" -> "usage-plan")
 
@@ -1211,7 +1233,40 @@ class RemoteCatalogSpec
       idsOf(test.json, "created") must contain("sub-by-email")
     }
 
-    "reject a team member whose email belongs to nobody, and apply nothing" in {
+    "create the user of a team member whose email belongs to nobody" in {
+      val path = teamWithMembersFile(
+        "team-weather",
+        Json.obj("email" -> "Nobody@acme.io", "teamPermission" -> "ApiEditor")
+      )
+      setupEnvBlocking(
+        tenants = Seq(tenant),
+        users = Seq(userAdmin),
+        remoteCatalogs = Seq(fileCatalog("cat-file", path)),
+        teams = Seq(defaultAdminTeam),
+        subscriptions = Seq(adminApiSubscription),
+        keyrings = Seq(adminApiKeyring)
+      )
+
+      val deploy = deployCall("cat-file", "_deploy")
+      withClue(deploy.body) {
+        deploy.status mustBe 200
+      }
+      createdUserEmails(deploy) mustBe Seq("Nobody@acme.io")
+
+      val created = userByEmail("nobody@acme.io").value
+      created.name mustBe "Nobody@acme.io"
+      created.password mustBe None
+      created.metadata mustBe catalogTag
+      memberPermissions("team-weather") mustBe Map(
+        created.id.value -> "ApiEditor"
+      )
+
+      val second = deployCall("cat-file", "_deploy")
+      createdUserEmails(second) mustBe empty
+      (kindResult(second, "team") \ "updated").as[Int] mustBe 0
+    }
+
+    "list the user of an unknown email in dry-run, without creating it" in {
       val path =
         teamWithMembersFile("team-weather", memberByEmail("nobody@acme.io"))
       setupEnvBlocking(
@@ -1223,9 +1278,29 @@ class RemoteCatalogSpec
         keyrings = Seq(adminApiKeyring)
       )
 
+      val test = deployCall("cat-file", "_test")
+      withClue(test.body) {
+        test.status mustBe 200
+      }
+      createdUserEmails(test) mustBe Seq("nobody@acme.io")
+      userByEmail("nobody@acme.io") mustBe None
+      getTeam("team-weather").status mustBe 404
+    }
+
+    "reject a team member whose email is unknown and not an address" in {
+      val path = teamWithMembersFile("team-weather", memberByEmail("nobody"))
+      setupEnvBlocking(
+        tenants = Seq(tenant),
+        users = Seq(userAdmin),
+        remoteCatalogs = Seq(fileCatalog("cat-file", path)),
+        teams = Seq(defaultAdminTeam),
+        subscriptions = Seq(adminApiSubscription),
+        keyrings = Seq(adminApiKeyring)
+      )
+
       val deploy = deployCall("cat-file", "_deploy")
       deploy.status mustBe 400
-      errorMessages(deploy) must contain("User nobody@acme.io not found")
+      errorMessages(deploy) must contain("User nobody not found")
       getTeam("team-weather").status mustBe 404
     }
 

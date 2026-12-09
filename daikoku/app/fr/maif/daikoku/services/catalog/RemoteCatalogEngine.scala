@@ -19,6 +19,8 @@ import fr.maif.daikoku.domain.{
   RemoteCatalogRunEntity,
   RemoteCatalogRunStatus,
   Tenant,
+  User,
+  UserId,
   ValueType
 }
 import fr.maif.daikoku.env.Env
@@ -497,8 +499,9 @@ class RemoteCatalogEngine(
       readDatabaseState(tenant).zip(readCatalogUsers(references))
 
     databaseReads.flatMap { (databaseState, catalogUsers) =>
-      val knownUsers = catalogUsers.map(_.id).toSet
-      val (emailErrors, entities) = resolveUserEmails(declared, catalogUsers)
+      val (emailErrors, entities, usersToCreate) =
+        resolveUserEmails(declared, catalogUsers)
+      val knownUsers = (catalogUsers ++ usersToCreate).map(_.id).toSet
 
       val toDelete =
         computeEntitiesToDelete(databaseState, metadataKey, entities)
@@ -529,7 +532,14 @@ class RemoteCatalogEngine(
             case Left(errors) =>
               Future.successful(Left(errors))
             case Right(writes) =>
-              writeAll(tenant, catalog, writes, toDelete, dryRun).map(Right(_))
+              writeAll(
+                tenant,
+                catalog,
+                usersToCreate,
+                writes,
+                toDelete,
+                dryRun
+              ).map(Right(_))
           }
         }
       }
@@ -598,19 +608,42 @@ class RemoteCatalogEngine(
   // e.g. team-a { users: [{ email: "Alice@acme.io", teamPermission: "User" }] }, alice being user-2
   //   -> team-a { users: [{ userId: "user-2", teamPermission: "User" }] }
   //      sub-1 { by: "alice@acme.io" } -> sub-1 { by: "user-2" }
-  //      an email of nobody -> an error, the entity left as it is
+  //      a member email of nobody -> a user to create, the member gets its id
   private def resolveUserEmails(
       entities: Seq[RemoteEntity],
       users: Seq[CatalogUser]
-  ): (Seq[RemoteCatalogError], Seq[RemoteEntity]) = {
+  ): (Seq[RemoteCatalogError], Seq[RemoteEntity], Seq[CatalogUser]) = {
     val userIds = users.map(_.id).toSet
     val idsByEmail = users.groupMap(_.email.toLowerCase)(_.id)
+
+    def membersOf(team: RemoteEntity): Seq[JsObject] =
+      (team.content \ "users").asOpt[Seq[JsObject]].getOrElse(Seq.empty)
+
+    val memberEmails = entities
+      .filter(_.kind == "team")
+      .flatMap(membersOf)
+      .flatMap(member => (member \ "email").asOpt[String])
+
+    val usersToCreate = memberEmails
+      .filter(email => email.contains("@"))
+      .filterNot(email => idsByEmail.contains(email.toLowerCase))
+      .distinctBy(_.toLowerCase)
+      .map(email => CatalogUser(IdGenerator.token(32), email))
+
+    val newIdsByEmail =
+      usersToCreate.map(user => user.email.toLowerCase -> user.id).toMap
 
     def userIdOf(email: String): Either[String, String] =
       idsByEmail.getOrElse(email.toLowerCase, Seq.empty) match {
         case Seq(id) => Right(id)
         case Seq()   => Left(s"User $email not found")
         case _       => Left(s"Several users have the email $email")
+      }
+
+    def memberIdOf(email: String): Either[String, String] =
+      newIdsByEmail.get(email.toLowerCase) match {
+        case Some(id) => Right(id)
+        case None     => userIdOf(email)
       }
 
     def resolveMember(member: JsObject): Either[String, JsObject] = {
@@ -621,7 +654,7 @@ class RemoteCatalogEngine(
         case (Some(id), Some(_)) =>
           Left(s"Member $id has a userId and an email: give only one")
         case (None, Some(address)) =>
-          userIdOf(address).map(id =>
+          memberIdOf(address).map(id =>
             member - "email" + ("userId" -> JsString(id))
           )
         case _ =>
@@ -630,8 +663,7 @@ class RemoteCatalogEngine(
     }
 
     def resolveTeam(team: RemoteEntity): Either[String, RemoteEntity] = {
-      val members =
-        (team.content \ "users").asOpt[Seq[JsObject]].getOrElse(Seq.empty)
+      val members = membersOf(team)
       val resolved = members.map(resolveMember)
       val errors = resolved.collect { case Left(error) => error }
 
@@ -677,7 +709,7 @@ class RemoteCatalogEngine(
       result.getOrElse(entity)
     }
 
-    (errors, resolvedEntities)
+    (errors, resolvedEntities, usersToCreate)
   }
 
   private def computeEntitiesToDelete(
@@ -874,27 +906,81 @@ class RemoteCatalogEngine(
   // Phase 3 — write (only when phase 2 found no error)
   // ---------------------------------------------------------------------------
 
+  // the users of the unknown member emails, written before the teams holding them
+  private def createUsers(
+      tenant: Tenant,
+      catalog: Option[RemoteCatalog],
+      users: Seq[CatalogUser],
+      dryRun: Boolean
+  ): Future[Either[RemoteCatalogError, Seq[WrittenEntity]]] = {
+    val created = users.map { user =>
+      val entity = RemoteCatalogRunEntity("user", user.id, Some(user.email))
+
+      WrittenEntity(entity, "created")
+    }
+
+    if (dryRun) {
+      Future.successful(Right(created))
+    } else {
+      val metadata =
+        catalog.map(c => "created_by" -> s"remote_catalog=${c.id.value}").toMap
+      val newUsers = users.map { user =>
+        User(
+          id = UserId(user.id),
+          tenants = Set(tenant.id),
+          origins = Set(tenant.authProvider),
+          name = user.email,
+          email = user.email,
+          lastTenant = None,
+          metadata = metadata,
+          defaultLanguage = None
+        )
+      }
+
+      env.dataStore.userRepo
+        .insertMany(newUsers)
+        .map(_ => Right(created))
+        .recover { case e: Throwable =>
+          Left(
+            RemoteCatalogError(
+              s"catalog ${runIdOf(catalog).value}",
+              s"User creation failed: ${e.getMessage}"
+            )
+          )
+        }
+    }
+  }
+
   private def writeAll(
       tenant: Tenant,
       catalog: Option[RemoteCatalog],
+      usersToCreate: Seq[CatalogUser],
       writes: Seq[CatalogWrite],
       toDelete: Seq[RemoteCatalogRunEntity],
       dryRun: Boolean
   ): Future[WriteOutcome] = {
-    runOneByOne(writes)(writeEntity(dryRun)).flatMap { upserts =>
-      if (upserts.error.isDefined) {
-        Future.successful(upserts)
-      } else {
-        val source = s"catalog ${runIdOf(catalog).value}"
-        val removeEntity =
-          if (catalog.exists(_.allowDeletions)) {
-            deleteEntity(tenant, source, dryRun)
-          } else {
-            detachEntity(tenant, source, dryRun)
-          }
+    createUsers(tenant, catalog, usersToCreate, dryRun).flatMap {
+      case Left(error) =>
+        Future.successful(WriteOutcome(Seq.empty, Some(error)))
 
-        runOneByOne(toDelete, upserts.written)(removeEntity)
-      }
+      case Right(createdUsers) =>
+        val upserting = runOneByOne(writes, createdUsers)(writeEntity(dryRun))
+
+        upserting.flatMap { upserts =>
+          if (upserts.error.isDefined) {
+            Future.successful(upserts)
+          } else {
+            val source = s"catalog ${runIdOf(catalog).value}"
+            val removeEntity =
+              if (catalog.exists(_.allowDeletions)) {
+                deleteEntity(tenant, source, dryRun)
+              } else {
+                detachEntity(tenant, source, dryRun)
+              }
+
+            runOneByOne(toDelete, upserts.written)(removeEntity)
+          }
+        }
     }
   }
 
