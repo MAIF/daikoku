@@ -248,7 +248,7 @@ for (const reuseExistingKeyring of [false, true]) {
       await page.getByRole('button', { name: "Préparer une clé d'API", exact: true }).click();
       await page.getByRole('textbox', { name: "Nom de la clé d'API", exact: true }).fill(keyringName);
     }
-    await page.getByRole('button', { name: 'Sélectionner les plans visibles', exact: true }).click();
+    await page.getByRole('button', { name: 'Tout sélectionner', exact: true }).click();
     await page.getByRole('button', { name: keyringName, exact: true }).press('Enter');
 
     let submittedPayload: ISubscriptionBatchSubmission | undefined;
@@ -334,7 +334,7 @@ test('only selects available plans when subscribing to an environment across API
   await expect(available.getByRole('checkbox', { name: privatePlan.customName })).toHaveCount(0);
   await page.getByRole('button', { name: "Préparer une clé d'API", exact: true }).click();
   await page.getByRole('textbox', { name: "Nom de la clé d'API", exact: true }).fill('Available dev');
-  await available.getByRole('button', { name: 'Sélectionner les plans visibles', exact: true }).click();
+  await available.getByRole('button', { name: 'Tout sélectionner', exact: true }).click();
   await page.getByRole('button', { name: 'Available dev', exact: true }).press('Enter');
   let payload: ISubscriptionBatchSubmission | undefined;
   await page.route(/\/api\/subscription\/team\/[^/]+\/batches$/, (route) => {
@@ -560,7 +560,11 @@ test.describe('keyring workspace UI', () => {
         await search.fill('Workspace Alpha');
         await selectDev.click();
         await expect(available.getByRole('checkbox', { checked: true })).toHaveCount(1);
-        await expect(selectDev).toBeDisabled();
+        await available.getByRole('button', {
+          name: `Désélectionner tous les plans visibles de ${plan.customName}`, exact: true,
+        }).click();
+        await expect(available.getByRole('checkbox', { checked: true })).toHaveCount(0);
+        await selectDev.click();
         await search.fill('Workspace Beta');
         await selectDev.click();
         await selectProd.click();
@@ -571,6 +575,12 @@ test.describe('keyring workspace UI', () => {
         await expect(available.getByRole('checkbox', { checked: true })).toHaveCount(4);
         await selectProd.click();
         await expect(available.getByRole('checkbox', { checked: true })).toHaveCount(6);
+        await available.getByRole('button', {
+          name: `Désélectionner tous les plans visibles de ${productionName}`, exact: true,
+        }).click();
+        await expect(available.locator(`[data-environment="${plan.customName}"]`)
+          .getByRole('checkbox', { checked: true })).toHaveCount(3);
+        await expect(available.getByRole('checkbox', { checked: true })).toHaveCount(3);
         await page.getByRole('button', { name: 'Vider la sélection', exact: true }).click();
       } else {
         await expect(available.getByRole('button', { name: /^Sélectionner tous les plans visibles de / })).toHaveCount(0);
@@ -581,10 +591,16 @@ test.describe('keyring workspace UI', () => {
         await expect(available.getByRole('heading', { name: `${plan.customName} (1)`, exact: true })).toBeVisible();
         await expect(available.getByRole('heading', { name: `${productionName} (1)`, exact: true })).toBeVisible();
       }
-      await available.getByRole('button', { name: 'Sélectionner les plans visibles', exact: true }).click();
+      const selectAll = available.getByRole('button', { name: 'Tout sélectionner', exact: true });
+      const unselectAll = available.getByRole('button', { name: 'Tout désélectionner', exact: true });
+      await selectAll.click();
+      await expect(unselectAll).toBeEnabled();
       await search.fill('Workspace Beta');
       await expect(available.getByRole('checkbox', { checked: true })).toHaveCount(0);
-      await expect(page.getByText('2 plans sélectionnés', { exact: true })).toBeVisible();
+      await selectAll.click();
+      await expect(available.getByRole('checkbox', { checked: true })).toHaveCount(2);
+      await unselectAll.click();
+      await expect(available.getByRole('checkbox', { checked: true })).toHaveCount(0);
       await search.clear();
       await expect(available.getByRole('checkbox')).toHaveCount(6);
       await expect(available.getByRole('checkbox', { checked: true })).toHaveCount(2);

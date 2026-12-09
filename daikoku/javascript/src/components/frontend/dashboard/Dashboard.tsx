@@ -68,6 +68,7 @@ export const Dashboard = (_: NewHomeProps) => {
                   '"ApiAccess",' +
                   '"CheckoutForSubscription",' +
                   '"TransferApiOwnership",' +
+                  '"ApiSubscriptionBatch",' +
                   '"ApiSubscriptionDemand"]}]')}
               className="btn --secondary">
               <div className="d-flex gap-2 align-items-center">

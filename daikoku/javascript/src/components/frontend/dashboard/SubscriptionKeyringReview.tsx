@@ -8,6 +8,7 @@ import {
   type WorkspacePlan,
 } from '../../../services/keyringWorkspace';
 import { Callout } from '../../utils/InfoCallout';
+import { GlobalContext } from '../../../contexts/globalContext';
 
 function ReviewPlans({ items }: { items: WorkspacePlan[] }) {
   const { translate } = useContext(I18nContext);
@@ -49,6 +50,7 @@ export function SubscriptionKeyringReview({
   onSubmit: () => void;
 }) {
   const { translate } = useContext(I18nContext);
+  const { tenant } = useContext(GlobalContext);
   const requested = folders.filter(({ items }) => items.length > 0);
   const count = requested.reduce((total, folder) => total + folder.items.length, 0);
   const deprecatedApis = [...new Map(
@@ -73,7 +75,7 @@ export function SubscriptionKeyringReview({
       <Callout
         variant="info"
       >
-        {translate('subscription.workspace.review.approvals')}
+        {translate(`subscription.workspace.${tenant.display}.review.approvals`)}
       </ Callout>
       {deprecatedApis.length > 0 && (
         <Callout

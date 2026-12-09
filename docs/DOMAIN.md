@@ -135,7 +135,8 @@ without a selection displays a catalog link rather than creating a request.
 
 The plan picker excludes existing subscriptions when multiple keys are forbidden, pending unit
 requests and open batch items (even before child materialization), unauthorized plans and plans
-unsupported by the batch workflow. Environment shortcuts operate on remaining eligible plans only.
+unsupported by the batch workflow. Bulk selection toggles the visible eligible plans, either
+across all environments or within one group, without clearing selections outside that scope.
 Different Otoroshi bindings or read-only modes require separate keys. Plans that disallow
 aggregation keep an individual keyring. A shared creation is sent once in `newKeyrings`, with every
 item in its group referencing the same creation ID. Manual assignments allow grouping and splitting
