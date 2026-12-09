@@ -1,11 +1,30 @@
-import { useState } from "react";
+import { useContext, useState } from "react";
 import Pagination from "../utils/Pagination";
 import Select from "react-select";
+import { I18nContext } from "../../contexts";
 import { Checkbox } from "../inputs/Checkbox";
+import { clientFetchData, DynamicTable, SwitchButton } from "../inputs";
 import { Callout } from "../utils";
 
+const demoApiStateVariants = {
+  published: "--success",
+  created: "--inactive",
+  deprecated: "--warning",
+};
+
+const demoApis: { name: string; version: string; state: keyof typeof demoApiStateVariants }[] = [
+  { name: "Atlas", version: "1.4.0", state: "published" },
+  { name: "Nimbus", version: "0.2.0", state: "created" },
+  { name: "Beacon", version: "2.0.0", state: "deprecated" },
+];
+
+const fetchDemoApis = clientFetchData(() => demoApis);
+
 export const AtomicDesign = () => {
+  const { translate } = useContext(I18nContext);
   const [page, setPage] = useState(0);
+  const [isSelectionEnabled, setIsSelectionEnabled] = useState(true);
+  const selectionLabel = translate("design.system.table.selection");
 
   const demoList = [
     { label: "Service groups", options: ['1'] },
@@ -198,6 +217,53 @@ export const AtomicDesign = () => {
               ))}
             </div>
 
+            <h1 className="mt-3">DynamicTable</h1>
+            <div className="d-flex align-items-center gap-2 mb-2">
+              <SwitchButton
+                checked={isSelectionEnabled}
+                onSwitch={setIsSelectionEnabled}
+                ariaLabel={selectionLabel}
+              />
+              <span>{selectionLabel}</span>
+            </div>
+            <DynamicTable
+              queryKey={["design-system-demo-apis"]}
+              fetchData={fetchDemoApis}
+              ariaLabel={translate("Apis")}
+              filters={[{ id: "name", type: "text", placeholder: translate("Search") }]}
+              persistFiltersInUrl={false}
+              enableRowSelection={isSelectionEnabled}
+              persistSelectionAcrossPages
+              getRowId={(row) => row.name}
+              getRowAriaLabel={(row) => row.name}
+              getRowSelectionAriaLabel={(row) => translate({
+                key: "table.select.row.label",
+                replacements: [row.name],
+              })}
+              isRowSelectable={(row) => row.state !== 'created'}
+              bulkActions={[
+                {
+                  label: translate("design.system.table.log.selection"),
+                  resetSelectionOnSuccess: false,
+                  onClick: async (selectedApis) => {
+                    console.log("Selected demo APIs", selectedApis);
+                  },
+                },
+              ]}
+              columns={[
+                { accessorKey: "name", meta: { title: translate("Name"), size: 2 } },
+                { accessorKey: "version", meta: { title: translate("Version") } },
+                {
+                  id: "state",
+                  meta: { title: translate("State") },
+                  cell: ({ row: { original: { state } } }) => (
+                    <span className={`badge ${demoApiStateVariants[state]} --state`}>
+                      {translate(`api.${state}`)}
+                    </span>
+                  ),
+                },
+              ]}
+            />
 
             <h1 className="mt-3">Content</h1>
             <div className="d-flex flex-column">
