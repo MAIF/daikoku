@@ -20,6 +20,17 @@ import play.api.mvc.Results.Ok
 import scala.concurrent.{ExecutionContext, Future}
 
 class AccountCreationService {
+  // e.g. an invited user not yet registered, or a user created by a catalog when a step confirms the email
+  def canSignUpOver(user: User, process: Seq[ValidationStep]): Boolean = {
+    val isInvited = user.invitation.exists(invitation => !invitation.registered)
+    val confirmsEmail = process.exists {
+      case step: ValidationStep.Email => step.emails.contains("${form.email}")
+      case _                          => false
+    }
+
+    isInvited || (user.password.isEmpty && confirmsEmail)
+  }
+
   def finalizeAccountCreation(
       accountCreation: AccountCreation,
       tenant: Tenant
@@ -40,10 +51,9 @@ class AccountCreationService {
         env.dataStore.userRepo.findByEmail(accountCreation.email)
       )
       _ <- EitherT.cond[Future][AppError, Unit](
-        optUser.forall(_.invitation match {
-          case Some(invit) if !invit.registered => true
-          case _                                => false
-        }),
+        optUser.forall(user =>
+          canSignUpOver(user, accountCreation.steps.map(_.step))
+        ),
         (),
         AppError.EntityConflict("This account is already enabled.")
       )
@@ -78,25 +88,47 @@ class AccountCreationService {
           JsObject(filtered)
         }
 
-      user = User(
-        id = userId,
-        tenants = Set(tenant.id),
-        origins = Set(tenant.authProvider),
-        name = accountCreation.name,
-        email = accountCreation.email,
-        picture = accountCreation.avatar,
-        lastTenant = Some(tenant.id),
-        password = Some(accountCreation.password),
-        defaultLanguage = None,
-        metadata =
-          metadataFromMotivation.getOrElse(Json.obj()).as[Map[String, String]],
-        preferredDomains = accountCreation.preferredDomains
-      )
+      formMetadata =
+        metadataFromMotivation.getOrElse(Json.obj()).as[Map[String, String]]
+      user = optUser match {
+        case Some(existing) =>
+          existing.copy(
+            tenants = existing.tenants + tenant.id,
+            origins = existing.origins + tenant.authProvider,
+            name = accountCreation.name,
+            picture = accountCreation.avatar,
+            lastTenant = Some(tenant.id),
+            password = Some(accountCreation.password),
+            metadata = existing.metadata ++ formMetadata,
+            preferredDomains =
+              existing.preferredDomains ++ accountCreation.preferredDomains,
+            invitation = None
+          )
+        case None =>
+          User(
+            id = userId,
+            tenants = Set(tenant.id),
+            origins = Set(tenant.authProvider),
+            name = accountCreation.name,
+            email = accountCreation.email,
+            picture = accountCreation.avatar,
+            lastTenant = Some(tenant.id),
+            password = Some(accountCreation.password),
+            defaultLanguage = None,
+            metadata = formMetadata,
+            preferredDomains = accountCreation.preferredDomains
+          )
+      }
 
+      personalTeam <- EitherT.liftF(
+        env.dataStore.teamRepo.findPersonalTeam(tenant.id, userId)
+      )
       _ <- EitherT.liftF[Future, AppError, Boolean](
-        env.dataStore.teamRepo
-          .forTenant(tenant.id)
-          .save(team)
+        if (personalTeam.isDefined) {
+          Future.successful(true)
+        } else {
+          env.dataStore.teamRepo.forTenant(tenant.id).save(team)
+        }
       )
       _ <- EitherT.liftF[Future, AppError, Boolean](
         env.dataStore.userRepo.save(user)

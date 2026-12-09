@@ -237,6 +237,7 @@ export interface IRemoteCatalog {
   maxDeletionPercent: number;
   adoptExisting: boolean;
   folderPerTeam: boolean;
+  teamFoldersBySlug: boolean;
   allowDeletions: boolean;
   token: string;
 }

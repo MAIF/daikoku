@@ -89,6 +89,49 @@ class RemoteContentParserSpec extends PlaySpec with EitherValues {
       )
     }
 
+    "explain why a listing read as an entity is not followed" in {
+      def listing(apiVersion: String, paths: Seq[String]) = Json.obj(
+        "apiVersion" -> apiVersion,
+        "kind" -> "RemoteCatalogListing",
+        "spec" -> Json.obj("catalog_listing" -> paths)
+      )
+
+      RemoteContentParser
+        .parse(listing("other/v1", Seq("team.yaml")), "src")
+        .left
+        .value
+        .map(_.message) mustBe Seq(
+        "This listing is not followed because its apiVersion is not daikoku.io/v1."
+      )
+
+      RemoteContentParser
+        .parse(listing("daikoku.io/v1", Seq.empty), "src")
+        .left
+        .value
+        .map(_.message) mustBe Seq(
+        "This listing is not followed because spec.catalog_listing must be a non-empty list of file paths."
+      )
+
+      val listingWithATeam =
+        """apiVersion: daikoku.io/v1
+          |kind: RemoteCatalogListing
+          |spec:
+          |  catalog_listing:
+          |    - team.yaml
+          |---
+          |kind: team
+          |_id: team-a
+          |""".stripMargin
+
+      RemoteContentParser
+        .parseRawContent(listingWithATeam, "src")
+        .left
+        .value
+        .map(_.message) mustBe Seq(
+        "document 1: This listing is not followed. A listing is followed only when it is the path of the source and the only document of its file."
+      )
+    }
+
     "parse a multi-doc YAML mixing flat and kube styles" in {
       val yaml =
         """kind: team

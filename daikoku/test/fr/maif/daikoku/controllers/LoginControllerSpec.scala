@@ -6,6 +6,7 @@ import com.dimafeng.testcontainers.{ForAllTestContainer, GenericContainer}
 import fr.maif.daikoku.domain.*
 import fr.maif.daikoku.login.{AuthProvider, LdapConfig}
 import fr.maif.daikoku.testUtils.DaikokuSpecHelper
+import fr.maif.daikoku.utils.Cypher.encrypt
 import org.joda.time.DateTime
 import org.mindrot.jbcrypt.BCrypt
 import org.scalatest.concurrent.IntegrationPatience
@@ -337,6 +338,145 @@ class LoginControllerSpec()
 
       idOf(user.email) mustBe Some(user.id)
       idOf(twin.email) mustBe Some(twin.id)
+    }
+
+    "sign up over a user without password once the email is confirmed, keeping its teams" in {
+      val catalogUser = user.copy(
+        password = None,
+        metadata = Map("created_by" -> "remote_catalog=cat-1")
+      )
+      val personalTeam = Team(
+        id = TeamId("team-bobby"),
+        tenant = tenant.id,
+        `type` = TeamType.Personal,
+        name = catalogUser.email,
+        description = "",
+        users = Set(
+          UserWithPermission(catalogUser.id, TeamPermission.Administrator)
+        ),
+        contact = catalogUser.email
+      )
+      val confirmingTenant = tenant.copy(
+        accountCreationProcess = Seq(
+          ValidationStep.Email(
+            id = "confirm-email",
+            emails = Seq("${form.email}"),
+            message = None,
+            title = "confirm email"
+          )
+        )
+      )
+      setupEnvBlocking(
+        tenants = Seq(confirmingTenant),
+        users = Seq(catalogUser),
+        teams = Seq(defaultAdminTeam, personalTeam),
+        keyrings = Seq(adminApiKeyring),
+        subscriptions = Seq(adminApiSubscription)
+      )
+
+      val signup = httpJsonCallWithoutSessionBlocking(
+        path = "/account",
+        method = "POST",
+        body = Json
+          .obj(
+            "email" -> catalogUser.email,
+            "name" -> "Bobby",
+            "password" -> "Passw0rd!",
+            "confirmPassword" -> "Passw0rd!"
+          )
+          .some
+      )(using confirmingTenant)
+      withClue(signup.body) {
+        signup.status mustBe 200
+      }
+
+      val validator = Await
+        .result(
+          daikokuComponents.env.dataStore.stepValidatorRepo
+            .forTenant(confirmingTenant)
+            .findAll(),
+          5.seconds
+        )
+        .head
+      val token = encrypt(
+        daikokuComponents.env.config.cypherSecret,
+        validator.token,
+        confirmingTenant
+      )
+      httpJsonCallWithoutSessionBlocking(
+        path = s"/api/account/_validate?token=$token"
+      )(using confirmingTenant)
+
+      localLogin(catalogUser.email, "Passw0rd!").status mustBe 303
+
+      val signedUp = Await.result(
+        daikokuComponents.env.dataStore.userRepo.findByEmail(catalogUser.email),
+        5.seconds
+      )
+      signedUp.map(_.id) mustBe Some(catalogUser.id)
+      signedUp.map(_.name) mustBe Some("Bobby")
+      signedUp.flatMap(_.metadata.get("created_by")) mustBe Some(
+        "remote_catalog=cat-1"
+      )
+      Await
+        .result(
+          daikokuComponents.env.dataStore.teamRepo
+            .findPersonalTeamsForAllTenants(catalogUser.id),
+          5.seconds
+        )
+        .map(_.id) mustBe Seq(personalTeam.id)
+    }
+
+    "not sign up over a user without password when no step confirms the email" in {
+      val catalogUser = user.copy(
+        password = None,
+        metadata = Map("created_by" -> "remote_catalog=cat-1")
+      )
+      setupEnvBlocking(
+        tenants = Seq(tenant.copy(accountCreationProcess = Seq.empty)),
+        users = Seq(catalogUser),
+        teams = Seq(defaultAdminTeam),
+        keyrings = Seq(adminApiKeyring),
+        subscriptions = Seq(adminApiSubscription)
+      )
+
+      val signup = httpJsonCallWithoutSessionBlocking(
+        path = "/account",
+        method = "POST",
+        body = Json
+          .obj(
+            "email" -> catalogUser.email,
+            "name" -> "Bobby",
+            "password" -> "Passw0rd!",
+            "confirmPassword" -> "Passw0rd!"
+          )
+          .some
+      )(using tenant)
+      signup.status mustBe 409
+
+      val unchanged = Await.result(
+        daikokuComponents.env.dataStore.userRepo.findByEmail(catalogUser.email),
+        5.seconds
+      )
+      unchanged.flatMap(_.password) mustBe None
+    }
+
+    "be sent to the login page by /logout without a session" in {
+      setupEnvBlocking(tenants = Seq(tenant), users = Seq(user))
+
+      val logout = Await.result(
+        daikokuComponents.env.wsClient
+          .url(s"http://127.0.0.1:$port/logout")
+          .withHttpHeaders("Host" -> tenant.domain)
+          .withFollowRedirects(false)
+          .get(),
+        5.seconds
+      )
+
+      logout.status mustBe 303
+      logout.header("Location") mustBe Some(
+        s"/auth/${tenant.authProvider.name}/login"
+      )
     }
   }
 

@@ -285,6 +285,30 @@ class RemoteCatalogControllerSpec
   private def folderCatalog(folderPerTeam: Boolean): RemoteCatalog =
     githubCatalog("cat-gh", "tok-gh").copy(folderPerTeam = folderPerTeam)
 
+  private def slugFolderCatalog: RemoteCatalog =
+    folderCatalog(folderPerTeam = true).copy(teamFoldersBySlug = true)
+
+  private def vendeursInDatabase: Team =
+    Team(
+      id = TeamId("c9NB4"),
+      tenant = tenant.id,
+      `type` = TeamType.Organization,
+      name = "Vendeurs",
+      description = "",
+      users = Set.empty,
+      contact = "vendeurs@acme.io"
+    )
+
+  private def setupSlugFolderCatalogWith(teams: Team*): Unit =
+    setupEnvBlocking(
+      tenants = Seq(tenant, otherTenant),
+      users = Seq(tenantAdmin),
+      teams = defaultAdminTeam +: teams,
+      subscriptions = Seq(adminApiSubscription),
+      keyrings = Seq(adminApiKeyring),
+      remoteCatalogs = Seq(slugFolderCatalog.copy(adoptExisting = true))
+    )
+
   // e.g. validateFolders("teams/team-a/team.json" -> teamIn("team-a"))
   private def validateFolders(files: (String, JsObject)*): WSResponse =
     tokenCall(
@@ -297,11 +321,15 @@ class RemoteCatalogControllerSpec
     )
 
   private def teamIn(teamId: String): JsObject =
+    teamNamedIn(teamId, teamId)
+
+  // e.g. teamNamedIn("c9NB4", "Vendeurs"), whose _humanReadableId is "vendeurs"
+  private def teamNamedIn(teamId: String, name: String): JsObject =
     Team(
       id = TeamId(teamId),
       tenant = tenant.id,
       `type` = TeamType.Organization,
-      name = teamId,
+      name = name,
       description = "",
       users = Set.empty,
       contact = s"$teamId@acme.io"
@@ -876,6 +904,97 @@ class RemoteCatalogControllerSpec
       runErrors(resp).exists(
         _.contains("A cms-page cannot be declared in a team folder")
       ) mustBe true
+    }
+
+    "accept a folder named after the slug of its team" in {
+      setupWithAdminApi(Seq(slugFolderCatalog))
+
+      val resp = validateFolders(
+        "teams/vendeurs/team.json" -> teamNamedIn("c9NB4", "Vendeurs"),
+        "teams/vendeurs/keyring.json" -> keyringIn("kr-v", "c9NB4")
+      )
+      withClue(resp.body) {
+        resp.status mustBe 200
+      }
+    }
+
+    "refuse in a folder named by slug an entity of another team" in {
+      setupWithAdminApi(Seq(slugFolderCatalog))
+
+      val resp = validateFolders(
+        "teams/vendeurs/team.json" -> teamNamedIn("c9NB4", "Vendeurs"),
+        "teams/team-b/team.json" -> teamIn("team-b"),
+        "teams/vendeurs/keyring.json" -> keyringIn("kr-b", "team-b")
+      )
+      resp.status mustBe 400
+      runErrors(resp) must contain(
+        "Belongs to team 'team-b', not to 'teams/vendeurs'"
+      )
+    }
+
+    "refuse a folder named by id when folders are named by slug" in {
+      setupWithAdminApi(Seq(slugFolderCatalog))
+
+      val resp = validateFolders(
+        "teams/c9NB4/team.json" -> teamNamedIn("c9NB4", "Vendeurs")
+      )
+      resp.status mustBe 400
+      runErrors(resp) must contain(
+        "Folder 'teams/c9NB4' does not match any team"
+      )
+    }
+
+    "refuse a folder whose slug names several teams" in {
+      setupWithAdminApi(Seq(slugFolderCatalog))
+
+      val resp = validateFolders(
+        "teams/vendeurs/team.json" -> teamNamedIn("team-a", "Vendeurs"),
+        "shared.json" -> teamNamedIn("team-b", "Vendeurs")
+      )
+      resp.status mustBe 400
+      runErrors(resp) must contain(
+        "Folder 'teams/vendeurs' matches several teams: team-a, team-b"
+      )
+    }
+
+    "refuse a team whose declared _humanReadableId is not its folder" in {
+      setupWithAdminApi(Seq(slugFolderCatalog))
+
+      val team = teamNamedIn("c9NB4", "Vendeurs") ++
+        Json.obj("_humanReadableId" -> "sales")
+      val resp = validateFolders("teams/vendeurs/team.json" -> team)
+      resp.status mustBe 400
+      runErrors(resp) must contain(
+        "_humanReadableId 'sales' is not 'vendeurs', the slug of the team name"
+      )
+    }
+
+    "name a folder after the slug of a team stored in Daikoku" in {
+      setupSlugFolderCatalogWith(vendeursInDatabase)
+
+      val resp = validateFolders(
+        "teams/vendeurs/keyring.json" -> keyringIn("kr-v", "c9NB4")
+      )
+      withClue(resp.body) {
+        resp.status mustBe 200
+      }
+    }
+
+    "move the folder of a team renamed by the catalog" in {
+      setupSlugFolderCatalogWith(vendeursInDatabase)
+      val renamed = teamNamedIn("c9NB4", "Commerciaux")
+
+      val inOldFolder = validateFolders("teams/vendeurs/team.json" -> renamed)
+      inOldFolder.status mustBe 400
+      runErrors(inOldFolder) must contain(
+        "Folder 'teams/vendeurs' does not match any team"
+      )
+
+      val inNewFolder =
+        validateFolders("teams/commerciaux/team.json" -> renamed)
+      withClue(inNewFolder.body) {
+        inNewFolder.status mustBe 200
+      }
     }
 
     "not check the folders when folderPerTeam is off" in {

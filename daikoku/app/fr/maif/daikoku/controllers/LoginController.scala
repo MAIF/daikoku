@@ -705,6 +705,18 @@ class LoginController(
     }
 
   def logout(): Action[AnyContent] =
+    DaikokuTenantAction.async { ctx =>
+      ctx.request.attrs.get(IdentityAttrs.SessionKey) match {
+        case None =>
+          FastFuture.successful(
+            Redirect(s"/auth/${ctx.tenant.authProvider.name}/login")
+          )
+        case Some(_) =>
+          logoutConnectedUser()(ctx.request)
+      }
+    }
+
+  private def logoutConnectedUser(): Action[AnyContent] =
     DaikokuAction.async { ctx =>
       val redirectURI: String = ctx.tenant.tenantMode match {
         case Some(TenantMode.Maintenance) =>
@@ -853,10 +865,10 @@ class LoginController(
         )
         // todo: tester la presence desessentiel ??
         _ <- EitherT.cond[Future](
-          maybeUser.forall(_.invitation match {
-            case Some(invit) if !invit.registered => true
-            case _                                => false
-          }),
+          maybeUser.forall(user =>
+            accountCreationService
+              .canSignUpOver(user, ctx.tenant.accountCreationProcess)
+          ),
           (),
           AppError.EntityConflict("Email address already exists")
         )
