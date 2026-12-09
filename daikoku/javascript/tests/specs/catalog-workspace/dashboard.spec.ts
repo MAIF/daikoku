@@ -243,7 +243,7 @@ for (const reuseExistingKeyring of [false, true]) {
       await page.getByRole('button', { name: "Importer des clés d'API", exact: true }).click();
       const importer = page.getByRole('dialog', { name: "Importer des clés d'API", exact: true });
       await importer.getByRole('checkbox', { name: 'Sélectionner la clé Existing environment keyring', exact: true }).check();
-      await importer.getByRole('button', { name: 'Importer la sélection (1)', exact: true }).click();
+      await importer.getByRole('button', { name: 'Importer la sélection 1', exact: true }).click();
     } else {
       await page.getByRole('button', { name: "Préparer une clé d'API", exact: true }).click();
       await page.getByRole('textbox', { name: "Nom de la clé d'API", exact: true }).fill(keyringName);
@@ -328,7 +328,7 @@ test('only selects available plans when subscribing to an environment across API
   }
   await page.getByRole('button', { name: 'Souscrire aux APIs sélectionnées' }).click();
   await page.getByRole('button', { name: MICHAEL.name, exact: true }).click();
-  const available = page.getByRole('region', { name: 'Environnements disponible', exact: true });
+  const available = page.getByRole('region', { name: 'Environnements disponibles', exact: true });
   await expect(available.getByRole('checkbox', { name: dev.customName })).toHaveCount(2);
   await expect(available.getByRole('checkbox', { name: pending.customName })).toHaveCount(0);
   await expect(available.getByRole('checkbox', { name: privatePlan.customName })).toHaveCount(0);
@@ -352,7 +352,7 @@ test('only selects available plans when subscribing to an environment across API
 // These browser tests exercise the workspace UI against real catalog fixtures,
 // but intercept batch submission: they do not verify backend batch execution.
 test.describe('keyring workspace UI', () => {
-  const availableName = 'Environnements disponibles';
+  const availableName =  'Environnements disponibles';
   const submitName = 'Vérifier la demande';
   const batchEndpoint = /\/api\/subscription\/team\/[^/]+\/batches$/;
 
@@ -381,7 +381,8 @@ test.describe('keyring workspace UI', () => {
 
   async function openWorkspace(
     page: import('@playwright/test').Page,
-    apis: ReturnType<typeof generateApi>[]
+    apis: ReturnType<typeof generateApi>[],
+    defaultDisplay: boolean = false,
   ) {
     await page.goto(ACCUEIL);
     await loginAs(MICHAEL, page);
@@ -392,7 +393,10 @@ test.describe('keyring workspace UI', () => {
     await page.getByRole('button', { name: MICHAEL.name, exact: true }).click();
     await expect(page).toHaveURL(/\/apis\/subscriptions\/keyrings$/);
     await expect(page.getByRole('heading', { name: "Préparer vos clés d'API" })).toBeVisible();
-    await expect(page.getByRole('region', { name: 'Environnements disponibles' })).toBeVisible();
+    await expect(page.getByRole('region', {
+      name: defaultDisplay ? 'Plans disponibles' : availableName,
+      exact: true,
+    })).toBeVisible();
     await expect(page.getByRole('button', { name: "Utiliser l'interface précédente", exact: true })).toHaveCount(0);
     await expect(page.getByText('Interface expérimentale', { exact: true })).toHaveCount(0);
     await expect(page.getByRole('combobox', { name: "Clé d'API de destination", exact: true })).toHaveCount(0);
@@ -528,7 +532,7 @@ test.describe('keyring workspace UI', () => {
     test(`groups available plans only in environment display: ${display}`, async ({ page }) => {
       const productionName = 'prod';
       const defaultDisplay = display === 'default'
-      const availableName = defaultDisplay ? 'Plans disponibles' : 'Environnement disponibles'
+      const availableName = defaultDisplay ? 'Plans disponibles' : 'Environnements disponibles'
       const searchLabel = defaultDisplay ? 'Rechercher une API ou un plan' : 'Rechercher une API ou un environnement'
       const planOrEnv = defaultDisplay ? 'plans' : 'environnements'
       const { apis, plan } = await seedWorkspace([productionName]);
@@ -541,7 +545,7 @@ test.describe('keyring workspace UI', () => {
         body: JSON.stringify([{ op: 'replace', path: '/display', value: display }]),
       });
       expect(response.ok).toBe(true);
-      await openWorkspace(page, apis);
+      await openWorkspace(page, apis, defaultDisplay);
       const available = page.getByRole('region', { name: availableName, exact: true });
       await expect(available.getByRole('checkbox')).toHaveCount(6);
       await expect(available.locator('[data-environment]')).toHaveCount(display === 'environment' ? 2 : 0);
@@ -654,8 +658,7 @@ test.describe('keyring workspace UI', () => {
     await nextPlan.press('Space', { delay: 75 });
     await moveSelection(page, 'Shared workspace');
     await expect(first.getByRole('checkbox')).toHaveCount(2);
-    await expect(first.getByText('Nouveaux accès demandés (2)', { exact: true })).toBeVisible();
-
+    await expect(first.getByRole('heading', { name: 'Nouveaux accès demandés 2' })).toBeVisible();
     const second = await createFolder(page, 'Separate workspace');
     await expect(first).toHaveCount(0);
     await page.getByRole('button', { name: 'Shared workspace', exact: true }).click();
@@ -780,14 +783,14 @@ test.describe('keyring workspace UI', () => {
     const open = page.getByRole('button', { name: "Importer des clés d'API", exact: true });
     const modal = page.getByRole('dialog', { name: "Importer des clés d'API", exact: true });
     await open.click();
-    await expect(modal.getByRole('button', { name: 'Importer la sélection (0)', exact: true })).toBeDisabled();
+    await expect(modal.getByRole('button', { name: 'Importer la sélection 0', exact: true })).toBeDisabled();
     await modal.getByRole('checkbox', { name: 'Sélectionner la clé Development keys', exact: true }).check();
     await modal.getByRole('searchbox').fill('Production');
     await expect(modal.getByRole('checkbox')).toHaveCount(1);
     await modal.getByRole('checkbox', { name: 'Sélectionner la clé Production keys', exact: true }).check();
     await modal.getByRole('searchbox').fill('No matching key');
     await expect(modal.getByRole('status')).toHaveText('Aucune clé ne correspond à cette recherche.');
-    await expect(modal.getByRole('button', { name: 'Importer la sélection (2)', exact: true })).toBeEnabled();
+    await expect(modal.getByRole('button', { name: 'Importer la sélection 2', exact: true })).toBeEnabled();
     await modal.getByRole('button', { name: 'Annuler', exact: true }).click();
     await expect(modal).toHaveCount(0);
     await expect(page.locator('.keyring-workspace__folder-select')).toHaveCount(0);
@@ -796,13 +799,13 @@ test.describe('keyring workspace UI', () => {
     await modal.getByRole('checkbox', { name: 'Sélectionner la clé Development keys', exact: true }).check();
     await modal.getByRole('searchbox').fill('Production');
     await modal.getByRole('checkbox', { name: 'Sélectionner la clé Production keys', exact: true }).check();
-    await modal.getByRole('button', { name: 'Importer la sélection (2)', exact: true }).click();
+    await modal.getByRole('button', { name: 'Importer la sélection 2', exact: true }).click();
     await expect(modal).toHaveCount(0);
     await expect(page.locator('.keyring-workspace__folder-select')).toHaveCount(2);
     await open.click();
     await expect(modal.getByRole('checkbox')).toHaveCount(1);
     await modal.getByRole('checkbox', { name: 'Sélectionner la clé Remaining keys', exact: true }).check();
-    await modal.getByRole('button', { name: 'Importer la sélection (1)', exact: true }).click();
+    await modal.getByRole('button', { name: 'Importer la sélection 1', exact: true }).click();
     await expect(page.locator('.keyring-workspace__folder-select')).toHaveCount(3);
     await expect(open).toHaveCount(0);
     await page.getByRole('button', { name: 'Retirer Remaining keys du brouillon', exact: true }).first().click();
@@ -837,11 +840,11 @@ test.describe('keyring workspace UI', () => {
     await page.getByRole('button', { name: "Importer des clés d'API", exact: true }).click();
     const importer = page.getByRole('dialog', { name: "Importer des clés d'API", exact: true });
     await importer.getByRole('checkbox', { name: 'Sélectionner la clé Imported workspace', exact: true }).check();
-    await importer.getByRole('button', { name: 'Importer la sélection (1)', exact: true }).click();
+    await importer.getByRole('button', { name: 'Importer la sélection 1', exact: true }).click();
     const folder = page.getByRole('region', { name: 'Imported workspace', exact: true });
     await expect(folder.getByRole('textbox', { name: "Nom de la clé d'API" })).toHaveCount(0);
     const existingAccess = folder.locator('details');
-    await expect(existingAccess.locator('summary')).toHaveText('Accès existants (1)');
+    await expect(existingAccess.getByText('Accès existants1')).toBeVisible();
     await expect(existingAccess).not.toHaveAttribute('open');
     await existingAccess.locator('summary').click();
     await expect(existingAccess.getByText(apis[0].name, { exact: true })).toBeVisible();
@@ -850,12 +853,12 @@ test.describe('keyring workspace UI', () => {
     await expect(existingAccess.getByRole('button')).toHaveCount(0);
     await expect(existingAccess.locator('.keyring-workspace__plan')).toHaveCount(1);
     await expect(existingAccess.locator('[data-testid="workspace-plan"]')).toHaveCount(0);
-    await expect(folder.getByRole('heading', { name: 'Nouveaux accès demandés (0)', exact: true })).toBeVisible();
+    await expect(folder.getByRole('heading', { name: 'Nouveaux accès demandés 0', exact: true })).toBeVisible();
     await page.getByRole('checkbox', { name: `Sélectionner ${apis[1].name} / ${plan.customName}`, exact: true }).check();
     await moveSelection(page, 'Imported workspace');
     await expect(folder.getByRole('checkbox')).toHaveCount(1);
     await expect(existingAccess.locator('li')).toHaveCount(1);
-    await expect(folder.getByRole('heading', { name: 'Nouveaux accès demandés (1)', exact: true })).toBeVisible();
+    await expect(folder.getByRole('heading', { name: 'Nouveaux accès demandés 1', exact: true })).toBeVisible();
     expect(writes).toEqual([]);
     await page.getByRole('button', { name: submitName, exact: true }).click();
     await page.getByRole('button', { name: 'Créer la demande groupée', exact: true }).click();
