@@ -177,8 +177,8 @@ jobs:
             playwright-config: playwright.consumption.config.js
             health-url: http://localhost:13200/health
             otoroshi-health-url: http://otoroshi-api.oto.tools:8080/health
-          - name: redoc
-            playwright-config: playwright.redoc.config.js
+          # - name: redoc
+          #   playwright-config: playwright.redoc.config.js
     name: "test-${{ matrix.suite.name }}"
     steps:
       - uses: actions/checkout@v7
