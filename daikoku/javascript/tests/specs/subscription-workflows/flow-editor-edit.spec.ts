@@ -14,7 +14,7 @@ test('email and HTTP cards open their own editing forms', async ({
       .getByRole('article', { name: 'Courriel', exact: true })
       .getByRole('button', { name: 'Modifier', exact: true })
       .click();
-    const dialog = page.getByRole('dialog');
+    const dialog = page.getByRole('dialog', {name: 'process'});
     await expect(dialog.getByText('Courriels', { exact: true })).toBeVisible();
     await expect(dialog.getByText('Corps du courriel', { exact: true })).toBeVisible();
     await dialog.getByRole('textbox').first().fill('updated@example.org');
@@ -27,7 +27,7 @@ test('email and HTTP cards open their own editing forms', async ({
       .getByRole('article', { name: 'Requête HTTP', exact: true })
       .getByRole('button', { name: 'Modifier', exact: true })
       .click();
-    const dialog = page.getByRole('dialog');
+    const dialog = page.getByRole('dialog', {name: 'requête HTTP'});
     await expect(
       dialog.getByText('Modifier l’étape de requête HTTP', { exact: true })
     ).toBeVisible();
@@ -99,7 +99,7 @@ test('removing administrator approval makes that type available again', async ({
 
   await editor
     .getByRole('article', { name: 'Admin. équipe', exact: true })
-    .getByRole('button', { name: /Supprimer la carte/ })
+    .getByRole('button', { name: /Supprimer/ })
     .click();
 
   await expect(palette.getByRole('button', { name: 'Admin. équipe', exact: true })).toBeEnabled();
@@ -119,7 +119,7 @@ test('form cards cannot be moved or removed, and payment cards cannot be edited'
   const form = editor.getByRole('article', { name: 'Formulaire', exact: true });
   const payment = editor.getByRole('article', { name: 'Paiement', exact: true });
 
-  await expect(form.getByRole('img', { name: /Déplacer la carte/ })).toHaveAttribute(
+  await expect(form.getByRole('img', { name: /Déplacer l'étape/ })).toHaveAttribute(
     'draggable',
     'false'
   );

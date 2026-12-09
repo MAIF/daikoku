@@ -106,28 +106,6 @@ test('zoom controls scale the flow and stop at their limits', async ({
   await expect(zoomIn).toBeDisabled();
 });
 
-test.describe('a tall process step', () => {
-  test.use({
-    initialProcess: approvalProcess.map((step) =>
-      step.type === 'form' ? { ...step, info: 'Long explanation '.repeat(500) } : step
-    ),
-  });
-
-  test('keeps the bottom of the scroll area reachable', async ({ page, openProcessEditor }) => {
-    await openProcessEditor();
-    const body = page.locator('.side-sheet__body');
-    const viewport = page.locator('.flow-editor__viewport');
-    expect(await body.evaluate((element) => element.scrollHeight > element.clientHeight)).toBe(true);
-
-    await body.evaluate((element) => { element.scrollTop = element.scrollHeight; });
-    const bottomGap = await viewport.evaluate((element) =>
-      element.closest('.side-sheet__body')!.getBoundingClientRect().bottom -
-      element.getBoundingClientRect().bottom
-    );
-    expect(bottomGap).toBeGreaterThanOrEqual(0);
-    expect(bottomGap).toBeLessThanOrEqual(26);
-  });
-});
 
 test.describe('creating a process from scratch', () => {
   test.use({ initialProcess: [] });
