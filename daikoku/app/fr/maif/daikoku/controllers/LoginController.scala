@@ -860,6 +860,11 @@ class LoginController(
       // passer a l'etape suivante
 
       (for {
+        _ <- EitherT.cond[Future][AppError, Unit](
+          ctx.tenant.authProvider == AuthProvider.Local,
+          (),
+          AppError.ForbiddenAction
+        )
         maybeUser <- EitherT.liftF(
           env.dataStore.userRepo.findByEmail(email)
         )
@@ -1030,6 +1035,8 @@ class LoginController(
   def createUserValidation() =
     DaikokuTenantAction.async { ctx =>
       ctx.request.getQueryString("id") match {
+        case _ if ctx.tenant.authProvider != AuthProvider.Local =>
+          AppError.ForbiddenAction.renderF()
         case None =>
           Errors.craftResponseResultF(
             "The user creation has failed.",
@@ -1117,6 +1124,61 @@ class LoginController(
       }
     }
 
+  private def sendPasswordResetMail(
+      user: User,
+      email: String,
+      tenant: Tenant
+  ): Future[Unit] = {
+    val randomId = IdGenerator.token(128)
+    val cypheredId = Cypher.encrypt(env.config.cypherSecret, randomId, tenant)
+    val link = env.getDaikokuUrl(
+      tenant,
+      s"/reset/password?id=$cypheredId",
+      user = user
+    )
+    val language =
+      user.defaultLanguage.orElse(tenant.defaultLanguage).getOrElse("en")
+
+    for {
+      _ <- env.dataStore.passwordResetRepo.save(
+        PasswordReset(
+          id = DatastoreId(IdGenerator.token(32)),
+          randomId = randomId,
+          email = email,
+          password = "",
+          user = user.id,
+          creationDate = DateTime.now(),
+          validUntil = DateTime.now().plusMinutes(15)
+        )
+      )
+      title <- translator.translate(
+        "mail.reset.password.title",
+        tenant,
+        Map(
+          "tenant" -> JsString(tenant.name),
+          "tenant_data" -> tenant.toUiPayload(env)
+        )
+      )(using messagesApi, language, env)
+      body <- translator.translate(
+        "mail.reset.password.body",
+        tenant,
+        Map(
+          "mail" -> JsString(email),
+          "tenant" -> JsString(tenant.name),
+          "link" -> JsString(link),
+          "tenant_data" -> tenant.toUiPayload(env)
+        )
+      )(using messagesApi, language, env)
+      _ <- tenant.mailer.send(title, Seq(email), body, tenant)(using
+        ec = ec,
+        translator = tr,
+        messagesApi = messagesApi,
+        env = env,
+        language = language
+      )
+    } yield ()
+  }
+
   def askForPasswordReset() =
     DaikokuTenantAction.async(parse.json) { ctx =>
       val body = ctx.request.body.as[JsObject]
@@ -1128,74 +1190,19 @@ class LoginController(
         s"unauthenticated user with $email ask to reset password"
       ).logUnauthenticatedUserEvent(ctx.tenant)
 
-      val tenantLanguage = ctx.tenant.defaultLanguage.getOrElse("en")
-
       (for {
-        user <- EitherT.fromOptionF[Future, AppError, User](
-          env.dataStore.userRepo.findByEmail(email),
-          AppError.UserNotFound(None)
+        _ <- EitherT.cond[Future][AppError, Unit](
+          ctx.tenant.authProvider == AuthProvider.Local,
+          (),
+          AppError.ForbiddenAction
         )
-        randomId = IdGenerator.token(128)
-        _ <- EitherT.liftF[Future, AppError, Boolean](
-          env.dataStore.passwordResetRepo.save(
-            PasswordReset(
-              id = DatastoreId(IdGenerator.token(32)),
-              randomId = randomId,
-              email = email,
-              password = "",
-              user = user.id,
-              creationDate = DateTime.now(),
-              validUntil = DateTime.now().plusMinutes(15)
-            )
-          )
+        maybeUser <- EitherT.liftF[Future, AppError, Option[User]](
+          env.dataStore.userRepo.findByEmail(email)
         )
-
-        cypheredId =
-          Cypher.encrypt(env.config.cypherSecret, randomId, ctx.tenant)
-        link = env.getDaikokuUrl(
-          ctx.tenant,
-          s"/reset/password?id=$cypheredId",
-          user = user
-        )
-        language: String = user.defaultLanguage.getOrElse(tenantLanguage)
-        title <- EitherT.liftF[Future, AppError, String](
-          translator.translate(
-            "mail.reset.password.title",
-            ctx.tenant,
-            Map(
-              "tenant" -> JsString(ctx.tenant.name),
-              "tenant_data" -> ctx.tenant.toUiPayload(env)
-            )
-          )(using messagesApi, language, env)
-        )
-        body <- EitherT.liftF[Future, AppError, String](
-          translator.translate(
-            "mail.reset.password.body",
-            ctx.tenant,
-            Map(
-              "mail" -> JsString(email),
-              "tenant" -> JsString(ctx.tenant.name),
-              "link" -> JsString(link),
-              "tenant_data" -> ctx.tenant.toUiPayload(env)
-            )
-          )(using messagesApi, language, env)
-        )
-        _ <- EitherT.liftF[Future, AppError, Unit](
-          ctx.tenant.mailer
-            .send(
-              title,
-              Seq(email),
-              body,
-              ctx.tenant
-            )(using
-              ec = ec,
-              translator = tr,
-              messagesApi = messagesApi,
-              env = env,
-              language = language
-            )
-        )
-
+        _ <- EitherT.liftF[Future, AppError, Unit](maybeUser match {
+          case Some(user) => sendPasswordResetMail(user, email, ctx.tenant)
+          case None       => Future.unit
+        })
       } yield Ok(Json.obj("done" -> true)))
         .leftMap(_.render())
         .merge
@@ -1209,16 +1216,10 @@ class LoginController(
       val confirmPassword = (body \ "confirmPassword").as[String]
 
       (for {
-        user <- EitherT.fromOptionF[Future, AppError, User](
-          env.dataStore.userRepo.findByEmail(email),
-          AppError.BadRequestError("password.reset.error.unknown.user")
-        )
         _ <- EitherT.cond[Future][AppError, Unit](
           ctx.tenant.authProvider == AuthProvider.Local,
           (),
-          AppError.BadRequestError(
-            "AuthProvider doesn't provide password reset"
-          )
+          AppError.ForbiddenAction
         )
         cypheredId <- EitherT.fromOption[Future][AppError, String](
           ctx.request.getQueryString("id"),
@@ -1234,6 +1235,10 @@ class LoginController(
           pwdReset.validUntil.isAfter(DateTime.now()),
           (),
           AppError.BadRequestError("password.reset.error.expires")
+        )
+        user <- EitherT.fromOptionF[Future, AppError, User](
+          env.dataStore.userRepo.findById(pwdReset.user),
+          AppError.BadRequestError("password.reset.error.unknown.user")
         )
         _ <- EitherT.cond[Future][AppError, Unit](
           password == confirmPassword,
