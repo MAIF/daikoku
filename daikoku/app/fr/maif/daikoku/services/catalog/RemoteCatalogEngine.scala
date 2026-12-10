@@ -574,7 +574,7 @@ class RemoteCatalogEngine(
       val teamFolderErrors =
         checkTeamFolders(tenant, catalog, entities, databaseState("team"))
       val personalTeamErrors =
-        checkPersonalTeams(tenant, entities, catalogUsers)
+        checkPersonalTeams(tenant, entities, catalogUsers ++ usersToCreate)
 
       teamFolderErrors.zip(personalTeamErrors).flatMap { (teamErrors, personalErrors) =>
         val allErrors = emailErrors ++ checkErrors ++ teamErrors ++ personalErrors
@@ -1306,9 +1306,9 @@ class RemoteCatalogEngine(
       documents: Source[(String, JsObject), ?]
   ): Source[(String, JsObject), ?] =
     documents.statefulMapConcat { () =>
-      // e.g. Map("c9NB4..." -> "vendeurs"), for the Organization teams only
-      val teamFolders = mutable.Map.empty[String, String]
-      val apisAndPlans = mutable.ArrayBuffer.empty[RemoteEntity]
+      var teamFolders = Map.empty[String, String]
+      var planTeams = Map.empty[String, String]
+      var pageTeams = Map.empty[String, String]
 
       (path, envelope) =>
         RemoteEntity.fromJson(path, envelope).toOption match {
@@ -1325,27 +1325,16 @@ class RemoteCatalogEngine(
             }
 
             if (entity.kind == "api" || entity.kind == "usage-plan") {
-              apisAndPlans += entity
+              planTeams ++= findPlanTeamsInCatalog(Seq(entity))
+              pageTeams ++= findPageTeamsInCatalog(Seq(entity), planTeams)
             }
 
-            val folder = exportedOwner(entity, apisAndPlans.toSeq)
+            val folder = ownerTeam(entity, planTeams, pageTeams)
               .flatMap(teamFolders.get)
 
             List(folder.fold(path)(slug => s"teams/$slug/$path") -> envelope)
         }
     }
-
-  // the team of an exported document, by the rules of the team folder check
-  // e.g. a plan of an api of team-a already exported -> Some("team-a")
-  private def exportedOwner(
-      entity: RemoteEntity,
-      apisAndPlans: Seq[RemoteEntity]
-  ): Option[String] = {
-    val planTeams = findPlanTeamsInCatalog(apisAndPlans)
-    val pageTeams = findPageTeamsInCatalog(apisAndPlans, planTeams)
-
-    ownerTeam(entity, planTeams, pageTeams)
-  }
 
   // one query for the users of 200 documents
   private def withUserEmails(

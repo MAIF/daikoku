@@ -28,7 +28,12 @@ class AccountCreationService {
       case _                          => false
     }
 
-    isInvited || (user.password.isEmpty && confirmsEmail)
+    val isCreatedByCatalog =
+      user.metadata.get("created_by").exists(_.startsWith("remote_catalog="))
+    val canBeClaimed =
+      isCreatedByCatalog && user.password.isEmpty && !user.isDaikokuAdmin
+
+    isInvited || (canBeClaimed && confirmsEmail)
   }
 
   def finalizeAccountCreation(
