@@ -149,6 +149,23 @@ object RemoteEntity {
     spec ++ Json.obj("kind" -> resolvedKind)
   }
 
+  // a well-formed listing gets here from a folder, a listing, _validate or a multi-document file
+  private def listingNotFollowed(listing: JsObject): String = {
+    val apiVersionIsValid =
+      (listing \ "apiVersion").asOpt[String].contains("daikoku.io/v1")
+    val hasFilePaths = (listing \ "spec" \ "catalog_listing")
+      .asOpt[Seq[String]]
+      .exists(_.nonEmpty)
+
+    if (!apiVersionIsValid) {
+      "This listing is not followed because its apiVersion is not daikoku.io/v1."
+    } else if (!hasFilePaths) {
+      "This listing is not followed because spec.catalog_listing must be a non-empty list of file paths."
+    } else {
+      "This listing is not followed. A listing is followed only when it is the path of the source and the only document of its file."
+    }
+  }
+
   def fromJson(
       source: String,
       json: JsObject
@@ -158,6 +175,10 @@ object RemoteEntity {
     val kind = (content \ "kind").asOpt[String]
 
     (id, kind) match {
+      case (_, Some("RemoteCatalogListing")) =>
+        Left(
+          Seq(RemoteCatalogError(source, listingNotFollowed(json)))
+        )
       case (Some(entityId), Some(entityKind)) =>
         Right(
           RemoteEntity(

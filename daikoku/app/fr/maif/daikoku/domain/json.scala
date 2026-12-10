@@ -6103,6 +6103,8 @@ object json {
               (json \ "adoptExisting").asOpt[Boolean].getOrElse(false),
             folderPerTeam =
               (json \ "folderPerTeam").asOpt[Boolean].getOrElse(false),
+            teamFoldersBySlug =
+              (json \ "teamFoldersBySlug").asOpt[Boolean].getOrElse(false),
             allowDeletions =
               (json \ "allowDeletions").asOpt[Boolean].getOrElse(true),
             token = (json \ "token")
@@ -6126,6 +6128,7 @@ object json {
         "maxDeletionPercent" -> o.maxDeletionPercent,
         "adoptExisting" -> o.adoptExisting,
         "folderPerTeam" -> o.folderPerTeam,
+        "teamFoldersBySlug" -> o.teamFoldersBySlug,
         "allowDeletions" -> o.allowDeletions,
         "token" -> o.token
       )

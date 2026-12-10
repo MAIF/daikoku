@@ -687,6 +687,7 @@ case class RemoteCatalog(
     maxDeletionPercent: Int = 30,
     adoptExisting: Boolean = false,
     folderPerTeam: Boolean = false,
+    teamFoldersBySlug: Boolean = false,
     allowDeletions: Boolean = true,
     token: String = IdGenerator.token(64)
 ) extends CanJson[RemoteCatalog] {

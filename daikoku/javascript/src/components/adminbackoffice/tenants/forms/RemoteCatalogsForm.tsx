@@ -47,6 +47,7 @@ const emptyCatalog = (): Partial<IRemoteCatalog> => ({
   maxDeletionPercent: 30,
   adoptExisting: false,
   folderPerTeam: false,
+  teamFoldersBySlug: false,
   allowDeletions: true,
 });
 
@@ -686,6 +687,18 @@ export const RemoteCatalogsForm = (props: { tenant: ITenantFull }) => {
       defaultValue: false,
       visible: ({ rawValues }) =>
         rawValues.source?.kind === 'github' || rawValues.source?.kind === 'gitlab',
+    },
+    teamFoldersBySlug: {
+      type: type.bool,
+      label: translate('remote-catalog.label.teamFoldersBySlug'),
+      help: translate('remote-catalog.help.teamFoldersBySlug'),
+      defaultValue: false,
+      visible: ({ rawValues }) => {
+        const isGitSource =
+          rawValues.source?.kind === 'github' || rawValues.source?.kind === 'gitlab';
+
+        return isGitSource && rawValues.folderPerTeam;
+      },
     },
   });
 

@@ -240,20 +240,17 @@ class CatalogSourceGitlab extends CatalogSource {
                   else ""
                 SourceUtils.resolveDeployListing(
                   arr,
-                  relativePath => {
-                    val fullPath =
-                      if (basePath.nonEmpty) s"$basePath/$relativePath"
-                      else relativePath
+                  relativePath =>
                     fetchFileContent(
                       baseUrl,
                       encodedProject,
-                      fullPath,
+                      SourceUtils.listedFilePath(basePath, relativePath),
                       branch,
                       token,
                       env
-                    )
-                  },
-                  sourceName,
+                    ),
+                  relativePath =>
+                    s"gitlab://$projectPath/${SourceUtils.listedFilePath(basePath, relativePath)}@$branch",
                   resolveGlob = Some(glob =>
                     listAllFilesRecursive(
                       baseUrl,

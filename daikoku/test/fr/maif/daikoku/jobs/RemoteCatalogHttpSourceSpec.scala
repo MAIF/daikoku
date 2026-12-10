@@ -183,5 +183,43 @@ class RemoteCatalogHttpSourceSpec
       syncAndExpectCompleted(tenant)
       (getTeam("team-http").json \ "name").as[String] mustBe "Http Team Renamed"
     }
+
+    "resolve the member emails of a team read through a listing" in {
+      setupEnvBlocking(
+        tenants = Seq(tenant),
+        users = Seq(userAdmin),
+        teams = Seq(defaultAdminTeam),
+        subscriptions = Seq(adminApiSubscription),
+        keyrings = Seq(adminApiKeyring),
+        remoteCatalogs = Seq(
+          httpCatalog("cat-http", servedFixtureUrl("listing/listing.yaml"))
+        )
+      )
+
+      val deploy = httpJsonCallWithoutSessionBlocking(
+        path = "/admin-api/remote-catalogs/cat-http/_deploy",
+        method = "POST",
+        headers = adminHeader
+      )(using tenant)
+
+      withClue(deploy.body) {
+        deploy.status mustBe 200
+      }
+
+      val createdUsers = (deploy.json \ "created")
+        .as[Seq[JsObject]]
+        .filter(entity => (entity \ "kind").as[String] == "user")
+      val members = (getTeam("team-http-members").json \ "users")
+        .as[Seq[JsObject]]
+        .map(member => (member \ "userId").as[String])
+
+      createdUsers.map(user => (user \ "name").as[String]) mustBe Seq(
+        "nobody@acme.io"
+      )
+      members.toSet mustBe Set(
+        userAdmin.id.value,
+        (createdUsers.head \ "id").as[String]
+      )
+    }
   }
 }

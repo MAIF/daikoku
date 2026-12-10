@@ -105,7 +105,7 @@ class CatalogSourceFile extends CatalogSource {
               arr,
               relativePath =>
                 Future.successful(readFile(new File(baseDir, relativePath))),
-              sourceName,
+              relativePath => s"file://${new File(baseDir, relativePath).getPath}",
               resolveGlob = Some(glob =>
                 Future.successful(SourceUtils.resolveLocalGlob(baseDir, glob))
               )

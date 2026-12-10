@@ -61,10 +61,11 @@ object SourceUtils {
     }
   }
 
+  // listedFileSource: e.g. "team.yaml" -> "http://host/catalog/team.yaml"
   def resolveDeployListing(
       deployArray: JsArray,
       fetchRelativePath: String => Future[Either[JsValue, String]],
-      sourceName: String,
+      listedFileSource: String => String,
       resolveGlob: Option[String => Future[Either[JsValue, Seq[String]]]] = None
   )(implicit
       ec: ExecutionContext
@@ -74,7 +75,7 @@ object SourceUtils {
       .filter(isOutsideListing)
       .map(path =>
         RemoteCatalogError(
-          s"$sourceName/$path",
+          listedFileSource(path),
           "Listing entries must stay inside the listing folder (no absolute path, no '..')"
         )
       )
@@ -82,7 +83,7 @@ object SourceUtils {
     def fetchAndParse(
         relativePath: String
     ): Future[Either[Seq[RemoteCatalogError], Seq[RemoteEntity]]] = {
-      val fileSource = s"$sourceName/$relativePath"
+      val fileSource = listedFileSource(relativePath)
 
       fetchRelativePath(relativePath).map {
         case Left(err) => Left(Seq(fetchError(fileSource, err)))
@@ -107,7 +108,7 @@ object SourceUtils {
               resolve(path).flatMap {
                 case Left(err) =>
                   Future.successful(
-                    Left(Seq(fetchError(s"$sourceName/$path", err)))
+                    Left(Seq(fetchError(listedFileSource(path), err)))
                   )
                 case Right(resolvedPaths) => fetchAll(resolvedPaths)
               }
@@ -218,6 +219,10 @@ object SourceUtils {
       )
     )
   }
+
+  // e.g. ("catalog", "team.yaml") -> "catalog/team.yaml", ("", "team.yaml") -> "team.yaml"
+  def listedFilePath(basePath: String, relativePath: String): String =
+    if (basePath.nonEmpty) s"$basePath/$relativePath" else relativePath
 
   def resolveRemoteGlob(
       allFiles: Seq[String],

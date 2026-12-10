@@ -24,7 +24,12 @@ class SourceUtilsSpec extends PlaySpec with OptionValues with EitherValues {
       resolveGlob: Option[String => Future[Either[JsValue, Seq[String]]]] = None
   ) =
     Await.result(
-      SourceUtils.resolveDeployListing(listing, fetch, "src", resolveGlob),
+      SourceUtils.resolveDeployListing(
+        listing,
+        fetch,
+        path => s"src/$path",
+        resolveGlob
+      ),
       10.seconds
     )
 
@@ -182,6 +187,11 @@ class SourceUtilsSpec extends PlaySpec with OptionValues with EitherValues {
         "base/teams/a.json",
         "other/c.json"
       )
+    }
+
+    "build the path of a listed file from the folder of the listing" in {
+      SourceUtils.listedFilePath("catalog", "team.yaml") mustBe "catalog/team.yaml"
+      SourceUtils.listedFilePath("", "team.yaml") mustBe "team.yaml"
     }
 
     "recognize entity files and file extensions" in {

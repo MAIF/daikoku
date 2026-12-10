@@ -23,6 +23,10 @@ class CatalogSourceHttp extends CatalogSource {
       .flatMap(uri => Option(uri.getScheme))
       .exists(scheme => scheme == "http" || scheme == "https")
 
+  // e.g. ("http://host/catalog/listing.yaml", "team.yaml") -> "http://host/catalog/team.yaml"
+  private def listedFileUrl(listingUrl: String, relativePath: String): String =
+    s"${listingUrl.substring(0, listingUrl.lastIndexOf('/'))}/$relativePath"
+
   override def fetch(catalog: RemoteCatalog)(implicit
       ec: ExecutionContext,
       env: Env
@@ -57,12 +61,16 @@ class CatalogSourceHttp extends CatalogSource {
           case Right(rawContent) =>
             SourceUtils.isDeployListing(rawContent) match {
               case Some(arr) =>
-                val baseUrl = url.substring(0, url.lastIndexOf('/'))
                 SourceUtils.resolveDeployListing(
                   arr,
                   relativePath =>
-                    fetchUrl(s"$baseUrl/$relativePath", headers, timeout, env),
-                  sourceName
+                    fetchUrl(
+                      listedFileUrl(url, relativePath),
+                      headers,
+                      timeout,
+                      env
+                    ),
+                  relativePath => listedFileUrl(url, relativePath)
                 )
               case None =>
                 Future.successful(
