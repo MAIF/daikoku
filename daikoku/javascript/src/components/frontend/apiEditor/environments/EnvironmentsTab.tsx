@@ -421,31 +421,6 @@ export const EnvironmentsTab = (props: EnvironmentsTabProps) => {
   };
 
   const columns = [
-    ...(connectedUser.isGuest
-      ? []
-      : [
-        columnHelper.display({
-          id: 'select',
-          meta: { hidden: !flags.multiPlanSubscriptionEnabled, size: 1 },
-          header: ({ table }) => (
-            <input
-              type="checkbox"
-              aria-label={translate('SelectAll')}
-              checked={table.getIsAllRowsSelected()}
-              onChange={table.getToggleAllRowsSelectedHandler()}
-            />
-          ),
-          cell: ({ row }) => (
-            <input
-              type="checkbox"
-              aria-label={row.original.customName}
-              checked={row.getIsSelected()}
-              disabled={!row.getCanSelect()}
-              onChange={row.getToggleSelectedHandler()}
-            />
-          ),
-        }),
-      ]),
     columnHelper.display({
       id: 'plan',
       meta: {
@@ -518,7 +493,7 @@ export const EnvironmentsTab = (props: EnvironmentsTabProps) => {
         dataClassName="table-rows"
         countLabelKey="Plan"
         isRowSelectable={isPlanSelectableForBatch}
-        enableRowSelection={Object.values(rowSelection).includes(true)}
+        enableRowSelection={!connectedUser.isGuest && flags.multiPlanSubscriptionEnabled}
         rowSelection={rowSelection}
         setRowSelection={setRowSelection}
         bulkActions={[

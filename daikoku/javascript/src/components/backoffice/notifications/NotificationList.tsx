@@ -37,7 +37,6 @@ import { SimpleApiKeyCard} from "../apikeys";
 import { IApiSubscriptionGql } from '../apis';
 import { OtoroshiEntitiesSelector } from '../../adminbackoffice/teams/TeamList';
 import { teamSchema } from '../teams/TeamEdit';
-import { Checkbox } from '../../inputs';
 
 // ─── Types ───────────────────────────────────────────────────────────────────
 
@@ -1178,23 +1177,12 @@ export const NotificationList = () => {
 
   const columnHelper = createColumnHelper<DynamicTableFeatures, NotificationGQL>();
 
-  const buildColumns = ({ setColumnFilters, selectAll, seedFilterLabels }: DynamicTableColumnCtx) => [
+  const buildColumns = ({ setColumnFilters, seedFilterLabels }: DynamicTableColumnCtx) => [
     columnHelper.display({
-      id: 'select',
-      meta: { className: 'select-cell', size: 5 },
+      id: 'unread',
+      meta: { className: 'select-cell', size: 2 },
       cell: ({ row }) => {
         const notification = row.original;
-        if (row.getCanSelect())
-          return (
-            <>
-              <Checkbox
-                checked={row.getIsSelected() || (row.getCanSelect() && selectAll)}
-                disabled={!row.getCanSelect()}
-                onChange={row.getToggleSelectedHandler()}
-              />
-              <span className={classNames('indicator flex-grow-1 d-flex justify-content-end', { unread: notification.status.status === 'Pending' })} />
-            </>
-          );
         return (
           <span className={classNames('indicator flex-grow-1 d-flex justify-content-end', { unread: notification.status.status === 'Pending' })} />
         );
@@ -1419,6 +1407,7 @@ export const NotificationList = () => {
           const n = row.original;
           return n.status.status === 'Pending' && n.notificationType.value === 'AcceptOnly';
         }}
+        hideUnselectableCheckboxes
         bulkActions={bulkActions}
         pageSize={25}
         getRowId={row => row._id}
