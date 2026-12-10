@@ -519,7 +519,7 @@ test.describe('keyring workspace UI', () => {
     await expect(resolution).toBeVisible();
     await expect(available.getByRole('checkbox')).toHaveCount(3);
     await resolution.getByRole('combobox', { name: `Destination pour ${plan.customName}`, exact: true }).selectOption({ label: 'First destination' });
-    await resolution.getByRole('button', { name: 'Répartir les plans', exact: true }).click();
+    await resolution.getByRole('button', { name: 'Répartir les environnements', exact: true }).click();
     await expect(resolution).toHaveCount(0);
     await expect(page.getByRole('region', { name: 'First destination', exact: true }).getByRole('checkbox')).toHaveCount(3);
     await page.getByRole('button', { name: 'Annuler la répartition', exact: true }).click();

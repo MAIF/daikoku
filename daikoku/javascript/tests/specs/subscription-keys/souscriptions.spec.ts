@@ -390,7 +390,7 @@ test('requests keys for several environments as a single batch', async ({ page }
   await expect(available.getByRole('checkbox')).toHaveCount(2);
   await expect(available.getByRole('checkbox', { name: / \/ preprod$/ })).toBeVisible();
   await expect(available.getByRole('checkbox', { name: / \/ prod$/ })).toBeVisible();
-  await page.getByRole('link', { name: 'Retour aux plans de l’API' }).click();
+  await page.getByRole('link', { name: 'Retour aux environnements de l’API' }).click();
   await expect(page).toHaveURL(pricingUrl);
   await expect(preprod).toBeChecked();
   await expect(prod).toBeChecked();
