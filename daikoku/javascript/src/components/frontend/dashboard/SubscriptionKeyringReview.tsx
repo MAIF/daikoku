@@ -133,16 +133,16 @@ export function SubscriptionKeyringReview({
           <section className="my-4">
             <details>
               <summary>
-                <strong>
-                  {translate({
-                    key: 'subscription.workspace.proposal.excluded',
-                    replacements: [String(unassigned.length)],
-                  })}
+                <strong className='d-inline-flex align-items-center gap-2'>
+                  {translate(`subscription.workspace.${tenant.display}.proposal.excluded`)}
+                  <span className="number-indicator --primary">
+                    {unassigned.length}
+                  </span>
                 </strong>
               </summary>
               <ReviewPlans items={unassigned} />
             </details>
-            <p className="small text-muted mt-2">{translate('subscription.workspace.review.excluded')}</p>
+            <p className="small text-muted mt-2">{translate(`subscription.workspace.${tenant.display}.review.excluded`)}</p>
           </section>
         )
       }

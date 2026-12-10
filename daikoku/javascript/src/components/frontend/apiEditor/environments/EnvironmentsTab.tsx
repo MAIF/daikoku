@@ -1,18 +1,18 @@
 import { constraints, type } from '@maif/react-forms';
-import { useQuery, useQueryClient } from '@tanstack/react-query';
+import { skipToken, useQuery, useQueryClient } from '@tanstack/react-query';
 import { ColumnDef, createColumnHelper, RowSelectionState } from '@tanstack/react-table';
 import cloneDeep from 'lodash/cloneDeep';
 import { CopyPlus, Download, EllipsisVertical, KeyRound, Pencil, Plus, Trash2, Workflow } from 'lucide-react';
 import { nanoid } from 'nanoid';
 import { useContext, useState } from 'react';
-import { useLocation } from 'react-router-dom';
+import { createPath, useLocation, useNavigate } from 'react-router-dom';
 import { toast } from 'sonner';
 
 import { QUERY_KEYS } from '../../../../constants/queryKeys';
 import { I18nContext, ModalContext } from '../../../../contexts';
 import { GlobalContext } from '../../../../contexts/globalContext';
 import * as Services from '../../../../services';
-import { isPlanSelectableForBatch } from '../../../../services/subscriptions';
+import { isBatchPlanAvailable, isPlanSelectableForBatch } from '../../../../services/subscriptions';
 import {
   IApi,
   IPlansWithCount,
@@ -34,12 +34,15 @@ import {
   renderPricing,
 } from '../../../utils';
 import { useExportEntity } from '../../../utils/useExportEntity';
+import { SimpleTeamSelector } from '../../api/SimpleTeamSelector';
 import { SubscriptionHelp } from '../../api/SubscriptionHelp';
 import { getOtoroshiTargetReason, getSubscriptionHelp, isSubscriptionDisabled } from '../../api/subscriptionHelpReasons';
+import type { KeyringWorkspaceLocationState } from '../../dashboard/SubscriptionKeyringWorkspace';
+import { pendingBatchPlansQuery } from '../../dashboard/useSubscriptionBatch';
 import { ApiKeyRequestSideSheet, AskForApikeys } from '../keyRequest/ApiKeyRequestSideSheet';
 import { withoutGeneratedKey } from '../sheets/TestingSideSheet';
 import { EnvironmentSheetTab, EnvironmentSideSheet } from './EnvironmentSideSheet';
-import { fromRestPlan, hasTeamLeftToSubscribe, teamsAllowedFor, toUsagePlan } from './planUtils';
+import { candidateTeams, fromRestPlan, hasTeamLeftToSubscribe, teamsAllowedFor, toUsagePlan } from './planUtils';
 
 type EnvironmentsTabProps = {
   api: IApi;
@@ -122,15 +125,95 @@ export const EnvironmentsTab = (props: EnvironmentsTabProps) => {
   const { openLoginOrRegisterModal, openFormModal, openCustomModal, openApiSelectModal, close } = useContext(ModalContext);
 
   const { canExport, exportEntity } = useExportEntity();
-  const { hash } = useLocation();
+  const location = useLocation();
+  const navigate = useNavigate();
   const queryClient = useQueryClient();
+  const selectionQueryKey = ['api-pricing-selection', tenant._id, connectedUser._id, api._id];
+  const { data: selectedPlans = [] } = useQuery<IUsagePlanGQL[]>({
+    queryKey: selectionQueryKey,
+    queryFn: skipToken,
+    initialData: [],
+    gcTime: Infinity,
+  });
 
   const [sheet, setSheet] = useState<TabSheet>();
-  const [rowSelection, setRowSelection] = useState<RowSelectionState>({});
+  const [rowSelection, setRowSelection] = useState<RowSelectionState>(() =>
+    Object.fromEntries(selectedPlans.map(({ _id }) => [_id, true]))
+  );
 
   const byEnvironment = tenant.display === 'environment';
   const isOwner = CanIDoAction(connectedUser, manage, API, ownerTeam);
   const accessContext = { api, ownerTeam, tenant, myTeams: props.myTeams, subscriptions: props.subscriptions };
+  const batchEnabled =
+    !connectedUser.isGuest &&
+    flags.multiPlanSubscriptionEnabled &&
+    api.visibility !== 'AdminOnly' &&
+    (api.state === 'published' || api.state === 'deprecated');
+  const batchTeams = batchEnabled ? candidateTeams(accessContext) : [];
+  const batchAvailability = batchTeams.map((team) => ({
+    team,
+    subscriptions: props.subscriptions.filter((subscription) => subscription.team === team._id),
+    pendingPlans: props.pendingDemands.filter((demand) =>
+      demand.team === team._id && (demand.state === 'waiting' || demand.state === 'inProgress')
+    ),
+  }));
+  const canRequestPlans = (
+    plans: IUsagePlanGQL[],
+    { team, subscriptions, pendingPlans }: {
+      team: ITeamSimple;
+      subscriptions: ISubscription[];
+      pendingPlans: Parameters<typeof isBatchPlanAvailable>[0]['pendingPlans'];
+    }
+  ) => plans.every((plan) =>
+    isBatchPlanAvailable({
+      apiId: api._id,
+      ownerTeamId: ownerTeam._id,
+      teamId: team._id,
+      plan,
+      subscriptions,
+      pendingPlans,
+    })
+  );
+
+  const openBatchWorkspace = async (plans: IUsagePlanGQL[]) => {
+    const candidates = batchAvailability.filter((availability) => canRequestPlans(plans, availability));
+    try {
+      const teams = (await Promise.all(
+        candidates.map(async (availability) => ({
+          ...availability,
+          pendingPlans: await queryClient.fetchQuery(pendingBatchPlansQuery(availability.team._id)),
+        }))
+      ))
+        .filter((availability) => canRequestPlans(plans, availability))
+        .map(({ team }) => team);
+      if (teams.length === 0) {
+        toast.error(translate('subscription.batch.no.available.plan.team'));
+        return;
+      }
+      openCustomModal({
+        title: translate('team.selection.title'),
+        content: (
+          <SimpleTeamSelector
+            teams={teams.map((team) => ({ team, disabledFor: [] }))}
+            showApiKeySelectModal={(teamId) => {
+              const team = teams.find((candidate) => candidate._id === teamId);
+              if (!team) return;
+              const state: KeyringWorkspaceLocationState = {
+                apis: [{ api: { _id: api._id, name: api.name, state: api.state, team: ownerTeam } }],
+                team,
+                selectionQueryKey,
+                source: { path: createPath(location), planIds: plans.map(({ _id }) => _id) },
+              };
+              close();
+              navigate('/apis/subscriptions/keyrings', { state });
+            }}
+          />
+        ),
+      });
+    } catch (error) {
+      toast.error(error instanceof Error ? error.message : translate('subscription.batch.plans.failed'));
+    }
+  };
 
   const availableEnvsQuery = useQuery({
     queryKey: QUERY_KEYS.availableEnvsByApi(api._id),
@@ -489,17 +572,24 @@ export const EnvironmentsTab = (props: EnvironmentsTabProps) => {
         getRowId={(plan) => plan._id}
         persistSelectionAcrossPages
         getRowAriaLabel={(plan) => plan.customName}
-        highlightedRowId={hash.slice(1)}
+        highlightedRowId={location.hash.slice(1)}
         dataClassName="table-rows"
         countLabelKey="Plan"
-        isRowSelectable={isPlanSelectableForBatch}
-        enableRowSelection={!connectedUser.isGuest && flags.multiPlanSubscriptionEnabled}
+        isRowSelectable={(plan, selection) =>
+          selection.some(({ _id }) => _id === plan._id) ||
+          (isPlanSelectableForBatch(plan, selection) &&
+            batchAvailability.some((availability) => canRequestPlans([...selection, plan], availability)))
+        }
+        enableRowSelection={batchEnabled}
         rowSelection={rowSelection}
         setRowSelection={setRowSelection}
+        initialSelectedRows={selectedPlans}
+        onSelectionChange={(plans) => queryClient.setQueryData(selectionQueryKey, plans)}
         bulkActions={[
           {
             label: translate('api.editor.key.request.bulk'),
-            onClick: async (plans) => setSheet({ kind: 'request', plans }),
+            resetSelectionOnSuccess: false,
+            onClick: openBatchWorkspace,
           },
         ]}
         toolbar={

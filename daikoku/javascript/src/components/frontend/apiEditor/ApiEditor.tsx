@@ -248,6 +248,7 @@ const ApiEditorContent = ({ api, ownerTeam, myTeams, subscriptions, pendingSubsc
         {activeTab === 'apis' && <ApiGroupApis apiGroup={api} />}
         {activeTab === 'pricing' && (
           <EnvironmentsTab
+            key={api._id}
             api={api}
             ownerTeam={ownerTeam}
             myTeams={myTeams}

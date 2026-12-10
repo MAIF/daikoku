@@ -127,10 +127,6 @@ export function SubscriptionKeyringProposal({
         <h2 ref={heading} tabIndex={-1}>
           {translate('subscription.workspace.proposal.title')}
         </h2>
-        <button type="button" className="btn --secondary" onClick={onCancel}>
-          <X size={18} className="me-2" />
-          {translate('subscription.workspace.proposal.cancel')}
-        </button>
       </header>
       {processOptions.size > 0 && (
         <fieldset className="mb-4">
@@ -157,10 +153,12 @@ export function SubscriptionKeyringProposal({
               </label>
               <details>
                 <summary>
-                  {translate({
-                    key: 'subscription.workspace.proposal.plans',
-                    replacements: [String(items.length)],
-                  })}
+                  <div className='d-inline-flex align-items-center gap-2'>
+                    {translate(`subscription.workspace.${tenant.display}.proposal.plans`)}
+                    <span className="number-indicator --primary">
+                      {items.length}
+                    </span>
+                  </div>
                 </summary>
                 <ProposalPlans items={items} />
               </details>
@@ -226,11 +224,13 @@ export function SubscriptionKeyringProposal({
                 </label>
               </div>
               <details>
-                <summary>
-                  {translate({
-                    key: 'subscription.workspace.proposal.plans',
-                    replacements: [String(group.items.length)],
-                  })}
+                <summary >
+                  <div className='d-inline-flex align-items-center gap-2'>
+                    {translate(`subscription.workspace.${tenant.display}.proposal.plans`)}
+                    <span className="number-indicator --primary">
+                      {group.items.length}
+                    </span>
+                  </div>
                 </summary>
                 <ProposalPlans items={group.items} />
               </details>
@@ -240,18 +240,24 @@ export function SubscriptionKeyringProposal({
       {excluded.length > 0 && (
         <details className="my-3">
           <summary>
-            {translate({
-              key: 'subscription.workspace.proposal.excluded',
-              replacements: [String(excluded.length)],
-            })}
+            <div className='d-inline-flex align-items-center gap-2'>
+              {translate(`subscription.workspace.${tenant.display}.proposal.excluded`)}
+              <span className="number-indicator --primary">
+                {excluded.length}
+              </span>
+            </div>
           </summary>
           <ProposalPlans items={excluded} />
         </details>
       )}
-      <div className="d-flex justify-content-end mt-3">
+      <div className="d-flex justify-content-end mt-3 gap-2">
+        <button type="button" className="btn --secondary" onClick={onCancel}>
+          <X size={18} className="me-2" />
+          {translate('subscription.workspace.proposal.cancel')}
+        </button>
         <button type="button" className="btn --primary" disabled={!canApply} onClick={apply}>
           <Check size={18} className="me-2" />
-          {translate('subscription.workspace.proposal.apply')}
+          {translate(`subscription.workspace.${tenant.display}.proposal.apply`)}
         </button>
       </div>
     </section>

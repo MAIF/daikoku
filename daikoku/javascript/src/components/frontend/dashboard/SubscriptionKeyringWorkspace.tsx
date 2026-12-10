@@ -37,20 +37,21 @@ import {
   WorkspaceFolder,
   WorkspacePlan,
 } from '../../../services/keyringWorkspace';
-import { IApiWithAuthorization, ITeamSimple } from '../../../types';
+import { ITeamSimple } from '../../../types';
 import { Display } from '../../../types/tenant';
 import { isPlanSelectableForBatch } from '../../../services/subscriptions';
 import { SubscriptionKeyringProposal } from './SubscriptionKeyringProposal';
 import { SubscriptionKeyringReview } from './SubscriptionKeyringReview';
-import { useSubscriptionBatch } from './useSubscriptionBatch';
+import { type SubscriptionBatchApi, useSubscriptionBatch } from './useSubscriptionBatch';
 import './subscriptionKeyringWorkspace.scss';
 import { Checkbox } from '../../inputs';
 import { Callout } from '../..';
 
 export type KeyringWorkspaceLocationState = {
-  apis: IApiWithAuthorization[];
+  apis: SubscriptionBatchApi[];
   team: ITeamSimple;
   selectionQueryKey?: readonly string[];
+  source?: { path: string; planIds: string[] };
 };
 
 export function SubscriptionKeyringWorkspace() {
@@ -274,12 +275,16 @@ function WorkspaceLeaveConfirmation({
   return null;
 }
 
-function KeyringWorkspace({ apis, team, selectionQueryKey }: KeyringWorkspaceLocationState) {
+function KeyringWorkspace({ apis, team, selectionQueryKey, source }: KeyringWorkspaceLocationState) {
   const { translate } = useContext(I18nContext);
   const { tenant } = useContext(GlobalContext);
   const { close, openCustomModal } = useContext(ModalContext);
   const navigate = useNavigate();
   const queryClient = useQueryClient();
+  const returnPath = source?.path ?? '/apis';
+  const returnLabel = translate(
+    source ? `subscription.workspace.${tenant.display}.back.to.plans` : 'subscription.workspace.back'
+  );
   const submitted = useRef(false);
   const {
     availablePlanSets,
@@ -288,14 +293,19 @@ function KeyringWorkspace({ apis, team, selectionQueryKey }: KeyringWorkspaceLoc
     failed,
     submitting,
     submitWithMotivation,
-  } = useSubscriptionBatch(apis, team, () => {
-    submitted.current = true;
-    if (selectionQueryKey) {
-      queryClient.removeQueries({ queryKey: selectionQueryKey, exact: true });
-    }
-    close();
-    navigate('/apis', { replace: true });
-  });
+  } = useSubscriptionBatch(
+    apis,
+    team,
+    () => {
+      submitted.current = true;
+      if (selectionQueryKey) {
+        queryClient.removeQueries({ queryKey: selectionQueryKey, exact: true });
+      }
+      close();
+      navigate(returnPath, { replace: true });
+    },
+    source?.planIds
+  );
   const [folders, setFolders] = useState<WorkspaceFolder[]>([]);
   const blocker = useBlocker(() => folders.length > 0 && !submitted.current);
   useBeforeUnload((event) => {
@@ -556,7 +566,7 @@ function KeyringWorkspace({ apis, team, selectionQueryKey }: KeyringWorkspaceLoc
     return (
       <div className="p-4">
         <p role="alert">{translate('subscription.batch.plans.failed')}</p>
-        <Link to="/apis">{translate('subscription.workspace.back')}</Link>
+        <Link to={returnPath}>{returnLabel}</Link>
       </div>
     );
 
@@ -596,8 +606,8 @@ function KeyringWorkspace({ apis, team, selectionQueryKey }: KeyringWorkspaceLoc
           </div>
         </div>
         <div className="d-flex gap-2 flex-wrap">
-          <Link className={`btn --secondary ${submitting ? 'disabled' : ''}`} to="/apis">
-            {translate('subscription.workspace.back')}
+          <Link className={`btn --secondary ${submitting ? 'disabled' : ''}`} to={returnPath}>
+            {returnLabel}
           </Link>
         </div>
       </header>
@@ -677,7 +687,7 @@ function KeyringWorkspace({ apis, team, selectionQueryKey }: KeyringWorkspaceLoc
                   title={api.api.name}
                   className='mb-3'
                 >
-                  {translate('subscription.batch.no.plans')}
+                  {translate(`subscription.batch.no.plans.${tenant.display}`)}
                 </Callout>
               ))}
             {(visibleSelection.keys.length > 0 || !!search) && <input

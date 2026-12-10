@@ -47,7 +47,7 @@ export const KeyringChoiceFields = ({ resolved, onChange }: KeyringChoiceFieldsP
 
   return (
     <section aria-labelledby={titleId}>
-      <h3 id={titleId}>{resolved.title}</h3>
+      <h3 className='mt-3' id={titleId}>{resolved.title}</h3>
 
       {compatibleKeyrings.length > 0 && (
         <div className="mb-3">

@@ -342,15 +342,14 @@ test('Demander plusieurs extension d\'apikey jusqu\'aux notifications', async ({
 
   await page.getByRole('link', { name: 'API Commande' }).click();
   await page.getByRole('tab', { name: 'Environnements' }).click();
-  await page.getByRole('listitem', { name: 'prod' }).getByRole('checkbox').check();
-  await page.getByRole('button', { name: 'Obtenir les clés' }).click();
-
+  await page.getByRole('listitem', { name: 'prod' })
+    .getByRole('button', { name: "Obtenir une clé d'API" }).click();
   const requestSheet = page.getByRole('dialog', { name: "Demander une clé d'API" });
   await requestSheet.getByRole('combobox', { name: 'Sélectionnez une équipe' }).click();
   await expect(page.getByRole('option', { name: 'Logistique (déjà souscrite)' })).toBeVisible();
   await page.getByRole('option', { name: 'Vendeurs', exact: true }).click();
   await requestSheet.getByRole('radio', { name: 'Existante' }).click();
-  await requestSheet.getByRole('textbox', { name: 'motivation' }).fill('motication de l\'utilisateur');
+  await requestSheet.getByRole('textbox', { name: 'motivation' }).fill("motivation de l'utilisateur");
   await requestSheet.getByRole('button', { name: 'Enregistrer' }).click();
 
   await logout(page);
@@ -376,35 +375,46 @@ test('requests keys for several environments as a single batch', async ({ page }
 
   await page.getByRole('link', { name: 'API papier' }).click();
   await page.getByRole('tab', { name: 'Environnements' }).click();
-  await page.getByRole('listitem', { name: 'preprod' }).getByRole('checkbox').check();
-  await page.getByRole('listitem', { name: 'prod', exact: true }).getByRole('checkbox').check();
-  await page.getByRole('button', { name: 'Obtenir les clés' }).click();
+  const pricingUrl = page.url();
+  const preprod = page.getByRole('listitem', { name: 'preprod', exact: true }).getByRole('checkbox');
+  const prod = page.getByRole('listitem', { name: 'prod', exact: true }).getByRole('checkbox');
+  await preprod.check();
+  await prod.check();
+  const openWorkspace = async () => {
+    await page.getByRole('button', { name: 'Obtenir les clés' }).click();
+    await page.getByRole('button', { name: 'Vendeurs', exact: true }).click();
+    await expect(page).toHaveURL(/\/apis\/subscriptions\/keyrings$/);
+  };
+  await openWorkspace();
+  const available = page.getByRole('region', { name: 'Environnements disponibles', exact: true });
+  await expect(available.getByRole('checkbox')).toHaveCount(2);
+  await expect(available.getByRole('checkbox', { name: / \/ preprod$/ })).toBeVisible();
+  await expect(available.getByRole('checkbox', { name: / \/ prod$/ })).toBeVisible();
+  await page.getByRole('link', { name: 'Retour aux plans de l’API' }).click();
+  await expect(page).toHaveURL(pricingUrl);
+  await expect(preprod).toBeChecked();
+  await expect(prod).toBeChecked();
 
-  const requestSheet = page.getByRole('dialog', { name: "Demander une clé d'API" });
-  await requestSheet.getByRole('combobox', { name: 'Sélectionnez une équipe' }).click();
-  await page.getByRole('option', { name: 'Vendeurs', exact: true }).click();
-
-  await requestSheet
-    .getByRole('region', { name: 'Trousseau pour prod', exact: true })
-    .getByRole('radio', { name: 'Nouvelle' })
-    .click();
-  await requestSheet
-    .getByRole('region', { name: 'Trousseau pour preprod', exact: true })
-    .getByRole('radio', { name: 'Nouvelle' })
-    .click();
-  await requestSheet.getByRole('textbox', { name: 'motivation' }).fill('please');
+  await openWorkspace();
+  await page.getByRole('button', { name: 'Répartir par environnement', exact: true }).click();
+  await page.getByRole('button', { name: 'Vérifier la demande', exact: true }).click();
+  await page.getByRole('button', { name: 'Créer la demande groupée', exact: true }).click();
+  const motivation = page.getByRole('dialog');
+  await motivation.getByRole('textbox', { name: 'motivation' }).fill('please');
 
   const batchResponse = page.waitForResponse((response) =>
     response.url().endsWith(`/api/subscription/team/${vendeurs}/batches`) &&
     response.request().method() === 'POST'
   );
-  await requestSheet.getByRole('button', { name: 'Enregistrer' }).click();
+  await motivation.getByRole('button', { name: 'Envoyer', exact: true }).click();
   expect((await batchResponse).ok()).toBeTruthy();
 
   await expect(page.getByRole('region', { name: 'Notifications' })).toContainText(
     "Votre demande groupée de souscription à 2 plans pour l'équipe Vendeurs a été envoyée"
   );
-  await expect(requestSheet).toBeHidden();
+  await expect(page).toHaveURL(pricingUrl);
+  await expect(preprod).not.toBeChecked();
+  await expect(prod).not.toBeChecked();
 });
 
 test('Selection de plans limitée', async ({ page, context }) => {

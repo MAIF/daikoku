@@ -132,10 +132,7 @@ export const ApiKeyRequestSideSheet = (props: ApiKeyRequestSideSheetProps) => {
 
     return {
       groupKey: group.key,
-      title:
-        plans.length === 1
-          ? translate('api.editor.key.request.attach.title')
-          : translate({ key: 'subscription.batch.keyring.group.choice', replacements: [group.name] }),
+      title: translate('api.editor.key.request.attach.title'),
       choice,
       compatibleKeyrings,
       joinsKeyring,
