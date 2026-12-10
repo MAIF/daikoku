@@ -722,8 +722,15 @@ components:
         folderPerTeam:
           type: boolean
           description: >-
-            GitHub and GitLab only. Each teams/<teamId>/ folder may only declare
-            the entities of that team; everything outside teams/ is tenant level
+            GitHub and GitLab only. Each teams/<folder>/ folder may only declare
+            the entities of the team it names (see teamFoldersBySlug);
+            everything outside teams/ is tenant level
+        teamFoldersBySlug:
+          type: boolean
+          default: false
+          description: >-
+            with folderPerTeam, a teams/<folder>/ folder names its team by its
+            _humanReadableId (the slug of its name) instead of its _id
         allowDeletions:
           type: boolean
           default: true
