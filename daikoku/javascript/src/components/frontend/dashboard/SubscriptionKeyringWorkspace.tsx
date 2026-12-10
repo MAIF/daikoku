@@ -611,7 +611,7 @@ function KeyringWorkspace({ apis, team, selectionQueryKey, source }: KeyringWork
           </Link>
         </div>
       </header>
-      {proposalOpen && subscriptionsQuery.data && tenant.display === Display.environment && (
+      {proposalOpen && subscriptionsQuery.data && (
         <SubscriptionKeyringProposal
           plans={plans}
           folders={folders}
@@ -632,17 +632,15 @@ function KeyringWorkspace({ apis, team, selectionQueryKey, source }: KeyringWork
         </p>
       )}
       <div className="keyring-workspace__toolbar">
-        {tenant.display === Display.environment && (
-          <button
-            type="button"
-            className="btn --secondary ms-auto"
-            disabled={submitting || proposalOpen || unassigned.length === 0 || hasUnavailablePlans}
-            onClick={arrange}
-          >
-            <WandSparkles size={18} className="me-2" />
-            {translate('subscription.workspace.proposal.action')}
-          </button>
-        )}
+        <button
+          type="button"
+          className="btn --secondary ms-auto"
+          disabled={submitting || proposalOpen || unassigned.length === 0 || hasUnavailablePlans}
+          onClick={arrange}
+        >
+          <WandSparkles size={18} className="me-2" aria-hidden="true" />
+          {translate(`subscription.workspace.${tenant.display}.proposal.action`)}
+        </button>
         {arrangementUndo && folders === arrangementUndo.after && (
           <button
             type="button"

@@ -356,10 +356,10 @@ test.describe('keyring workspace UI', () => {
   const submitName = 'Vérifier la demande';
   const batchEndpoint = /\/api\/subscription\/team\/[^/]+\/batches$/;
 
-  async function seedWorkspace(additionalPlanNames: string[] = []) {
+  async function seedWorkspace(additionalPlanNames: string[] = [], aggregationApiKeysSecurity = true) {
     const plan = generatePlan({
       customName: 'dev',
-      aggregationApiKeysSecurity: true,
+      aggregationApiKeysSecurity,
       allowMultipleKeys: true,
     });
     const plans = [
@@ -377,6 +377,18 @@ test.describe('keyring workspace UI', () => {
     }));
     expect((await Promise.all(apis.map(saveApi))).every((response) => response.ok)).toBe(true);
     return { apis, plan };
+  }
+
+  async function setWorkspaceDisplay(display: 'default' | 'environment') {
+    const response = await fetch(`http://localhost:${exposedPort}/admin-api/tenants/default`, {
+      method: 'PATCH',
+      headers: {
+        Authorization: `Basic ${btoa(adminApikeyId + ':' + adminApikeySecret)}`,
+        'Content-Type': 'application/json',
+      },
+      body: JSON.stringify([{ op: 'replace', path: '/display', value: display }]),
+    });
+    expect(response.ok).toBe(true);
   }
 
   async function openWorkspace(
@@ -528,6 +540,27 @@ test.describe('keyring workspace UI', () => {
     await expect(page.getByRole('button', { name: 'Second destination', exact: true })).toBeVisible();
   });
 
+  test('default display wand prepares one key per non-shareable plan and can undo', async ({ page }) => {
+    const { apis, plan } = await seedWorkspace([], false);
+    await setWorkspaceDisplay('default');
+    await openWorkspace(page, apis, true);
+    const available = page.getByRole('region', { name: 'Plans disponibles', exact: true });
+    await expect(available.getByRole('checkbox')).toHaveCount(apis.length);
+
+    await page.getByRole('button', { name: 'Répartir les plans automatiquement', exact: true }).click();
+    await expect(available.getByRole('checkbox')).toHaveCount(0);
+    for (const api of apis) {
+      const name = `${api.name} - ${plan.customName}`;
+      await page.getByRole('button', { name, exact: true }).click();
+      const assigned = page.getByRole('region', { name, exact: true }).getByRole('checkbox');
+      await expect(assigned).toHaveCount(1);
+      await expect(assigned).toHaveAccessibleName(`Sélectionner ${api.name} / ${plan.customName}`);
+    }
+
+    await page.getByRole('button', { name: 'Annuler la répartition', exact: true }).click();
+    await expect(available.getByRole('checkbox')).toHaveCount(apis.length);
+  });
+
   for (const display of ['environment', 'default'] as const) {
     test(`groups available plans only in environment display: ${display}`, async ({ page }) => {
       const productionName = 'prod';
@@ -536,15 +569,7 @@ test.describe('keyring workspace UI', () => {
       const searchLabel = defaultDisplay ? 'Rechercher une API ou un plan' : 'Rechercher une API ou un environnement'
       const planOrEnv = defaultDisplay ? 'plans' : 'environnements'
       const { apis, plan } = await seedWorkspace([productionName]);
-      const response = await fetch(`http://localhost:${exposedPort}/admin-api/tenants/default`, {
-        method: 'PATCH',
-        headers: {
-          Authorization: `Basic ${btoa(adminApikeyId + ':' + adminApikeySecret)}`,
-          'Content-Type': 'application/json',
-        },
-        body: JSON.stringify([{ op: 'replace', path: '/display', value: display }]),
-      });
-      expect(response.ok).toBe(true);
+      await setWorkspaceDisplay(display);
       await openWorkspace(page, apis, defaultDisplay);
       const available = page.getByRole('region', { name: availableName, exact: true });
       await expect(available.getByRole('checkbox')).toHaveCount(6);

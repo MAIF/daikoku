@@ -122,11 +122,12 @@ The catalog excludes admin-only APIs and APIs without an eligible authorized tea
 selection. The team selector shows only teams authorized for every selected API; a selection
 without a common team remains possible but cannot proceed.
 
-In environment mode, unassigned plans are grouped by environment. "Arrange by environment"
-preserves existing assignments and reuses compatible draft destinations, preferring imported keys,
-or prepares new keys. Ambiguous destinations and incompatible process sets require consumer
-choices; excluded plans remain unassigned. The arrangement can be undone until a subsequent
-change to the keys or assignments.
+In environment mode, unassigned plans are displayed by environment. "Auto-arrange plans" (default mode)
+and "Arrange by environment" preserve earlier assignments and reuse compatible draft destinations,
+preferring imported keys. They prepare new keys as needed, with a separate key for each plan that
+doesn't allow sharing. Ambiguous destinations and incompatible process sets require consumer choices;
+excluded plans remain unassigned. The arrangement can be undone until a subsequent change to the
+keys or assignments.
 
 The review screen lists keys and their requested plans together, marks new keys, shows unassigned
 plans separately, and warns about deprecated APIs. Consumers can return to editing before submission.

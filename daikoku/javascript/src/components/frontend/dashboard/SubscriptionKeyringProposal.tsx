@@ -190,7 +190,7 @@ export function SubscriptionKeyringProposal({
               className="keyring-workspace__proposal-group"
               data-testid="workspace-proposal-group"
             >
-              <h3 className="h6 mb-0">{group.environment}</h3>
+              <h3 className="h6 mb-0">{group.name}</h3>
               <div>
                 <label className="d-block mb-2">
                   <span className="d-block mb-1">
@@ -201,7 +201,7 @@ export function SubscriptionKeyringProposal({
                     value={choices[group.key] ?? ''}
                     aria-label={translate({
                       key: 'subscription.workspace.proposal.destination',
-                      replacements: [group.environment],
+                      replacements: [group.name],
                     })}
                     onChange={(event) => {
                       const value = event.target.value;
