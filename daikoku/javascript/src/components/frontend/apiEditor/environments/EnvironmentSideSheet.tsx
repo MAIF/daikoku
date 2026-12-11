@@ -10,7 +10,7 @@ import { QUERY_KEYS } from '../../../../constants/queryKeys';
 import { I18nContext, ModalContext } from '../../../../contexts';
 import { GlobalContext } from '../../../../contexts/globalContext';
 import * as Services from '../../../../services';
-import { IApi, isError, ITeamSimple, IUsagePlan, IValidationStep } from '../../../../types';
+import {IApi, isError, ISubscriptionProcess, ITeamSimple, IUsagePlan, IValidationStep} from '../../../../types';
 import { ValidationWorkflowEditor } from '../../../backoffice/apis/ValidationWorkflowEditor';
 import { ChoiceChips } from '../../../inputs';
 import { InfoCallout, SideSheet, SideSheetActions, Spinner, tabPanelId, Tabs } from '../../../utils';
@@ -66,6 +66,7 @@ export const EnvironmentSideSheet = ({ api, ownerTeam, plan, creation, initialTa
   const [customQuotas, setCustomQuotas] = useState(hadCustomQuotas);
   const [paid, setPaid] = useState(wasPaid);
   const [process, setProcess] = useState<Array<IValidationStep>>(plan.subscriptionProcess);
+  const [templateId, setTemplateId] = useState<string | null>(plan.subscriptionProcessTemplateId ?? null);
   const [saving, setSaving] = useState(false);
   const [persisted, setPersisted] = useState(!creation);
   const [startingPlan, setStartingPlan] = useState(plan);
@@ -144,6 +145,7 @@ export const EnvironmentSideSheet = ({ api, ownerTeam, plan, creation, initialTa
     startingPlan !== plan ||
     customQuotas !== hadCustomQuotas ||
     paid !== wasPaid ||
+    templateId !== (plan.subscriptionProcessTemplateId ?? null) ||
     activeForms.some(({ ref }) => !!ref.current?.methods.formState.isDirty);
 
   const refresh = () =>
@@ -172,8 +174,33 @@ export const EnvironmentSideSheet = ({ api, ownerTeam, plan, creation, initialTa
           }
         : otoroshiTarget,
       subscriptionProcess: process,
+      subscriptionProcessTemplateId: templateId
     };
   };
+
+  const subscriptionProcessTemplates = (props: { close: () => void, updateProcess: (process: IValidationStep[]) => void }) => {
+    return (
+      <section
+        className={`flow-editor w-100 }`}
+        aria-label="Éditeur de processus"
+      >
+        <div className="mb-3 pb-3 border-bottom">
+          {translate('tenant.security.account.creation.process.doc.footer')}
+          <div className="d-flex flex-wrap gap-2">
+
+          {tenant.subscriptionProcessTemplates.map(
+              subscriptionProcessTemplate =>
+                <button
+                  className="btn --tertiary"
+                  onClick={() => props.updateProcess(subscriptionProcessTemplate.steps)}>
+                  {translate('tenant.security.account.creation.process.doc.default.workflow')}
+                </button>
+            )}
+          </div>
+        </div>
+      </section>
+    )
+  }
 
   const persist = (updated: IUsagePlan) => {
     const needsPaymentSetup = !billedByStripe && pricingChanged(plan, updated);
@@ -368,7 +395,15 @@ export const EnvironmentSideSheet = ({ api, ownerTeam, plan, creation, initialTa
       </div>
 
       <div role="tabpanel" id={tabPanelId('environment-sheet', 'process')} hidden={tab !== 'process'}>
-        <ValidationWorkflowEditor process={process} onChange={setProcess} team={ownerTeam._id} tenant={tenant} />
+        <ValidationWorkflowEditor
+          process={process}
+          onChange={setProcess}
+          team={ownerTeam._id}
+          tenant={tenant}
+          templates={tenant.subscriptionProcessTemplates}
+          onSelectTemplate={setTemplateId}
+          onProcessModified={() => setTemplateId(null)}
+        />
       </div>
     </SideSheet>
   );

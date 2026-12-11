@@ -75,8 +75,10 @@ export const TestingSideSheet = <T extends IWithTesting>(props: TestingSideSheet
   const persist = (updated: ITesting) =>
     props
       .save({ ...props.entity, testing: updated })
-      .then(() => (replaced ? deleteOtoroshiKey(replaced) : undefined))
-      .then(props.onClose);
+      .then((result) => {
+        if (result && isError(result)) return;
+        return replaced ? deleteOtoroshiKey(replaced).then(props.onClose) : props.onClose();
+      });
 
   const saveTesting = (updated: ITesting) => {
     if (!keyUpdate) {

@@ -317,7 +317,11 @@ export const TeamApiDocumentation = (props: TeamApiDocumentationProps) => {
 
   const updatePages = (pages: IDocumentationPages) => {
     return props.onSave({ ...props.documentation, pages })
-      .then(() => {
+      .then((result) => {
+        if (result && isError(result)) {
+          toast.error(result.error);
+          return;
+        }
         toast.success(translate('doc.page.update.successfull'))
         props.reloadState()
       })
@@ -352,7 +356,13 @@ export const TeamApiDocumentation = (props: TeamApiDocumentationProps) => {
         ]
       })
       )
-      .then(() => props.reloadState())
+      .then((result) => {
+        if (result && isError(result)) {
+          toast.error(result.error);
+          return;
+        }
+        props.reloadState();
+      })
   }
 
   const deletePage = (page: IDocumentationPage) => {

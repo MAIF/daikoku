@@ -1,12 +1,12 @@
 import { constraints, Form, format, Schema, type } from '@maif/react-forms';
 import { UseMutationResult, useQuery } from '@tanstack/react-query';
 import { nanoid } from 'nanoid';
-import { useContext } from 'react';
+import { useContext, useMemo } from 'react';
 
 import { I18nContext, ModalContext } from '../../../../contexts';
 import { GlobalContext } from '../../../../contexts/globalContext';
 import * as Services from '../../../../services';
-import { Display, IOtoroshiSettings, isError, ISimpleOtoroshiSettings, ITeamFullGql, ITenant, ITenantFull, IValidationStep } from '../../../../types';
+import { Display, IProcessTemplate, IOtoroshiSettings, isError, ISimpleOtoroshiSettings, ITeamFullGql, ITenant, ITenantFull, IValidationStep } from '../../../../types';
 import { ValidationWorkflowEditor } from '../../../backoffice/apis/ValidationWorkflowEditor';
 import { Spinner } from '../../../utils';
 import { OtoroshiEntitiesSelector } from '../../teams/TeamList';
@@ -48,6 +48,101 @@ export const SecurityForm = (props: {
     queryKey: ["all-otoroshis"],
     queryFn: () => Services.allSimpleOtoroshis(tenant._id)
   })
+
+  const defaultAccountCreationTemplates = useMemo<IProcessTemplate[]>(() => {
+    const defaultWorkflow: IValidationStep[] = [
+      {
+        id: nanoid(32),
+        type: 'form',
+        title: 'form',
+        schema: {
+          name: {
+            type: type.string,
+            label: "Name",
+            constraints: [{
+              "type": "required",
+              "message": "Your name is required"
+            }]
+          },
+          email: {
+            type: type.string,
+            label: "Email",
+            constraints: [{
+              "type": "required",
+              "message": "Your email is required"
+            }, {
+              "type": "email",
+              "message": "Your email needs to be an email"
+            }]
+          },
+          password: {
+            type: type.string,
+            format: format.password,
+            label: "Password",
+            constraints: [{
+              "type": "required",
+              "message": "Your password is required"
+            }, {
+              "type": "matches", //@ts-ignore
+              "regexp": "^(?=.*[a-z])(?=.*[A-Z])(?=.*\\d)(?=.*[#$^+=!*()@%&]).{8,1000}$",
+              "message": translate('constraints.matches.password')
+            }]
+          },
+          confirmPassword: {
+            type: type.string,
+            format: format.password,
+            label: "Confirm password",
+            constraints: [
+              {
+                "type": "required",
+                "message": "a confirm password is required"
+              },
+              {
+                "type": "oneOf", //@ts-ignore
+                "arrayOfValues": [
+                  {
+                    "ref": "password"
+                  }
+                ],
+                "message": "confirm password and password must be equal"
+              }
+            ]
+          },
+        },
+        formatter: ''
+      },
+      {
+        id: nanoid(32),
+        type: 'email',
+        title: 'confirmation email',
+        emails: ["${form.email}"],
+        message: ""
+      },
+    ];
+
+    const templates: IProcessTemplate[] = [
+      {
+        id: 'default-account-creation',
+        name: translate('tenant.security.account.creation.process.doc.default.workflow'),
+        steps: defaultWorkflow,
+      },
+    ];
+
+    if (teamQuery.data) {
+      templates.push({
+        id: 'default-account-creation-admin',
+        name: translate('tenant.security.account.creation.process.doc.default.workflow.admin'),
+        steps: [...defaultWorkflow, {
+          type: 'teamAdmin',
+          id: nanoid(),
+          title: 'admin validation',
+          team: teamQuery.data._id,
+        }],
+      });
+    }
+
+    return templates;
+  }, [teamQuery.data?._id, translate]);
 
   const schema: Schema = {
     isPrivate: {
@@ -114,83 +209,7 @@ export const SecurityForm = (props: {
     }
   }
 
-  const AccountCreationProcessDocumentation = (props: { close: () => void, updateProcess: (process: IValidationStep[]) => void }) => {
-    const defaultWorkflow: IValidationStep[] = [
-      {
-        id: nanoid(32),
-        type: 'form',
-        title: 'form',
-        schema: {
-          name: {
-            type: type.string,
-            label: "Name",
-            constraints: [{
-              "type": "required",
-              "message": "Your name is required"
-            }]
-          },
-          email: {
-            type: type.string,
-            label: "Email",
-            constraints: [{
-              "type": "required",
-              "message": "Your email is required"
-            }, {
-              "type": "email",
-              "message": "Your email needs to be an email"
-            }]
-          },
-          password: {
-            type: type.string,
-            format: format.password,
-            label: "Password",
-            constraints: [{
-              "type": "required",
-              "message": "Your password is required"
-            }, {
-              "type": "matches", //@ts-ignore
-              "regexp": "^(?=.*[a-z])(?=.*[A-Z])(?=.*\\d)(?=.*[#$^+=!*()@%&]).{8,1000}$",
-              "message": translate('constraints.matches.password')
-            }]
-          },
-          confirmPassword: {
-            type: type.string,
-            format: format.password,
-            label: "Confirm password",
-            constraints: [
-              {
-                "type": "required",
-                "message": "a confirm password is required"
-              },
-              {
-                "type": "oneOf", //@ts-ignore
-                "arrayOfValues": [
-                  {
-                    "ref": "password"
-                  }
-                ],
-                "message": "confirm password and password must be equal"
-              }
-            ]
-          },
-        },
-        formatter: ''
-      }, {
-        id: nanoid(32),
-        type: 'email',
-        title: 'confirmation email',
-        emails: ["${form.email}"],
-        message: ""
-      },
-    ];
-
-    const defaultWorkflowWithAdmin: IValidationStep[] = [...defaultWorkflow, {
-      type: 'teamAdmin',
-      id: nanoid(),
-      title: 'admin validation',
-      team: teamQuery.data!._id
-    }];
-
+  const AccountCreationProcessDocumentation = (props: { close: () => void }) => {
     return (
       <div className="alert alert-info" role="alert">
         <div className="d-flex justify-content-between">
@@ -214,14 +233,6 @@ export const SecurityForm = (props: {
             <strong>{translate('validation.workflow.team.admin')}</strong> : {translate('tenant.security.account.creation.process.doc.step.admin')}
           </li>
         </ul>
-        <hr />
-        <div className="mb-0">
-          {translate('tenant.security.account.creation.process.doc.footer')}
-          <div className='d-flex flex-start gap-2'>
-            <button className="btn --tertiary" onClick={() => props.updateProcess(defaultWorkflow)}>{translate('tenant.security.account.creation.process.doc.default.workflow')}</button>
-            <button className="btn --tertiary" onClick={() => props.updateProcess(defaultWorkflowWithAdmin)}>{translate('tenant.security.account.creation.process.doc.default.workflow.admin')}</button>
-          </div>
-        </div>
       </div>
     )
   }
@@ -286,6 +297,7 @@ export const SecurityForm = (props: {
         team={teamQuery.data!._id}
         tenant={props.tenant as ITenant}
         documentation={AccountCreationProcessDocumentation}
+        templates={defaultAccountCreationTemplates}
         iconTarget={KeyRound}
       />,
       defaultSize: 90
@@ -301,6 +313,7 @@ export const SecurityForm = (props: {
         team={teamQuery.data!._id}
         tenant={props.tenant as ITenant}
         documentation={TeamCreationProcessDocumentation}
+        templates={props.tenant.subscriptionProcessTemplates}
         allowFormStep={true}
         iconTarget={UserGroup}
         hideFormConfiguration

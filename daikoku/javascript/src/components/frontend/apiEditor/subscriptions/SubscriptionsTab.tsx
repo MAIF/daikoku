@@ -18,7 +18,7 @@ import { api as API, Can, formatDate, manage, SideSheet, SideSheetActions } from
 type SubscriptionsTabProps = {
   api: IApi;
   ownerTeam: ITeamSimple;
-  plans: Array<IUsagePlan>;
+  plans: Array<Pick<IUsagePlan, "_id" | "customName">>;
 };
 
 type AdvancedFilters = {

@@ -77,6 +77,7 @@ case class OtoroshiService(
 
 
 case class SubscriptionProcess(
+    templateId: Option[String] = None,
     steps: Seq[ValidationStep] = Seq.empty
 ) extends CanJson[SubscriptionProcess] {
   val checksum: Option[String] = processChecksum(steps)
@@ -258,16 +259,18 @@ case class UsagePlan(
     * payment validation step is removed as well, as it would otherwise refer to
     * a product that is no longer billed.
     */
-  def clearPayment: UsagePlan =
+  def clearPayment: UsagePlan = {
+    val steps = subscriptionProcess.steps.filterNot(_.name == "payment")
     this.copy(
       costPerMonth = None,
       costPerRequest = None,
       currency = None,
       paymentSettings = None,
-      subscriptionProcess = SubscriptionProcess(steps =
-        subscriptionProcess.steps.filterNot(_.name == "payment")
-      )
+      subscriptionProcess =
+        if (steps == subscriptionProcess.steps) subscriptionProcess
+        else SubscriptionProcess(steps = steps)
     )
+  }
 
   def addSubscriptionStep(
       step: ValidationStep,
@@ -799,6 +802,8 @@ case class AccessibleApisWithNumberOfApis(
 )
 
 case class AuthorizationApi(team: String, authorized: Boolean, pending: Boolean)
+
+case class SubscriptionProcessTemplate( id: String, name: String, steps: Seq[ValidationStep])
 
 sealed trait ValidationStep {
   def id: String

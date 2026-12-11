@@ -76,7 +76,7 @@ export const TeamApiConsumption = ({
       Services.getVisiblePlans(api._id, api.currentVersion),
   });
 
-  const mappers = (plans: IUsagePlan[]) => [
+  const mappers = (plans: Array<Pick<IUsagePlan, '_id' | 'customName'>>) => [
     {
       type: 'LineChart',
       label: (data: Array<IgqlConsumption>) => {
@@ -114,7 +114,7 @@ export const TeamApiConsumption = ({
     {
       label: translate({ key: 'Plan', plural: true }),
       formatter: (data: Array<IgqlConsumption>) => <div className="row">
-        {plans.map((plan: IUsagePlan) => <div key={plan._id} className="col-sm-4 col-lg-3">
+        {plans.map((plan) => <div key={plan._id} className="col-sm-4 col-lg-3">
           <PlanLightConsumption
             api={api}
             team={currentTeam}
@@ -184,7 +184,7 @@ type PlanLightConsumptionType = {
   api: IApi,
   team: ITeamSimple
   key: string
-  plan: IUsagePlan,
+  plan: Pick<IUsagePlan, '_id' | 'customName'>,
   data: any
   period: {
     from: Date

@@ -8,7 +8,7 @@ import { SwaggerUIBundle } from 'swagger-ui-dist';
 import { I18nContext, ModalContext } from '../../../contexts';
 import { GlobalContext } from '../../../contexts/globalContext';
 import * as Services from '../../../services';
-import { IApi, isError, ISubscription, ISwagger, ITeamSimple, ITesting, IUsagePlan, IWithTesting } from '../../../types';
+import { IApi, isError, ISubscription, ISwagger, ITeamSimple, ITesting, IUsagePlan, IVisibleUsagePlan, IWithTesting } from '../../../types';
 import { api as API, Can, InfoCallout, manage, Spinner } from '../../utils';
 import { SpecificationSideSheet } from '../apiEditor/sheets/SpecificationSideSheet';
 import { TestingSideSheet } from '../apiEditor/sheets/TestingSideSheet';
@@ -17,7 +17,8 @@ import { TestingSideSheet } from '../apiEditor/sheets/TestingSideSheet';
 import 'swagger-ui-dist/swagger-ui.css';
 
 
-export type TestingKeyOption = {
+export type TestingKeyOption = 
+{
   subscription: string
   plan: string
   label: string
@@ -25,7 +26,7 @@ export type TestingKeyOption = {
 
 export const toTestingKeys = (
   subscriptions: Array<ISubscription>,
-  plans: Array<IUsagePlan>,
+  plans: Array<Pick<IUsagePlan, "_id" | "customName">>,
   teams: Array<ITeamSimple>
 ): Array<TestingKeyOption> =>
   subscriptions
@@ -301,7 +302,7 @@ type EnvironmentsSwaggerProps = {
 export const EnvironmentsTest = (props: EnvironmentsSwaggerProps) => {
   const { translate } = useContext(I18nContext);
 
-  const [selectedEnvironment, setSelectedEnvironment] = useState<IUsagePlan>()
+  const [selectedEnvironment, setSelectedEnvironment] = useState<IVisibleUsagePlan>()
 
   const queryClient = useQueryClient();
   const environmentsQuery = useQuery({
@@ -317,18 +318,27 @@ export const EnvironmentsTest = (props: EnvironmentsSwaggerProps) => {
       }),
   })
 
-  const savePlan = (plan: IUsagePlan) => {
-    return (
-      Services.updatePlan(props.ownerTeam._id, props.api._id, props.api.currentVersion, plan)
-        .then(() => toast.success(translate('update.plan.successful.toast.label')))
-        .then(() => queryClient.invalidateQueries({ queryKey: ['environments'] }))
-    )
-  }
-
   if (!selectedEnvironment && environmentsQuery.isLoading) {
     return <Spinner />
   } else if (selectedEnvironment && environmentsQuery.data) {
-    const environments: IUsagePlan[] = environmentsQuery.data
+    const environments: IVisibleUsagePlan[] = environmentsQuery.data
+    const savePlan = (plan: IVisibleUsagePlan) =>
+      Services.updateVisiblePlan(props.ownerTeam._id, props.api._id, props.api.currentVersion, selectedEnvironment, plan)
+        .then((response) => {
+          if (isError(response)) {
+            toast.error(response.error);
+            return response;
+          }
+          return queryClient.invalidateQueries({ queryKey: ['environments'] }).then(() => {
+            toast.success(translate('update.plan.successful.toast.label'));
+            return response;
+          });
+        })
+        .catch((error: unknown) => {
+          const message = error instanceof Error ? error.message : String(error);
+          toast.error(message);
+          return { error: message };
+        });
     return (
       <div className='d-flex flex-column'>
         <Select

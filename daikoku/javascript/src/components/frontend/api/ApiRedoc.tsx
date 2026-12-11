@@ -8,7 +8,7 @@ import { RedocStandalone, SideNavStyleEnum } from 'redoc';
 import { I18nContext, ModalContext } from '../../../contexts';
 import { GlobalContext } from '../../../contexts/globalContext';
 import * as Services from '../../../services';
-import { IApi, isError, ISwagger, ITeamSimple, IUsagePlan, IWithSwagger, SpecificationType } from '../../../types';
+import { IApi, isError, ISwagger, ITeamSimple, IVisibleUsagePlan, IWithSwagger, SpecificationType } from '../../../types';
 import { SpecificationSideSheet } from '../apiEditor/sheets/SpecificationSideSheet';
 import { api as API, Can, manage } from '../../utils';
 import { Option } from '../../utils/Option';
@@ -37,7 +37,7 @@ export function ApiRedoc<T extends IWithSwagger>(props: ApiRedocProps<T>) {
   const specUrl = `${props.swaggerUrl}${props.swaggerUrl.includes('?') ? '&' : '?'}revision=${revision}`
 
   const save = (entity: T) => props.save(entity).then((result) => {
-    setRevision((current) => current + 1)
+    if (!result || !isError(result)) setRevision((current) => current + 1)
     return result
   })
 
@@ -154,7 +154,7 @@ export const EnvironmentsRedoc = (props: EnvironmentsRedocProps) => {
   const { translate } = useContext(I18nContext);
   const { closeRightPanel } = useContext(ModalContext);
 
-  const [selectedEnvironment, setSelectedEnvironment] = useState<IUsagePlan>()
+  const [selectedEnvironment, setSelectedEnvironment] = useState<IVisibleUsagePlan>()
 
   const queryClient = useQueryClient();
   const environmentsQuery = useQuery({
@@ -170,19 +170,28 @@ export const EnvironmentsRedoc = (props: EnvironmentsRedocProps) => {
       }),
   })
 
-  const savePlan = (plan: IUsagePlan) => {
-    return (
-      Services.updatePlan(props.ownerTeam._id, props.api._id, props.api.currentVersion, plan)
-        .then(() => toast.success(translate('update.plan.successful.toast.label')))
-        .then(() => queryClient.invalidateQueries({ queryKey: ['environments'] }))
-        .then(closeRightPanel)
-    )
-  }
-
   if (!selectedEnvironment && environmentsQuery.isLoading) {
     return <Spinner />
   } else if (selectedEnvironment && environmentsQuery.data) {
-    const environments: IUsagePlan[] = environmentsQuery.data
+    const environments: IVisibleUsagePlan[] = environmentsQuery.data
+    const savePlan = (plan: IVisibleUsagePlan) =>
+      Services.updateVisiblePlan(props.ownerTeam._id, props.api._id, props.api.currentVersion, selectedEnvironment, plan)
+        .then((response) => {
+          if (isError(response)) {
+            toast.error(response.error);
+            return response;
+          }
+          return queryClient.invalidateQueries({ queryKey: ['environments'] }).then(() => {
+            toast.success(translate('update.plan.successful.toast.label'));
+            closeRightPanel();
+            return response;
+          });
+        })
+        .catch((error: unknown) => {
+          const message = error instanceof Error ? error.message : String(error);
+          toast.error(message);
+          return { error: message };
+        });
 
     return (
       <div className='d-flex flex-column'>

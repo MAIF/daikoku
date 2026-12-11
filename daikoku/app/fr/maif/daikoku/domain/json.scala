@@ -42,19 +42,19 @@ object json {
   val SubscriptionProcessFormat = new Format[SubscriptionProcess] {
     override def reads(json: JsValue): JsResult[SubscriptionProcess] =
       json match {
-        case JsArray(_) =>
-          SeqValidationStepFormat
-            .reads(json)
-            .map(steps => SubscriptionProcess(steps = steps))
+        case steps: JsArray =>
+          SeqValidationStepFormat.reads(steps).map(steps => SubscriptionProcess(steps = steps))
         case obj: JsObject =>
-          (obj \ "steps")
-            .validate(using SeqValidationStepFormat)
-            .map(steps => SubscriptionProcess(steps = steps))
+          for {
+            steps <- (obj \ "steps").validate(using SeqValidationStepFormat)
+            templateId <- (obj \ "templateId").validateOpt[String]
+          } yield SubscriptionProcess(steps = steps, templateId = templateId)
         case _ =>
           JsError("subscriptionProcess is neither an array nor an object")
       }
 
     override def writes(o: SubscriptionProcess): JsValue = Json.obj(
+      "templateId" -> o.templateId,
       "steps" -> Json.toJson(o.steps)(using SeqValidationStepFormat),
       "checkSum" -> o.checksum
     )
@@ -617,6 +617,31 @@ object json {
       }
 
     override def writes(o: UsagePlanVisibility): JsValue = JsString(o.name)
+  }
+
+  val SubscriptionProcessTemplateFormat = new Format[SubscriptionProcessTemplate] {
+    override def writes(template: SubscriptionProcessTemplate): JsValue =
+      Json.obj(
+        "id" -> template.id,
+        "name" -> template.name,
+        "steps" -> SeqValidationStepFormat.writes(template.steps)
+      )
+
+    override def reads(json: JsValue): JsResult[SubscriptionProcessTemplate] = {
+      val result = for {
+        id <- (json \ "id").validate[String]
+        name <- (json \ "name").validate[String]
+        steps <- (json \ "steps").validate[Seq[ValidationStep]](
+          using SeqValidationStepFormat
+        )
+      } yield SubscriptionProcessTemplate(id, name, steps)
+      result match {
+        case error: JsError =>
+          AppLogger.error(s"Invalid subscription process template: ${error.errors}")
+        case _ => ()
+      }
+      result
+    }
   }
 
   val ValidationStepFormat = new Format[ValidationStep] {
@@ -1897,6 +1922,9 @@ object json {
             defaultAuthorizedOtoroshiEntities =
               (json \ "defaultAuthorizedOtoroshiEntities")
                 .asOpt(using SeqTeamAuthorizedEntitiesFormat),
+            subscriptionProcessTemplates =
+              ( json \ "subscriptionProcessTemplates")
+                .asOpt(using SeqSubscriptionProcessTemplatesFormat),
             teamCreationSecurity =
               (json \ "teamCreationSecurity").asOpt[Boolean]
           )
@@ -1985,6 +2013,10 @@ object json {
           .map(SeqTeamAuthorizedEntitiesFormat.writes)
           .getOrElse(JsNull)
           .as[JsValue],
+        "subscriptionProcessTemplates" ->
+          SeqSubscriptionProcessTemplatesFormat.writes(
+          o.subscriptionProcessTemplates.getOrElse(Seq.empty)
+          ),
         "teamCreationSecurity" -> o.teamCreationSecurity
           .map(JsBoolean)
           .getOrElse(JsBoolean(false))
@@ -6031,6 +6063,11 @@ object json {
     Format(
       Reads.seq(using ValidationStepFormat),
       Writes.seq(using ValidationStepFormat)
+    )
+  val SeqSubscriptionProcessTemplatesFormat: Format[Seq[SubscriptionProcessTemplate]] =
+    Format(
+      Reads.seq(using SubscriptionProcessTemplateFormat),
+      Writes.seq(using SubscriptionProcessTemplateFormat)
     )
   val SeqWorkflowStepFormat =
     Format(

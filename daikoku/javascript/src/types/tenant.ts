@@ -1,4 +1,4 @@
-import { IAuthorizedEntities, IValidationStep } from './api';
+import {IAuthorizedEntities, IProcessTemplate, IValidationStep} from './api';
 import { ITeamSimple, IUser, IUserSimple } from './team';
 import { Language } from './types';
 
@@ -178,6 +178,7 @@ export interface ITenant {
     otoroshiSettingsId: string;
     authorizedEntities: IAuthorizedEntities;
   }>;
+  subscriptionProcessTemplates: Array<IProcessTemplate>;
   teamCreationSecurity?: boolean;
 }
 

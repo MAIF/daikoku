@@ -2,7 +2,7 @@ import { FormRef } from '@maif/react-forms';
 import { useContext, useRef } from 'react';
 
 import { I18nContext } from '../../../../contexts';
-import { IWithSwagger } from '../../../../types';
+import { isError, IWithSwagger } from '../../../../types';
 import { TeamApiSwagger } from '../../../backoffice/apis/TeamApiSwagger';
 import { SideSheet, SideSheetActions } from '../../../utils';
 
@@ -30,7 +30,9 @@ export const SpecificationSideSheet = <T extends IWithSwagger>(props: Specificat
       <TeamApiSwagger
         value={props.entity}
         reference={formRef}
-        save={(entity) => props.save(entity).then(props.onClose)}
+        save={(entity) => props.save(entity).then((result) => {
+          if (!result || !isError(result)) props.onClose();
+        })}
       />
     </SideSheet>
   );

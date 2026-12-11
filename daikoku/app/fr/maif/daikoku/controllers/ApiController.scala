@@ -663,12 +663,21 @@ class ApiController(
             case UserLevel.Admin => json.SeqUsagePlanFormat.writes(filteredPlans)
             case UserLevel.User => JsArray(filteredPlans.map(p => p.asJson.as[JsObject] - "subscriptionProcess" - "testing" +
               ("testing" -> p.testing.map(_.asSafeJson).getOrElse(Json.obj())) +
-              ("subscriptionProcess" -> JsArray(p.subscriptionProcess.steps.map {
-                case process@ValidationStep.Form(_,_,_,_,_,_) => process.asJson
-                case process => Json.obj("name" -> process.name)
-              }))))
-            case UserLevel.Guest if ctx.tenant.apiReferenceHideForGuest.getOrElse(true) => JsArray(filteredPlans.map(_.asJson.as[JsObject] - "otoroshiTarget" - "documentation" - "SubscriptionProcess" - "testing" - "swagger"))
-            case _ => JsArray(filteredPlans.map(_.asJson.as[JsObject] - "otoroshiTarget" - "documentation" - "subscriptionProcess" - "testing"))
+              ("subscriptionProcess" ->
+                Json.obj(
+                  "templateId" -> p.subscriptionProcess.templateId,
+                  "steps" -> JsArray(p.subscriptionProcess.steps.map {
+                    case process@ValidationStep.Form(_,_,_,_,_,_) => process.asJson
+                    case process => Json.obj("name" -> process.name)
+                  }
+                )
+                ))))
+            case UserLevel.Guest if ctx.tenant.apiReferenceHideForGuest.getOrElse(true) =>
+              JsArray(filteredPlans
+                .map(_.asJson.as[JsObject] - "otoroshiTarget" - "documentation" - "SubscriptionProcess" - "testing" - "swagger" + ("subscriptionProcess" -> JsNull)))
+            case _ =>
+              JsArray(filteredPlans
+                .map(_.asJson.as[JsObject] - "otoroshiTarget" - "documentation" - "subscriptionProcess" - "testing" + ("subscriptionProcess" -> JsNull)))
           }
 
           Ok(jsonPlans)

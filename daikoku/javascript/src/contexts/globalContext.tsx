@@ -56,6 +56,7 @@ const initContext: TGlobalContext = {
     tenantMode: TenanMode.default,
     display: Display.default,
     environments: [],
+    subscriptionProcessTemplates: [],
     loginProvider: 'Local',
     thirdPartyPaymentSettings: [],
     otoroshiSettings: [],

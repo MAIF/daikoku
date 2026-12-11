@@ -15,6 +15,7 @@ import * as Services from '../../../../services';
 import { isPlanSelectableForBatch } from '../../../../services/subscriptions';
 import {
   IApi,
+  isError,
   IPlansWithCount,
   ISubscription,
   ISubscriptionDemand,
@@ -39,7 +40,7 @@ import { getOtoroshiTargetReason, getSubscriptionHelp, isSubscriptionDisabled } 
 import { ApiKeyRequestSideSheet, AskForApikeys } from '../keyRequest/ApiKeyRequestSideSheet';
 import { withoutGeneratedKey } from '../sheets/TestingSideSheet';
 import { EnvironmentSheetTab, EnvironmentSideSheet } from './EnvironmentSideSheet';
-import { fromRestPlan, hasTeamLeftToSubscribe, teamsAllowedFor, toUsagePlan } from './planUtils';
+import { hasTeamLeftToSubscribe, teamsAllowedFor, toUsagePlan } from './planUtils';
 
 type EnvironmentsTabProps = {
   api: IApi;
@@ -165,8 +166,12 @@ export const EnvironmentsTab = (props: EnvironmentsTabProps) => {
 
   const createEmpty = () =>
     Services.fetchNewPlan().then((plan) => {
+      if (isError(plan)) {
+        toast.error(plan.error);
+        return;
+      }
       close();
-      editEnvironment(fromRestPlan(plan), true);
+      editEnvironment(plan, true);
     });
 
   const createEnvironment = () => {
@@ -195,7 +200,7 @@ export const EnvironmentsTab = (props: EnvironmentsTabProps) => {
                   onClose: (plan) =>
                     editEnvironment(
                       {
-                        ...cloneDeep(fromRestPlan(plan)),
+                        ...cloneDeep(plan),
                         _id: nanoid(32),
                         customName: `${plan.customName} (import)`,
                         testing: withoutGeneratedKey(plan.testing),

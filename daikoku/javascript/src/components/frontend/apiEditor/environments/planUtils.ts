@@ -6,7 +6,6 @@ import {
   ITenant,
   IUsagePlan,
   IUsagePlanGQL,
-  IValidationStep,
 } from '../../../../types';
 
 export const toUsagePlan = (plan: IUsagePlanGQL): IUsagePlan => ({
@@ -14,20 +13,6 @@ export const toUsagePlan = (plan: IUsagePlanGQL): IUsagePlan => ({
   authorizedTeams: plan.authorizedTeams.map((team) => team._id),
 });
 
-type RestUsagePlan = Omit<IUsagePlan, 'subscriptionProcess'> & {
-  subscriptionProcess: {
-    steps: Array<IValidationStep>;
-  };
-};
-
-export const fromRestPlan = (plan: IUsagePlan | IUsagePlanGQL): IUsagePlan => {
-  const rest = plan as unknown as RestUsagePlan;
-
-  return {
-    ...rest,
-    subscriptionProcess: rest.subscriptionProcess.steps,
-  };
-};
 
 const planAllowsTeam = (plan: IUsagePlanGQL, team: ITeamSimple, ownerTeam: ITeamSimple) =>
   plan.visibility === 'Public' || team._id === ownerTeam._id || plan.authorizedTeams.some((t) => t._id === team._id);
