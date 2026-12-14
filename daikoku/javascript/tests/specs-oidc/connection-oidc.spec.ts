@@ -1,6 +1,6 @@
 import test, { expect } from '@playwright/test';
 import { PAM, JIM, MICHAEL, TOBY, IUser } from './users';
-import { ACCUEIL, adminApikeyId, adminApikeySecret, exposedPort, loginOidcAs, logout, tenant } from './utils';
+import { ACCUEIL, adminApikeyId, adminApikeySecret, exposedPort, HOME, loginOidcAs, logout, tenant } from './utils';
 import { env } from 'process';
 
 test.beforeEach(async () => {
@@ -214,4 +214,14 @@ test("[#1121]: handle uppercase in user mail & [#1120]: connected user has no mo
   await page.getByText('Utilisateurs', { exact: true }).click();
   await expect(page.getByText('Andy Bernard')).toBeVisible();
 })
+
+test('Sans auth locale, les pages signup et reset redirigent vers le catalogue', async ({ page }) => {
+  await page.goto(`${HOME}signup`);
+  await expect(page).toHaveURL(ACCUEIL);
+  await expect(page.getByRole('button', { name: 'Création d\'un compte' })).toHaveCount(0);
+
+  await page.goto(`${HOME}reset`);
+  await expect(page).toHaveURL(ACCUEIL);
+  await expect(page.getByRole('button', { name: 'Réinitialisation' })).toHaveCount(0);
+});
 

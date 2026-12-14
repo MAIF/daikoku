@@ -1,10 +1,10 @@
 import { constraints, Form, format, type } from '@maif/react-forms';
 import { useContext, useEffect, useState } from 'react';
-import { useNavigate } from 'react-router-dom';
+import { Navigate, useNavigate } from 'react-router-dom';
 
 import { I18nContext } from '../../../contexts';
 import { GlobalContext } from '../../../contexts/globalContext';
-import { isConstraint, IUserSimple } from '../../../types';
+import { AuthProvider, isConstraint, IUserSimple } from '../../../types';
 import { Option } from '../../utils';
 
 export const Signup = () => {
@@ -89,6 +89,10 @@ export const Signup = () => {
         }
       });
   };
+
+  if (tenant.authProvider !== AuthProvider.local) {
+    return <Navigate to="/apis" replace />;
+  }
 
   if (state === 'done') {
     return (

@@ -2,10 +2,13 @@ import { SubmitEvent, useContext, useRef, useState } from 'react';
 import { Link, useParams, useSearchParams } from 'react-router-dom';
 
 import { I18nContext } from '../../contexts';
+import { GlobalContext } from '../../contexts/globalContext';
 import * as Services from '../../services/index';
+import { AuthProvider } from '../../types';
 
 export function LoginPage() {
   const { Translation, translate } = useContext(I18nContext);
+  const { tenant } = useContext(GlobalContext);
   const buttonRef = useRef<HTMLButtonElement>(null);
 
   const { provider } = useParams()
@@ -50,6 +53,7 @@ export function LoginPage() {
   };
 
   const { loginError } = state;
+  const canSignupOrResetPassword = tenant.authProvider === AuthProvider.local;
 
   return (
     <div>
@@ -97,7 +101,7 @@ export function LoginPage() {
               <Translation i18nkey="login.btn.label">Login</Translation>
             </button>
           </div>
-          {provider === 'Local' && (
+          {canSignupOrResetPassword && (
             <div className='d-flex justify-content-between'>
               <div className="mb-3">
                 <Link to="/reset">

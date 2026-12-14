@@ -1888,8 +1888,6 @@ object json {
               .asOpt[Boolean],
             apiReferenceHideForGuest = (json \ "apiReferenceHideForGuest")
               .asOpt[Boolean],
-            defaultMessage = (json \ "defaultMessage")
-              .asOpt[String],
             tenantMode = (json \ "tenantMode").asOpt(using TenantModeFormat),
             aggregationApiKeysSecurity = (json \ "aggregationApiKeysSecurity")
               .asOpt[Boolean],
@@ -1976,10 +1974,6 @@ object json {
         "apiReferenceHideForGuest" -> o.apiReferenceHideForGuest
           .map(JsBoolean)
           .getOrElse(JsBoolean(true))
-          .as[JsValue],
-        "defaultMessage" -> o.defaultMessage
-          .map(JsString.apply)
-          .getOrElse(JsNull)
           .as[JsValue],
         "tenantMode" -> o.tenantMode
           .map(TenantModeFormat.writes)
@@ -6146,6 +6140,8 @@ object json {
               (json \ "adoptExisting").asOpt[Boolean].getOrElse(false),
             folderPerTeam =
               (json \ "folderPerTeam").asOpt[Boolean].getOrElse(false),
+            teamFoldersBySlug =
+              (json \ "teamFoldersBySlug").asOpt[Boolean].getOrElse(false),
             allowDeletions =
               (json \ "allowDeletions").asOpt[Boolean].getOrElse(true),
             token = (json \ "token")
@@ -6169,6 +6165,7 @@ object json {
         "maxDeletionPercent" -> o.maxDeletionPercent,
         "adoptExisting" -> o.adoptExisting,
         "folderPerTeam" -> o.folderPerTeam,
+        "teamFoldersBySlug" -> o.teamFoldersBySlug,
         "allowDeletions" -> o.allowDeletions,
         "token" -> o.token
       )

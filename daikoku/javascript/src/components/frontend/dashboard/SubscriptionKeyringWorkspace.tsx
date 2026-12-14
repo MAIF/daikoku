@@ -37,21 +37,21 @@ import {
   WorkspaceFolder,
   WorkspacePlan,
 } from '../../../services/keyringWorkspace';
-import { IApiWithAuthorization, ITeamSimple } from '../../../types';
+import { ITeamSimple } from '../../../types';
 import { Display } from '../../../types/tenant';
 import { isPlanSelectableForBatch } from '../../../services/subscriptions';
 import { SubscriptionKeyringProposal } from './SubscriptionKeyringProposal';
 import { SubscriptionKeyringReview } from './SubscriptionKeyringReview';
-import { useSubscriptionBatch } from './useSubscriptionBatch';
+import { type SubscriptionBatchApi, useSubscriptionBatch } from './useSubscriptionBatch';
 import './subscriptionKeyringWorkspace.scss';
-import { Callout } from '../../inputs/Callout';
 import { Checkbox } from '../../inputs';
-import { BeautifulTitle } from '../..';
+import { Callout } from '../..';
 
 export type KeyringWorkspaceLocationState = {
-  apis: IApiWithAuthorization[];
+  apis: SubscriptionBatchApi[];
   team: ITeamSimple;
   selectionQueryKey?: readonly string[];
+  source?: { path: string; planIds: string[] };
 };
 
 export function SubscriptionKeyringWorkspace() {
@@ -143,8 +143,8 @@ function WorkspacePlanCard({
           aria-label={translate({ key: 'subscription.workspace.select', replacements: [label] })}
         />
         <span>
-          <strong>{item.plan.customName}</strong>
-          <small className="d-block text-muted">{item.api.name}</small>
+          <strong>{item.api.name}</strong>
+          <small className="d-block text-muted">{item.plan.customName}</small>
           {item.api.state === 'deprecated' && (
             <span className="badge --warning mt-1">{translate('subscription.workspace.deprecated.badge')}</span>
           )}
@@ -217,7 +217,7 @@ function WorkspaceKeyringImport({
             <KeyRound size={20} className="keyring-workspace__folder-icon" />
             <span>
               <strong>{keyring.customName || keyring._id}</strong>
-              {keyring.customName && <small className="d-block text-muted">{keyring._id}</small>}
+              {keyring.customName && <small className="d-block text-muted">{translate('Client Id')}: {keyring._id}</small>}
             </span>
           </label>
         ))}
@@ -237,11 +237,8 @@ function WorkspaceKeyringImport({
           disabled={selectedIds.length === 0}
           onClick={() => onImport(selectedIds)}
         >
-          <Import size={18} className="me-2" />
-          {translate({
-            key: 'subscription.workspace.import.confirm',
-            replacements: [String(selectedIds.length)],
-          })}
+          {translate('subscription.workspace.import.confirm')}
+          <span className="number-indicator --primary-invert">{selectedIds.length}</span>
         </button>
       </div>
     </>
@@ -278,12 +275,16 @@ function WorkspaceLeaveConfirmation({
   return null;
 }
 
-function KeyringWorkspace({ apis, team, selectionQueryKey }: KeyringWorkspaceLocationState) {
+function KeyringWorkspace({ apis, team, selectionQueryKey, source }: KeyringWorkspaceLocationState) {
   const { translate } = useContext(I18nContext);
   const { tenant } = useContext(GlobalContext);
   const { close, openCustomModal } = useContext(ModalContext);
   const navigate = useNavigate();
   const queryClient = useQueryClient();
+  const returnPath = source?.path ?? '/apis';
+  const returnLabel = translate(
+    source ? `subscription.workspace.${tenant.display}.back.to.plans` : 'subscription.workspace.back'
+  );
   const submitted = useRef(false);
   const {
     availablePlanSets,
@@ -292,14 +293,19 @@ function KeyringWorkspace({ apis, team, selectionQueryKey }: KeyringWorkspaceLoc
     failed,
     submitting,
     submitWithMotivation,
-  } = useSubscriptionBatch(apis, team, () => {
-    submitted.current = true;
-    if (selectionQueryKey) {
-      queryClient.removeQueries({ queryKey: selectionQueryKey, exact: true });
-    }
-    close();
-    navigate('/apis', { replace: true });
-  });
+  } = useSubscriptionBatch(
+    apis,
+    team,
+    () => {
+      submitted.current = true;
+      if (selectionQueryKey) {
+        queryClient.removeQueries({ queryKey: selectionQueryKey, exact: true });
+      }
+      close();
+      navigate(returnPath, { replace: true });
+    },
+    source?.planIds
+  );
   const [folders, setFolders] = useState<WorkspaceFolder[]>([]);
   const blocker = useBlocker(() => folders.length > 0 && !submitted.current);
   useBeforeUnload((event) => {
@@ -343,13 +349,22 @@ function KeyringWorkspace({ apis, team, selectionQueryKey }: KeyringWorkspaceLoc
   const canSelectPlan = (item: WorkspacePlan) => isPlanSelectableForBatch(item.plan, batchPlans);
   const bulkSelection = (items: WorkspacePlan[]) => {
     const candidates = items.filter(canSelectPlan);
+    const keys = candidates.map(workspacePlanKey);
     return {
-      keys: candidates.map(workspacePlanKey),
+      keys,
+      allSelected: keys.length > 0 && keys.every((key) => selectedKeys.includes(key)),
       requiresProcessChoice: candidates.length > 0 && !isPlanSelectableForBatch(
         candidates[0].plan,
         [...batchPlans, ...candidates.slice(1).map(({ plan }) => plan)]
       ),
     };
+  };
+  const toggleBulkSelection = (keys: string[]) => {
+    setSelectedKeys((current) =>
+      keys.every((key) => current.includes(key))
+        ? current.filter((key) => !keys.includes(key))
+        : [...new Set([...current, ...keys])]
+    );
   };
   const visiblePlans = unassigned.filter((item) =>
     `${item.api.name} ${item.plan.customName}`
@@ -551,7 +566,7 @@ function KeyringWorkspace({ apis, team, selectionQueryKey }: KeyringWorkspaceLoc
     return (
       <div className="p-4">
         <p role="alert">{translate('subscription.batch.plans.failed')}</p>
-        <Link to="/apis">{translate('subscription.workspace.back')}</Link>
+        <Link to={returnPath}>{returnLabel}</Link>
       </div>
     );
 
@@ -585,18 +600,18 @@ function KeyringWorkspace({ apis, team, selectionQueryKey }: KeyringWorkspaceLoc
           <h1>{translate('subscription.workspace.title')}</h1>
           <div className="d-flex flex-row gap-2 align-item-center">
             <div className="badge --info --ghost"><strong><Users /> {team.name}</strong></div>
-              <div className="badge --info">
-                <strong>Brouillon</strong>
-              </div>
+            <div className="badge --info">
+              <strong>Brouillon</strong>
+            </div>
           </div>
         </div>
         <div className="d-flex gap-2 flex-wrap">
-          <Link className={`btn --secondary ${submitting ? 'disabled' : ''}`} to="/apis">
-            {translate('subscription.workspace.back')}
+          <Link className={`btn --secondary ${submitting ? 'disabled' : ''}`} to={returnPath}>
+            {returnLabel}
           </Link>
         </div>
       </header>
-      {proposalOpen && subscriptionsQuery.data && tenant.display === Display.environment && (
+      {proposalOpen && subscriptionsQuery.data && (
         <SubscriptionKeyringProposal
           plans={plans}
           folders={folders}
@@ -617,31 +632,15 @@ function KeyringWorkspace({ apis, team, selectionQueryKey }: KeyringWorkspaceLoc
         </p>
       )}
       <div className="keyring-workspace__toolbar">
-        <span aria-live="polite">
-          {translate({
-            key: 'subscription.workspace.selected',
-            replacements: [String(selectedKeys.length)],
-          })}
-        </span>
         <button
           type="button"
-          className="btn --secondary"
-          disabled={submitting || selectedKeys.length === 0}
-          onClick={() => setSelectedKeys([])}
+          className="btn --secondary ms-auto"
+          disabled={submitting || proposalOpen || unassigned.length === 0 || hasUnavailablePlans}
+          onClick={arrange}
         >
-          {translate('subscription.workspace.clear')}
+          <WandSparkles size={18} className="me-2" aria-hidden="true" />
+          {translate(`subscription.workspace.${tenant.display}.proposal.action`)}
         </button>
-        {tenant.display === Display.environment && (
-          <button
-            type="button"
-            className="btn --secondary ms-auto"
-            disabled={submitting || proposalOpen || unassigned.length === 0 || hasUnavailablePlans}
-            onClick={arrange}
-          >
-            <WandSparkles size={18} className="me-2" />
-            {translate('subscription.workspace.proposal.action')}
-          </button>
-        )}
         {arrangementUndo && folders === arrangementUndo.after && (
           <button
             type="button"
@@ -672,44 +671,46 @@ function KeyringWorkspace({ apis, team, selectionQueryKey }: KeyringWorkspaceLoc
         <div className="keyring-workspace__layout">
           <WorkspaceDropZone
             id="unassigned"
-            label={translate('subscription.workspace.unassigned')}
+            label={translate(`subscription.workspace.${tenant.display}.unassigned`)}
           >
-            <h2>
-              {translate('subscription.workspace.unassigned')} <small>({unassigned.length})</small>
+            <h2 className='d-flex align-items-center gap-2'>
+              {translate(`subscription.workspace.${tenant.display}.unassigned`)} <span className='number-indicator --primary'>{unassigned.length}</span>
             </h2>
             {availablePlanSets
               .filter(({ plans }) => plans.length === 0)
               .map(({ api }) => (
                 <Callout
                   key={api.api._id}
-                  level="info"
+                  variant="info"
                   title={api.api.name}
-                  body={translate('subscription.batch.no.plans')}
-                />
+                  className='mb-3'
+                >
+                  {translate(`subscription.batch.no.plans.${tenant.display}`)}
+                </Callout>
               ))}
-            <input
+            {(visibleSelection.keys.length > 0 || !!search) && <input
               type="search"
               className="form-control mb-3"
               value={search}
               onChange={(event) => setSearch(event.target.value)}
-              aria-label={translate('subscription.workspace.search')}
-              placeholder={translate('subscription.workspace.search')}
-            />
-            <div className="d-flex gap-2 flex-wrap mb-3">
-              <button
-                type="button"
-                className="btn --secondary --small"
-                disabled={submitting || visibleSelection.keys.length === 0 || visibleSelection.requiresProcessChoice}
-                title={visibleSelection.requiresProcessChoice ? translate('subscription.workspace.selection.process.choose') : undefined}
-                onClick={() => setSelectedKeys((current) => [...new Set([...current, ...visibleSelection.keys])])}
-              >
-                {translate('subscription.workspace.select.visible')}
-              </button>
-            </div>
+              aria-label={translate(`subscription.workspace.${tenant.display}.search`)}
+              placeholder={translate(`subscription.workspace.${tenant.display}.search`)}
+            />}
+            {visibleSelection.keys.length > 0 && <button
+              type="button"
+              className="btn --secondary --small mb-3"
+              disabled={submitting || visibleSelection.keys.length === 0 || visibleSelection.requiresProcessChoice}
+              title={visibleSelection.requiresProcessChoice ? translate('subscription.workspace.selection.process.choose') : undefined}
+              onClick={() => toggleBulkSelection(visibleSelection.keys)}
+            >
+              {translate(visibleSelection.allSelected
+                ? 'subscription.workspace.unselect.all'
+                : 'subscription.workspace.select.all')}
+            </button>}
             {visibleSelection.requiresProcessChoice && (
               <p className="small text-muted">{translate('subscription.workspace.selection.process.choose')}</p>
             )}
-            {!visiblePlans.length && (
+            {!visiblePlans.length && !!search && (
               <p className="text-muted">{translate('subscription.workspace.no.plans')}</p>
             )}
             {[...visiblePlanGroups]
@@ -731,23 +732,22 @@ function KeyringWorkspace({ apis, team, selectionQueryKey }: KeyringWorkspaceLoc
                           type="button"
                           className="btn --secondary --small"
                           aria-label={translate({
-                            key: 'subscription.workspace.select.environment',
+                            key: selection.allSelected
+                              ? `subscription.workspace.${tenant.display}.unselect.environment`
+                              : `subscription.workspace.${tenant.display}.select.environment`,
                             replacements: [name],
                           })}
                           disabled={
                             submitting ||
                             selection.requiresProcessChoice ||
-                            selection.keys.length === 0 ||
-                            selection.keys.every((key) => selectedKeys.includes(key))
+                            selection.keys.length === 0
                           }
                           title={selection.requiresProcessChoice ? translate('subscription.workspace.selection.process.choose') : undefined}
-                          onClick={() =>
-                            setSelectedKeys((current) => [
-                              ...new Set([...current, ...selection.keys]),
-                            ])
-                          }
+                          onClick={() => toggleBulkSelection(selection.keys)}
                         >
-                          {translate('subscription.workspace.select.all')}
+                          {translate(selection.allSelected
+                            ? 'subscription.workspace.unselect.all'
+                            : 'subscription.workspace.select.all')}
                         </button>
                       </div>
                     )}
@@ -840,17 +840,32 @@ function KeyringWorkspace({ apis, team, selectionQueryKey }: KeyringWorkspaceLoc
                           }}
                         >
                           <KeyRound size={20} className="keyring-workspace__folder-icon" />
-                          <span>
-                            <strong>{folder.name}</strong>
-                            <small>
-                              {translate(
-                                folder.keyring
-                                  ? 'subscription.workspace.existing.folder'
-                                  : 'subscription.workspace.new.folder'
-                              )}
-                              {' · '}
-                              {folder.items.length} {translate('subscription.workspace.plans')}
-                            </small>
+                          <span className='w-100'>
+                            <div className='d-flex flex-row justify-content-between'>
+                              <strong>{folder.name}</strong>
+                              <button
+                                type="button"
+                                className="btn --secondary --icon-only"
+                                disabled={submitting}
+                                aria-label={translate({
+                                  key: 'subscription.workspace.remove',
+                                  replacements: [folder.name],
+                                })}
+                                onClick={() => {
+                                  setFolders((current) =>
+                                    current.filter((candidate) => candidate.id !== folder.id)
+                                  );
+                                  setSelectedKeys((current) =>
+                                    current.filter(
+                                      (key) =>
+                                        !folder.items.some((item) => workspacePlanKey(item) === key)
+                                    )
+                                  );
+                                }}
+                              >
+                                <Trash2 size={16} />
+                              </button>
+                            </div>
                           </span>
                         </button>
                         {reason && <small className="text-danger">{translate(reason)}</small>}
@@ -920,27 +935,13 @@ function KeyringWorkspace({ apis, team, selectionQueryKey }: KeyringWorkspaceLoc
                           <Trash2 size={16} />
                         </button>
                       </div>
-                      <p className="text-muted">
-                        {translate(
-                          folder.keyring
-                            ? 'subscription.workspace.existing.folder'
-                            : 'subscription.workspace.new.folder'
-                        )}
-                        {' · '}
-                        {folder.items.length} {translate('subscription.workspace.plans')}
-                      </p>
                       {folder.keyring && (
                         <>
-                          <p className="small text-muted">
-                            {translate('subscription.workspace.existing.preserved')}
-                          </p>
                           <details className="keyring-workspace__existing-access">
-                            <summary>
+                            <summary className='d-flex align-items-center gap-2'>
                               <LockKeyhole size={16} className="mx-2" aria-hidden="true" />
-                              {translate({
-                                key: 'subscription.workspace.existing.access',
-                                replacements: [String(existingAccess.length)],
-                              })}
+                              {translate('subscription.workspace.existing.access')}
+                              <span className="number-indicator --primary">{existingAccess.length}</span>
                             </summary>
                             <ul className="list-unstyled mb-0">
                               {existingAccess.map((subscription) => (
@@ -957,11 +958,9 @@ function KeyringWorkspace({ apis, team, selectionQueryKey }: KeyringWorkspaceLoc
                           </details>
                         </>
                       )}
-                      <h3 className="h6 mb-3">
-                        {translate({
-                          key: 'subscription.workspace.requested.access',
-                          replacements: [String(folder.items.length)],
-                        })}
+                      <h3 className="h6 d-flex align-items-center gap-2">
+                        {translate('subscription.workspace.requested.access')}
+                        <span className='number-indicator --primary'>{folder.items.length}</span>
                       </h3>
                       {folder.items.map((item) => (
                         <WorkspacePlanCard
@@ -975,7 +974,7 @@ function KeyringWorkspace({ apis, team, selectionQueryKey }: KeyringWorkspaceLoc
                       ))}
                       {folder.items.length === 0 && (
                         <p className="keyring-workspace__hint">
-                          {translate('subscription.workspace.drop')}
+                          {translate(`subscription.workspace.${tenant.display}.drop`)}
                         </p>
                       )}
                       {activeKeys.length > 0 && reason && (
@@ -1003,16 +1002,13 @@ function KeyringWorkspace({ apis, team, selectionQueryKey }: KeyringWorkspaceLoc
         <div aria-live="polite">
           <strong>
             {translate({
-              key: 'subscription.workspace.summary',
+              key: `subscription.workspace.${tenant.display}.summary`,
               replacements: [
                 String(assigned.length),
                 String(folders.filter((folder) => folder.items.length > 0).length),
               ],
             })}
           </strong>
-          <small className="d-block text-muted">
-            {translate('subscription.workspace.only.assigned')}
-          </small>
         </div>
         <button
           type="button"

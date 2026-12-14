@@ -187,4 +187,16 @@ button.chips {
     background-color: variables.$neutral-color-600;
     border-color: variables.$neutral-color-600;
   }
+
+  &.--primary {
+    background-color: variables.$primary-color;
+    border-color: variables.$primary-color;
+  }
+
+
+  &.--primary-invert {
+    background-color: variables.$primary-color-bg;
+    border-color: variables.$primary-color-bg;
+    color:  variables.$primary-color
+  }
 }

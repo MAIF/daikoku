@@ -104,7 +104,6 @@ deleteUserByQueue(userId, tenant)                            🟢 SYNC
 │  else: keep the user (exists in another tenant)                 │
 ├─ deleteUserFromAllTeams   (SQL: remove user from teams.users)   │
 ├─ deleteUserNotifications  (SQL: notifs + demands + validators)  │
-├─ deleteChat               (SQL: messages)                       │
 └─ delete userSessions      (SQL)                                 ▼
    🔵 ASYNC QueueJob.deleteUser: TeamInvitation notifs, messages
                                  → user delete (physical)
@@ -143,7 +142,7 @@ deleteTenant(id)                                             🟢 SYNC (no queue
 | API | 🟢 logical → 🔵 physical | 🟢 SYNC | 🟢 SYNC | 🔵 (posts/issues/docs/plans/demands) |
 | Plan | 🟢 logical → 🔵 physical | 🟢 SYNC | 🟢 SYNC | 🔵 (docs/demands/notifs) |
 | Team | 🟢 logical → 🔵 physical | 🟢 SYNC | 🟢 SYNC | 🔵 (notifs) + APIs cascade |
-| User | 🟢 logical → 🔵 physical | 🟢 SYNC (via team) | 🟢 SYNC | 🟢 SQL (teams/notifs/chat/sessions) + 🔵 |
+| User | 🟢 logical → 🔵 physical | 🟢 SYNC (via team) | 🟢 SYNC | 🟢 SQL (teams/notifs/sessions) + 🔵 |
 | **Tenant** | 🟢 logical | 🟢 deleteAll | ❌ **none** | 🟢 deleteAll (all SYNC, no queue) |
 
 The general pattern: **the entity is logically deleted right away (SYNC) so it disappears from the front, and an `Operation` finalizes the physical deletion + peripheral cleanup in the background (ASYNC)**.

@@ -310,7 +310,6 @@ case class Tenant(
     teamCreationSecurity: Option[Boolean] = None,
     subscriptionSecurity: Option[Boolean] = None,
     apiReferenceHideForGuest: Option[Boolean] = Some(true),
-    defaultMessage: Option[String] = None,
     tenantMode: Option[TenantMode] = None,
     aggregationApiKeysSecurity: Option[Boolean] = None,
     environmentAggregationApiKeysSecurity: Option[Boolean] = None,
@@ -405,10 +404,6 @@ case class Tenant(
       "apiReferenceHideForGuest" -> apiReferenceHideForGuest
         .map(JsBoolean)
         .getOrElse(JsBoolean(true))
-        .as[JsValue],
-      "defaultMessage" -> defaultMessage
-        .map(JsString.apply)
-        .getOrElse(JsNull)
         .as[JsValue],
       "tenantMode" -> tenantMode
         .map(mode => JsString.apply(mode.name))
@@ -698,6 +693,7 @@ case class RemoteCatalog(
     maxDeletionPercent: Int = 30,
     adoptExisting: Boolean = false,
     folderPerTeam: Boolean = false,
+    teamFoldersBySlug: Boolean = false,
     allowDeletions: Boolean = true,
     token: String = IdGenerator.token(64)
 ) extends CanJson[RemoteCatalog] {

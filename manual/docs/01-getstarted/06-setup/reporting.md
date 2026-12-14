@@ -30,7 +30,6 @@ Below is an example of what is sent by Daikoku. You can also [read the source co
       "teams": 6,
       "users": 3,
       "cmspages": 0,
-      "messages": 0,
       "api_posts": 0,
       "api_issues": 0,
       "evolutions": 0,

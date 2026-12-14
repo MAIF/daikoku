@@ -220,7 +220,12 @@ export type DynamicTableProps<T extends RowData> = {
   filters?: FilterDef[];
   defaultFilters?: ColumnFiltersState;
   defaultSorting?: SortingState;
+  /** Adds a leading selection column when true or a row predicate is provided. */
   enableRowSelection?: boolean | ((row: Row<DynamicTableFeatures, T>) => boolean);
+  /** Accessible label for a row checkbox; defaults to a translated label using getRowAriaLabel or the row id. */
+  getRowSelectionAriaLabel?: (row: T) => string;
+  /** Hide rather than disable checkboxes for rows that cannot be selected. */
+  hideUnselectableCheckboxes?: boolean;
   bulkActions?: BulkAction<T>[];
   pageSize?: number;
   persistFiltersInUrl?: boolean;
@@ -264,6 +269,8 @@ export function DynamicTable<T extends RowData>({
   defaultFilters = [],
   defaultSorting = [],
   enableRowSelection,
+  getRowSelectionAriaLabel,
+  hideUnselectableCheckboxes = false,
   bulkActions = [],
   persistFiltersInUrl = true,
   pageSize: initialPageSize = 25,
@@ -391,11 +398,36 @@ export function DynamicTable<T extends RowData>({
     [persistSelectionAcrossPages, currentSelectedRowCache, items, rowSelection, getRowId]
   );
 
+  const selectionEnabled = enableRowSelection !== undefined && enableRowSelection !== false;
   const resolvedColumns = useMemo(
-    () => typeof columns === 'function' ? columns({ setColumnFilters, selectAll, seedFilterLabels }) : columns,
-    // setColumnFilters and seedFilterLabels are stable
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-    [columns, selectAll]
+    (): ColumnDef<DynamicTableFeatures, T, any>[] => {
+      const suppliedColumns = typeof columns === 'function'
+        ? columns({ setColumnFilters, selectAll, seedFilterLabels })
+        : columns;
+      if (!selectionEnabled) return suppliedColumns;
+      return [
+        {
+          id: '__dynamic_table_selection__',
+          cell: ({ row }) => {
+            if (hideUnselectableCheckboxes && !row.getCanSelect()) return null;
+            const label = getRowSelectionAriaLabel?.(row.original) ?? translate({
+              key: 'table.select.item.label',
+              replacements: [getRowAriaLabel?.(row.original) ?? row.id],
+            });
+            return (
+              <Checkbox
+                aria-label={label}
+                checked={row.getIsSelected() || (selectAll && row.getCanSelect())}
+                disabled={!row.getCanSelect()}
+                onChange={row.getToggleSelectedHandler()}
+              />
+            );
+          },
+        },
+        ...suppliedColumns,
+      ];
+    },
+    [columns, selectAll, seedFilterLabels, selectionEnabled, hideUnselectableCheckboxes, getRowSelectionAriaLabel, getRowAriaLabel, translate]
   );
 
   const defaultData = useMemo(() => [], []);
@@ -411,9 +443,11 @@ export function DynamicTable<T extends RowData>({
     onSortingChange: setSorting,
     manualPagination: true,
     manualSorting: true,
-    enableRowSelection: isRowSelectable
-      ? (row) => isRowSelectable(row.original, selectedRows)
-      : (enableRowSelection === undefined ? false : enableRowSelection),
+    enableRowSelection: !selectionEnabled
+      ? false
+      : (row) =>
+        (typeof enableRowSelection !== 'function' || enableRowSelection(row)) &&
+        (!isRowSelectable || isRowSelectable(row.original, selectedRows)),
     enableSubRowSelection: true,
     enableMultiRowSelection: true,
     onRowSelectionChange: setRowSelection,
@@ -475,10 +509,6 @@ export function DynamicTable<T extends RowData>({
   }, []);
 
   // Bulk actions
-  const hasBulkActions =
-    bulkActions.length > 0 &&
-    enableRowSelection !== undefined &&
-    enableRowSelection !== false;
   const actionSelectedRows = persistSelectionAcrossPages
     ? selectedRows
     : table.getSelectedRowModel().rows.map(row => row.original);
@@ -658,7 +688,7 @@ export function DynamicTable<T extends RowData>({
   };
 
   // When the table has a leading selection column, its header slot is the
-  // "select all" checkbox rendered in renderBulkRow, so we skip it here.
+  // "select all" checkbox rendered in renderSelectionHeader, so we skip it here.
   //
   // Sorting is `manual`, so toggling a header only updates the `sorting` state:
   // that state is part of the query key, so the change is what triggers a
@@ -701,8 +731,8 @@ export function DynamicTable<T extends RowData>({
         );
       });
 
-  const renderBulkRow = () => {
-    if (!hasBulkActions) return null;
+  const renderSelectionHeader = () => {
+    if (!selectionEnabled) return null;
     return (
       <div className={classNames('select-all-row table-row table-header', { '--selecting': someSelected })}>
         <label className="notification-table-header">
@@ -750,7 +780,7 @@ export function DynamicTable<T extends RowData>({
             {translate('table.selection.clear.label')}
           </button>
         )}
-        {!persistSelectionAcrossPages && !selectAll &&
+        {bulkActions.length > 0 && !persistSelectionAcrossPages && !selectAll &&
           table.getIsAllPageRowsSelected() &&
           table.getSelectedRowModel().rows.length < totalSelectable && (
             <button
@@ -790,9 +820,9 @@ export function DynamicTable<T extends RowData>({
 
     pageRows.forEach(row => {
       if (newSelection[row.id]) return; // déjà sélectionnée
-      const canSelect = isRowSelectable
-        ? isRowSelectable(row.original, accumulatedSelected)
-        : (typeof enableRowSelection === 'function' ? enableRowSelection(row) : enableRowSelection !== false);
+      const canSelect =
+        (typeof enableRowSelection !== 'function' || enableRowSelection(row)) &&
+        (!isRowSelectable || isRowSelectable(row.original, accumulatedSelected));
       if (canSelect) {
         noRowSelectable = false
         newSelection[row.id] = true;
@@ -818,7 +848,9 @@ export function DynamicTable<T extends RowData>({
     .filter(c => c.columnDef.meta?.hidden !== true);
 
   const gridTemplateColumns = visibleColumns
-    .map(c => `minmax(0, ${c.columnDef.meta?.size ?? 1}fr)`)
+    .map(c => c.id === '__dynamic_table_selection__'
+      ? '2rem'
+      : `minmax(0, ${c.columnDef.meta?.size ?? 1}fr)`)
     .join(' ');
 
   const totalCells = visibleColumns.map(column => {
@@ -866,8 +898,8 @@ export function DynamicTable<T extends RowData>({
             className={classNames('dynamic-table__data', dataClassName)}
             style={{ '--dt-cols': gridTemplateColumns } as React.CSSProperties}
           >
-            {hasBulkActions
-              ? renderBulkRow()
+            {selectionEnabled
+              ? renderSelectionHeader()
               : (
                 <div className="select-all-row table-row table-header">
                   {renderColumnHeaders()}

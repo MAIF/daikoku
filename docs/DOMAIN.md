@@ -113,15 +113,21 @@ onto a destination; checkboxes and Enter on a destination provide a non-drag alt
 Removing a key from the draft returns its requested plans to the unassigned list without deleting
 the existing keyring or subscriptions.
 
+The Plans tab of a single API opens the same workspace after team selection, but offers only the
+checked plans. Plans with incompatible subscription processes cannot be selected together, and the
+team must be eligible for every checked plan. Returning to the Plans tab preserves the selection
+unless the batch was submitted successfully. Individual plan requests keep their separate flow.
+
 The catalog excludes admin-only APIs and APIs without an eligible authorized team from batch
 selection. The team selector shows only teams authorized for every selected API; a selection
 without a common team remains possible but cannot proceed.
 
-In environment mode, unassigned plans are grouped by environment. "Arrange by environment"
-preserves existing assignments and reuses compatible draft destinations, preferring imported keys,
-or prepares new keys. Ambiguous destinations and incompatible process sets require consumer
-choices; excluded plans remain unassigned. The arrangement can be undone until a subsequent
-change to the keys or assignments.
+In environment mode, unassigned plans are displayed by environment. "Auto-arrange plans" (default mode)
+and "Arrange by environment" preserve earlier assignments and reuse compatible draft destinations,
+preferring imported keys. They prepare new keys as needed, with a separate key for each plan that
+doesn't allow sharing. Ambiguous destinations and incompatible process sets require consumer choices;
+excluded plans remain unassigned. The arrangement can be undone until a subsequent change to the
+keys or assignments.
 
 The review screen lists keys and their requested plans together, marks new keys, shows unassigned
 plans separately, and warns about deprecated APIs. Consumers can return to editing before submission.
@@ -135,7 +141,8 @@ without a selection displays a catalog link rather than creating a request.
 
 The plan picker excludes existing subscriptions when multiple keys are forbidden, pending unit
 requests and open batch items (even before child materialization), unauthorized plans and plans
-unsupported by the batch workflow. Environment shortcuts operate on remaining eligible plans only.
+unsupported by the batch workflow. Bulk selection toggles the visible eligible plans, either
+across all environments or within one group, without clearing selections outside that scope.
 Different Otoroshi bindings or read-only modes require separate keys. Plans that disallow
 aggregation keep an individual keyring. A shared creation is sent once in `newKeyrings`, with every
 item in its group referencing the same creation ID. Manual assignments allow grouping and splitting

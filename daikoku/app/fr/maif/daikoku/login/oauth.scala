@@ -28,7 +28,7 @@ import java.security.{MessageDigest, SecureRandom}
 import java.util.Base64
 import scala.concurrent.duration.DurationInt
 import scala.concurrent.{ExecutionContext, Future}
-import scala.util.Try
+import scala.util.{Failure, Try}
 
 object OAuth2Config {
 
@@ -213,6 +213,38 @@ case class OAuth2Config(
 object OAuth2Support {
   lazy val logger = Logger("oauth2-config")
 
+  private def logRequestFailure(
+      endpoint: String,
+      response: Future[WSResponse]
+  )(implicit ec: ExecutionContext): Future[WSResponse] =
+    response.andThen { case Failure(error) =>
+      logger.warn(
+        s"OAuth2 $endpoint request failed (${error.getClass.getSimpleName})"
+      )
+    }
+
+  private def responseJson(response: WSResponse, endpoint: String): JsValue = {
+    val result = Try(response.json)
+    result.failed.foreach { _ =>
+      logger.warn(
+        s"OAuth2 $endpoint response is not valid JSON (HTTP ${response.status})"
+      )
+    }
+    result.get
+  }
+
+  private def oauthErrorCode(error: Option[String]): String = error match {
+    case Some(
+          code @ ("invalid_request" | "invalid_client" | "invalid_grant" |
+          "unauthorized_client" | "unsupported_grant_type" | "invalid_scope" |
+          "access_denied" | "unsupported_response_type" | "server_error" |
+          "temporarily_unavailable")
+        ) =>
+      code
+    case Some(_) => "other"
+    case None    => "not provided"
+  }
+
   def generatePKCECodes(
       codeChallengeMethod: Option[String] = Some("SHA-256")
   ) = {
@@ -271,39 +303,49 @@ object OAuth2Support {
       val settings = algoSettings
         .asAlgorithm(InputMode(alg, kid))(using _env)
 
+      if (settings.isEmpty) {
+        logger.warn(
+          "OAuth2 access token verification: no matching algorithm or key"
+        )
+      }
+
       EitherT
         .fromOption[Future][AppError, Algorithm](
           settings,
           AppError.BadRequestError("Bad algorithm")
         )
-        .map(algo =>
-          JWT
-            .require(algo)
-            .acceptLeeway(10000)
-            .build()
-            .verify(accessToken)
-        )
+        .map { algo =>
+          val result = Try {
+            JWT
+              .require(algo)
+              .acceptLeeway(10000)
+              .build()
+              .verify(accessToken)
+          }
+          result.failed.foreach { _ =>
+            logger.warn("OAuth2 access token verification failed")
+          }
+          result.get
+        }
         .map(_ => tokenBody)
     }
 
     def getUser(accessToken: String): EitherT[Future, AppError, JsValue] = {
-      val builder2 = _env.wsClient.url(authConfig.userInfoUrl)
-      val future2: Future[WSResponse] = if (authConfig.useJson) {
-        builder2.post(
-          Json.obj(
-            "access_token" -> accessToken
-          )
+      val future2: Future[WSResponse] = _env.wsClient
+        .url(authConfig.userInfoUrl)
+        .withHttpHeaders(
+          "Authorization" -> s"Bearer $accessToken",
+          "Accept" -> "application/json"
         )
-      } else {
-        builder2.post(
-          Map(
-            "access_token" -> accessToken
-          )
-        )(using writeableOf_urlEncodedSimpleForm)
-      }
+        .get()
       EitherT
-        .right[AppError](future2)
-        .map(_.json)
+        .right[AppError](logRequestFailure("user info", future2))
+        .map { response =>
+          if (response.status < 200 || response.status >= 300) {
+            logger.warn(s"OAuth2 user info response: HTTP ${response.status}")
+          }
+          responseJson(response, "user info")
+        }
     }
 
     def createUser(
@@ -394,13 +436,22 @@ object OAuth2Support {
       for {
         name <- EitherT.fromOption[Future](
           (userFromOauth \ authConfig.nameField)
-            .asOpt[String],
+            .asOpt[String]
+            .orElse {
+              logger.warn("OAuth2 profile is missing the configured name field")
+              None
+            },
           AppError.EntityNotFound("No name found")
         )
         email <- EitherT.fromOption[Future](
           (userFromOauth \ authConfig.emailField)
             .asOpt[String]
-            .map(_.toLowerCase),
+            .map(_.toLowerCase)
+            .orElse {
+              logger
+                .warn("OAuth2 profile is missing the configured email field")
+              None
+            },
           AppError.EntityNotFound("No email found")
         )
         picture <- EitherT.pure[Future, AppError](
@@ -438,6 +489,9 @@ object OAuth2Support {
           case _ => true
         }
 
+        _ = if (!isDaikokuAdmin && !isUser) {
+          logger.warn("OAuth2 profile does not have an authorized role")
+        }
         _ <- EitherT.cond[Future](
           isDaikokuAdmin || isUser,
           (),
@@ -465,6 +519,16 @@ object OAuth2Support {
     }
 
     for {
+      _ =
+        if (request.getQueryString("error").isDefined) {
+          logger.warn(
+            s"OAuth2 authorization callback returned error=${oauthErrorCode(request.getQueryString("error"))}"
+          )
+        } else if (request.getQueryString("code").isEmpty) {
+          logger.warn(
+            "OAuth2 authorization callback is missing the authorization code"
+          )
+        }
       _ <- EitherT.cond[Future][AppError, Unit](
         request.getQueryString("error").isEmpty,
         (),
@@ -493,28 +557,42 @@ object OAuth2Support {
           .map(s => Map("client_secret" -> s))
           .getOrElse(Map.empty)
 
-      response <- EitherT.right[AppError](if (authConfig.useJson) {
-        val jsonPayload = JsObject(
-          mapPayload.view.mapValues(JsString.apply).toMap
+      response <- EitherT.right[AppError](
+        logRequestFailure(
+          "token",
+          if (authConfig.useJson) {
+            val jsonPayload = JsObject(
+              mapPayload.view.mapValues(JsString.apply).toMap
+            )
+            builder.post(
+              jsonPayload
+            )
+          } else {
+            builder.post(
+              mapPayload
+            )(using writeableOf_urlEncodedSimpleForm)
+          }
         )
-        builder.post(
-          jsonPayload
-        )
-      } else {
-        builder.post(
-          mapPayload
-        )(using writeableOf_urlEncodedSimpleForm)
-      })
-      accessToken <- EitherT.fromEither[Future] {
-        val body = response.json
-        (body \ authConfig.accessTokenField).validate[String].asEither.left.map { _ =>
-          val errorCode = (body \ "error").asOpt[String].getOrElse("not provided")
-          AppLogger.warn(s"OAuth2 token response: HTTP ${response.status}, error=$errorCode")
-          AppLogger.warn(s"OAuth2 token response: ${Json.stringify(body)}")
-          AuthenticationError("Missing or invalid OAuth2 access token")
-        }
+      )
+      _ = if (response.status < 200 || response.status >= 300) {
+        logger.warn(s"OAuth2 token response: HTTP ${response.status}")
       }
-      idToken = (response.json \ "id_token").asOpt[String]
+      tokenBody = responseJson(response, "token")
+      accessToken <- EitherT.fromEither[Future] {
+        (tokenBody \ authConfig.accessTokenField)
+          .validate[String]
+          .asEither
+          .left
+          .map { _ =>
+            val errorCode = oauthErrorCode((tokenBody \ "error").asOpt[String])
+            logger.warn(
+              s"OAuth2 token response is missing a valid access token: HTTP ${response.status}, error=$errorCode"
+            )
+            logger.debug(s"OAuth2 token response: ${Json.stringify(tokenBody)}")
+            AuthenticationError("Missing or invalid OAuth2 access token")
+          }
+      }
+      idToken = (tokenBody \ "id_token").asOpt[String]
 
       userJson <-
         if (
@@ -592,14 +670,20 @@ object OAuth2Support {
 
     for {
       getConfig <- EitherT.liftF[Future, AppError, WSResponse](
-        env.wsClient.url(url).withRequestTimeout(10.seconds).get()
+        logRequestFailure(
+          "discovery",
+          env.wsClient.url(url).withRequestTimeout(10.seconds).get()
+        )
       )
+      _ = if (getConfig.status != 200) {
+        logger.warn(s"OAuth2 discovery response: HTTP ${getConfig.status}")
+      }
       _ <- EitherT.cond[Future][AppError, Unit](
         getConfig.status == 200,
         (),
         AppError.BadRequestError("Get config impossible")
       )
-    } yield parseResponseAsConfig(getConfig.json)
+    } yield parseResponseAsConfig(responseJson(getConfig, "discovery"))
 
   }
 
@@ -609,13 +693,21 @@ object OAuth2Support {
   ): EitherT[Future, AppError, Unit] = {
     for {
       config <- EitherT.liftF[Future, AppError, WSResponse](
-        env.wsClient
-          .url(
-            authConfig.authorizeUrl
-              .replace("/authorize", "/.well-known/openid-configuration")
-          )
-          .get()
+        logRequestFailure(
+          "discovery",
+          env.wsClient
+            .url(
+              authConfig.authorizeUrl
+                .replace("/authorize", "/.well-known/openid-configuration")
+            )
+            .get()
+        )
       )
+      _ = if (config.status < 200 || config.status >= 300) {
+        logger.warn(
+          s"OAuth2 connection check discovery response: HTTP ${config.status}"
+        )
+      }
 
       // todo: tester les different endpoint...
 //      head <- EitherT.liftF[Future, AppError, WSResponse](_env.wsClient.url(s"${authConfig.authorizeUrl}?client_id=${authConfig.clientId}&redirect=${authConfig.callbackUrl}").head())
@@ -625,20 +717,28 @@ object OAuth2Support {
 //      log = AppLogger.info(tokenResp.body)
 //      _ <- EitherT.cond[Future][AppError, Unit](tokenResp.status == 200, (), AuthenticationError(s"Token endpoint unreacheable : ${tokenResp.status}"))
       testResp <- EitherT.liftF[Future, AppError, WSResponse](
-        env.wsClient
-          .url(authConfig.tokenUrl)
-          .post(
-            Map(
-              "code" -> "fifou",
-              "grant_type" -> "authorization_code",
-              "client_id" -> authConfig.clientId,
-              "scope" -> authConfig.scope,
-              "redirect_uri" -> authConfig.callbackUrl
-            ) ++ authConfig.clientSecret
-              .map(s => Map("client_secret" -> s))
-              .getOrElse(Map.empty)
-          )
+        logRequestFailure(
+          "connection check token",
+          env.wsClient
+            .url(authConfig.tokenUrl)
+            .post(
+              Map(
+                "code" -> "fifou",
+                "grant_type" -> "authorization_code",
+                "client_id" -> authConfig.clientId,
+                "scope" -> authConfig.scope,
+                "redirect_uri" -> authConfig.callbackUrl
+              ) ++ authConfig.clientSecret
+                .map(s => Map("client_secret" -> s))
+                .getOrElse(Map.empty)
+            )
+        )
       )
+      _ = if (testResp.status != 401) {
+        logger.warn(
+          s"OAuth2 connection check token response: HTTP ${testResp.status}, expected 401"
+        )
+      }
       _ <- EitherT.cond[Future][AppError, Unit](
         testResp.status == 401,
         (),

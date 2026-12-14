@@ -47,6 +47,7 @@ const emptyCatalog = (): Partial<IRemoteCatalog> => ({
   maxDeletionPercent: 30,
   adoptExisting: false,
   folderPerTeam: false,
+  teamFoldersBySlug: false,
   allowDeletions: true,
 });
 
@@ -391,9 +392,9 @@ export const RemoteCatalogsForm = (props: { tenant: ITenantFull }) => {
   const allowedHostsHelp =
     allowedHosts.length > 0
       ? translate({
-          key: 'remote-catalog.help.allowedHosts',
-          replacements: [allowedHosts.join(', ')],
-        })
+        key: 'remote-catalog.help.allowedHosts',
+        replacements: [allowedHosts.join(', ')],
+      })
       : undefined;
 
   const warningFor = (catalog?: IRemoteCatalog) => {
@@ -687,6 +688,18 @@ export const RemoteCatalogsForm = (props: { tenant: ITenantFull }) => {
       visible: ({ rawValues }) =>
         rawValues.source?.kind === 'github' || rawValues.source?.kind === 'gitlab',
     },
+    teamFoldersBySlug: {
+      type: type.bool,
+      label: translate('remote-catalog.label.teamFoldersBySlug'),
+      help: translate('remote-catalog.help.teamFoldersBySlug'),
+      defaultValue: false,
+      visible: ({ rawValues }) => {
+        const isGitSource =
+          rawValues.source?.kind === 'github' || rawValues.source?.kind === 'gitlab';
+
+        return isGitSource && rawValues.folderPerTeam;
+      },
+    },
   });
 
   const editCatalog = (catalog?: IRemoteCatalog) =>
@@ -873,7 +886,7 @@ export const RemoteCatalogsForm = (props: { tenant: ITenantFull }) => {
   return (
     <Can I={manage} a={TENANT} dispatchError>
       <div className="m-3">
-        {isEmpty ? (
+        {isEmpty && (
           <div className="card my-4" style={{ maxWidth: '55rem' }}>
             <div className="card-body">
               <h4 className="card-title">{translate('remote-catalog.empty.title')}</h4>
@@ -899,51 +912,50 @@ export const RemoteCatalogsForm = (props: { tenant: ITenantFull }) => {
               </div>
             </div>
           </div>
-        ) : (
-          <>
+        )}
+        {!isEmpty && <>
+          <button
+            type="button"
+            className="btn --primary --small my-2"
+            onClick={() => editCatalog()}
+          >
+            <i className="fas fa-plus me-1" />
+            {translate('remote-catalog.action.create')}
+          </button>
+          <div className="section p-2" />
+          {!!error && <DismissibleError message={error} onClose={() => setError(undefined)} />}
+          <DynamicTable<IRemoteCatalog>
+            queryKey={queryKey}
+            columns={columns}
+            fetchData={fetchData}
+            filters={filters}
+            defaultSorting={[{ id: 'name', desc: false }]}
+            getRowId={(row) => row._id}
+            getRowAriaLabel={(row) => row.name}
+          />
+        </>}
+        <div className="card mt-4">
+          <div className="card-body">
+            <h6 className="card-title">{translate('remote-catalog.export.title')}</h6>
+            <p className="card-text small text-muted">
+              {translate({
+                key: 'remote-catalog.export.description',
+                replacements: [props.tenant.name],
+              })}
+            </p>
             <button
               type="button"
-              className="btn --primary --small my-2"
-              onClick={() => editCatalog()}
+              className="btn btn-sm btn-outline-secondary"
+              onClick={exportTenant}
             >
-              <i className="fas fa-plus me-1" />
-              {translate('remote-catalog.action.create')}
+              <i className="fas fa-download me-1" />
+              {translate({
+                key: 'remote-catalog.export.button',
+                replacements: [props.tenant.name],
+              })}
             </button>
-            <div className="section p-2" />
-            {!!error && <DismissibleError message={error} onClose={() => setError(undefined)} />}
-            <DynamicTable<IRemoteCatalog>
-              queryKey={queryKey}
-              columns={columns}
-              fetchData={fetchData}
-              filters={filters}
-              defaultSorting={[{ id: 'name', desc: false }]}
-              getRowId={(row) => row._id}
-              getRowAriaLabel={(row) => row.name}
-            />
-            <div className="card mt-4">
-              <div className="card-body">
-                <h6 className="card-title">{translate('remote-catalog.export.title')}</h6>
-                <p className="card-text small text-muted">
-                  {translate({
-                    key: 'remote-catalog.export.description',
-                    replacements: [props.tenant.name],
-                  })}
-                </p>
-                <button
-                  type="button"
-                  className="btn btn-sm btn-outline-secondary"
-                  onClick={exportTenant}
-                >
-                  <i className="fas fa-download me-1" />
-                  {translate({
-                    key: 'remote-catalog.export.button',
-                    replacements: [props.tenant.name],
-                  })}
-                </button>
-              </div>
-            </div>
-          </>
-        )}
+          </div>
+        </div>
       </div>
     </Can>
   );

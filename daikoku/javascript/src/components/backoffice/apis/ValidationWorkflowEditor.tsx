@@ -332,7 +332,11 @@ export const ValidationWorkflowEditor = ({ iconTarget: IconTarget = KeyRound, ..
             option: {
               type: type.string,
               format: format.buttonsSelect,
-              options: ['all', 'oneOf'],
+              label: translate('validation.workflow.email.step.option.label'),
+              options: [
+                { label: translate('validation.workflow.email.step.option.all'), value: 'all' },
+                { label: translate('validation.workflow.email.step.option.oneOf'), value: 'oneOf' },
+              ],
               defaultValue: 'oneOf',
               visible: ({ rawValues }) => {
                 return rawValues.emails && rawValues.emails.length > 1;
@@ -423,7 +427,7 @@ export const ValidationWorkflowEditor = ({ iconTarget: IconTarget = KeyRound, ..
             },
             formatter: '[[motivation]]',
           };
-          toast.info('on a ajouté un step form, obligatoire pour le bon fonctionnement du step admin')
+          toast.info(translate('validation.workflow.admin.form.added'));
           setDraft(current => [
             formStep,
             ...current.slice(0, index),
@@ -448,6 +452,7 @@ export const ValidationWorkflowEditor = ({ iconTarget: IconTarget = KeyRound, ..
           schema: {
             title: {
               type: type.string,
+              label: translate('Title'),
               defaultValue: 'HttpRequest',
               constraints: [
                 constraints.required(translate('constraints.required.value')),
@@ -455,6 +460,7 @@ export const ValidationWorkflowEditor = ({ iconTarget: IconTarget = KeyRound, ..
             },
             url: {
               type: type.string,
+              label: translate('validation.workflow.summary.url'),
               constraints: [
                 constraints.required(translate('constraints.required.value')),
                 // constraints.url(translate('constraints.matches.url')),
@@ -462,6 +468,7 @@ export const ValidationWorkflowEditor = ({ iconTarget: IconTarget = KeyRound, ..
             },
             headers: {
               type: type.object,
+              label: translate('validation.workflow.summary.headers'),
               defaultValue: {},
             },
           },
@@ -489,12 +496,14 @@ export const ValidationWorkflowEditor = ({ iconTarget: IconTarget = KeyRound, ..
         },
         emails: {
           type: type.string,
+          label: translate('validation.workflow.email.step.emails.label'),
           constraints: [
             constraints.required(translate('constraints.required.value'))],
           array: true,
         },
         message: {
           type: type.string,
+          label: translate('validation.workflow.email.step.message.label'),
           format: format.text,
         },
       },
@@ -508,6 +517,11 @@ export const ValidationWorkflowEditor = ({ iconTarget: IconTarget = KeyRound, ..
         }));
       },
       actionLabel: translate('Update'),
+      options: {
+        actions: {
+          add: { label: translate('validation.workflow.email.step.add.label') },
+        },
+      },
       value: {
         ...value,
         emails: value.emails?.length ? value.emails : [''],
@@ -517,15 +531,18 @@ export const ValidationWorkflowEditor = ({ iconTarget: IconTarget = KeyRound, ..
 
   const editHttpRequestStep = (value: IValidationStepHttpRequest) => {
     return openFormModal({
-      title: translate('validation.workflow.update.httpRequest.step.title'),      schema: {
+      title: translate('validation.workflow.update.httpRequest.step.title'),
+      schema: {
         title: {
           type: type.string,
+          label: translate('Title'),
           constraints: [
             constraints.required(translate('constraints.required.value')),
           ],
         },
         url: {
           type: type.string,
+          label: translate('validation.workflow.summary.url'),
           constraints: [
             constraints.required(translate('constraints.required.value')),
             // constraints.url(translate('constraints.matches.url')),
@@ -533,6 +550,7 @@ export const ValidationWorkflowEditor = ({ iconTarget: IconTarget = KeyRound, ..
         },
         headers: {
           type: type.object,
+          label: translate('validation.workflow.summary.headers'),
           defaultValue: {},
         },
       },
@@ -658,6 +676,12 @@ export const ValidationWorkflowEditor = ({ iconTarget: IconTarget = KeyRound, ..
   const hasStepsToSave = !!draft.length || !!props.process.length;
 
   return (
+    <div className="validation-workflow-editor">
+      {props.documentation && <button
+        className='btn --secondary mb-5'
+        onClick={() => setShowDocumentation(!showDocumentation)}>
+        {translate(`tenant.security.account.creation.process.doc.${showDocumentation ? 'close' : 'open'}.aria`)}
+      </button>}
     <div>
       {props.documentation && (
         <button
@@ -729,7 +753,13 @@ export class WrapperError extends React.Component {
   }
 
   render() {
-    if (this.state.error) return <div>Something wrong happened</div>; //@ts-ignore
+    if (this.state.error) return (
+      <div>
+        <I18nContext.Consumer>
+          {({ translate }) => translate('motivation.form.preview.error')}
+        </I18nContext.Consumer>
+      </div>
+    ); //@ts-ignore
     return this.props.children;
   }
 }

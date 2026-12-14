@@ -208,6 +208,7 @@ The subscription process can be customized by adding new steps based on specific
 >Daikoku is an open-source project, and we encourage community initiatives to contribute new step types. We invite contributors to submit Pull Requests on the [project's GitHub repository](https://github.com/MAIF/daikoku) to propose new features.
 
 To visualize and customize the subscription process, you can access the "Process" tab from the plan modification page. From this tab, you can view the entire process, add new steps, modify existing ones, or delete steps. 
+Use the + and − controls to zoom the process between 50% and 150%, and scroll horizontally to reach steps outside the visible area.
 
 :::warning
 Please be aware that modifying or deleting a step immediately affects ongoing requests, either modifying them or validating them if necessary.

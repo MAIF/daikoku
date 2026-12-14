@@ -107,11 +107,6 @@ export const CustomizationForm = ({ tenant, updateTenant }: { tenant?: ITenantFu
     jsUrl: urlWithAssetButton(translate('Js URL'), translate({ key: 'set.from.assets', replacements: [translate('set.js')] }), MimeTypeFilter.javascript),
     faviconUrl: urlWithAssetButton(translate('Favicon URL'), translate({ key: 'set.from.assets', replacements: [translate('set.favicon')] }), MimeTypeFilter.image),
     fontFamilyUrl: urlWithAssetButton(translate('Font family'), translate({ key: 'set.from.assets', replacements: [translate('set.font.family')] }), MimeTypeFilter.font),
-    defaultMessage: {
-      type: type.string,
-      format: format.text,
-      label: translate('Message')
-    }
   }
 
   if (queryCMSPages.isLoading) {
@@ -125,11 +120,6 @@ export const CustomizationForm = ({ tenant, updateTenant }: { tenant?: ITenantFu
       label: translate('General'),
       flow: ['title', 'description', 'logo', 'logoMin', 'logoDark', 'logoMinDark', 'cssUrl', 'jsUrl', 'faviconUrl', 'fontFamilyUrl'],
       collapsed: false
-    },
-    {
-      label: translate('Message'),
-      flow: ['defaultMessage'],
-      collapsed: true
     },
     {
       label: translate('Pages'),

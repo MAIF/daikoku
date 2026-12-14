@@ -19,6 +19,8 @@ import fr.maif.daikoku.domain.{
   RemoteCatalogRunEntity,
   RemoteCatalogRunStatus,
   Tenant,
+  User,
+  UserId,
   ValueType
 }
 import fr.maif.daikoku.env.Env
@@ -32,6 +34,7 @@ import fr.maif.daikoku.utils.{
   ReconcileFinalIds,
   Yaml
 }
+import fr.maif.daikoku.utils.StringImplicits.*
 import org.apache.pekko.stream.connectors.file.ArchiveMetadata
 import org.apache.pekko.stream.connectors.file.scaladsl.Archive
 import org.apache.pekko.stream.scaladsl.Source
@@ -110,6 +113,8 @@ class RemoteCatalogEngine(
   )
 
   private type RunResult = Either[Seq[RemoteCatalogError], WriteOutcome]
+
+  private case class CatalogUser(id: String, email: String)
 
   // ---------------------------------------------------------------------------
   // Entry points
@@ -299,7 +304,7 @@ class RemoteCatalogEngine(
       case Some(_) => None
     }
 
-  // folderPerTeam: teams/<teamId>/ may only declare the entities of that team
+  // folderPerTeam: teams/<team id, or slug with teamFoldersBySlug>/ may only declare the entities of that team
   // e.g. [teams/team-mobile/sub.yaml (team: team-weather)]
   //   -> Seq(RemoteCatalogError(".../sub.yaml", "Belongs to team 'team-weather', not to 'teams/team-mobile'", Some(sub-1)))
   //      Seq.empty when folderPerTeam is off, the source is not GitHub / GitLab or nothing is under teams/
@@ -318,7 +323,13 @@ class RemoteCatalogEngine(
     if (
       catalog.exists(_.folderPerTeam) && isGitSource && inTeamFolders.nonEmpty
     ) {
-      checkEachTeamFolder(tenant, entities, inTeamFolders, dbTeams)
+      checkEachTeamFolder(
+        tenant,
+        entities,
+        inTeamFolders,
+        dbTeams,
+        catalog.exists(_.teamFoldersBySlug)
+      )
     } else {
       Future.successful(Seq.empty)
     }
@@ -330,25 +341,34 @@ class RemoteCatalogEngine(
       tenant: Tenant,
       entities: Seq[RemoteEntity],
       inTeamFolders: Seq[(RemoteEntity, String)],
-      dbTeams: ExistingEntities
+      dbTeams: ExistingEntities,
+      bySlug: Boolean
   ): Future[Seq[RemoteCatalogError]] = {
-    val runPlans = runPlanTeams(entities)
+    val catalogPlanTeams = findPlanTeamsInCatalog(entities)
+    val teamsByFolderName =
+      if (bySlug) indexTeamsBySlug(entities, dbTeams)
+      else indexTeamsById(entities, dbTeams)
 
     val plansToRead = inTeamFolders
       .map { case (entity, _) => entity }
       .filter(_.kind == "usage-plan")
       .map(_.id)
-      .filterNot(runPlans.contains)
+      .filterNot(catalogPlanTeams.contains)
       .toSet
 
-    dbPlanTeams(tenant, plansToRead).map { dbPlans =>
-      val runTeams = entities.filter(_.kind == "team").map(_.id)
-      val knownTeams = dbTeams.keySet ++ runTeams
-      val planTeams = dbPlans ++ runPlans
-      val pageTeams = runPageTeams(entities, planTeams)
+    readPlanTeamsFromDatabase(tenant, plansToRead).map { dbPlans =>
+      val planTeams = dbPlans ++ catalogPlanTeams
+      val pageTeams = findPageTeamsInCatalog(entities, planTeams)
 
       inTeamFolders.flatMap { case (entity, folder) =>
-        teamFolderError(entity, folder, knownTeams, planTeams, pageTeams)
+        teamFolderError(
+          entity,
+          folder,
+          teamsByFolderName.getOrElse(folder, Seq.empty),
+          planTeams,
+          pageTeams,
+          bySlug
+        )
           .map(message =>
             RemoteCatalogError(entity.source, message, Some(entity.runEntity))
           )
@@ -356,31 +376,73 @@ class RemoteCatalogEngine(
     }
   }
 
+  // e.g. Map("team-weather" -> Seq("team-weather"))
+  private def indexTeamsById(
+      entities: Seq[RemoteEntity],
+      dbTeams: ExistingEntities
+  ): Map[String, Seq[String]] = {
+    val catalogTeamIds = entities.filter(_.kind == "team").map(_.id)
+
+    (dbTeams.keySet ++ catalogTeamIds).map(id => id -> Seq(id)).toMap
+  }
+
+  // the _humanReadableId of each team, its name in the catalog replacing the one in database
+  // e.g. Map("vendeurs" -> Seq("c9NB4..."), "john-smith" -> Seq("team-a", "team-b"))
+  private def indexTeamsBySlug(
+      entities: Seq[RemoteEntity],
+      dbTeams: ExistingEntities
+  ): Map[String, Seq[String]] = {
+    val namesInDatabase = dbTeams.map((id, team) => id -> team.name)
+    val namesInCatalog = entities
+      .filter(_.kind == "team")
+      .map(team => team.id -> (team.content \ "name").asOpt[String])
+
+    (namesInDatabase ++ namesInCatalog).toSeq
+      .collect { case (id, Some(name)) => name.urlPathSegmentSanitized -> id }
+      .groupMap((slug, _) => slug)((_, id) => id)
+  }
+
   // e.g. api-weather (team: team-weather) in "team-weather" -> None
   //      api-weather (team: team-weather) in "team-mobile"  -> Some("Belongs to team 'team-weather', not to 'teams/team-mobile'")
   //      anything in "unknown-team"                          -> Some("Folder 'teams/unknown-team' does not match any team")
+  //      by slug, api-weather (team: c9NB4) in "vendeurs"    -> None when "vendeurs" is the slug of c9NB4 only
+  //      by slug, anything in "john-smith" of two teams      -> Some("Folder 'teams/john-smith' matches several teams: a, b")
+  //      by slug, team c9NB4 (_humanReadableId: sales) in "vendeurs" -> Some("_humanReadableId 'sales' is not 'vendeurs', ...")
   private def teamFolderError(
       entity: RemoteEntity,
       folder: String,
-      knownTeams: Set[String],
+      folderTeamIds: Seq[String],
       planTeams: Map[String, String],
-      pageTeams: Map[String, String]
+      pageTeams: Map[String, String],
+      bySlug: Boolean
   ): Option[String] = {
     val owner = ownerTeam(entity, planTeams, pageTeams)
+    val folderTeam = folderTeamIds.headOption
     val isUnusedPage =
       entity.kind == "api-documentation-page" && owner.isEmpty
+    val declaredSlug = (entity.content \ "_humanReadableId").asOpt[String]
+    val declaresAnotherSlug =
+      entity.kind == "team" && declaredSlug.exists(slug => slug != folder)
 
-    if (!knownTeams.contains(folder)) {
+    if (folderTeamIds.isEmpty) {
       Some(s"Folder 'teams/$folder' does not match any team")
+    } else if (folderTeamIds.size > 1) {
+      Some(
+        s"Folder 'teams/$folder' matches several teams: ${folderTeamIds.sorted.mkString(", ")}"
+      )
     } else if (entity.kind == "cms-page") {
       Some("A cms-page cannot be declared in a team folder")
     } else if (isUnusedPage) {
       Some(
         "A documentation page in a team folder must be used by an api or a plan of the catalog"
       )
-    } else if (!owner.contains(folder)) {
+    } else if (owner != folderTeam) {
       Some(
         s"Belongs to team '${owner.getOrElse("none")}', not to 'teams/$folder'"
+      )
+    } else if (bySlug && declaresAnotherSlug) {
+      Some(
+        s"_humanReadableId '${declaredSlug.getOrElse("")}' is not '$folder', the slug of the team name"
       )
     } else {
       None
@@ -413,7 +475,7 @@ class RemoteCatalogEngine(
     }
 
   // e.g. Map("plan-free" -> "team-weather")
-  private def runPlanTeams(entities: Seq[RemoteEntity]): Map[String, String] =
+  private def findPlanTeamsInCatalog(entities: Seq[RemoteEntity]): Map[String, String] =
     entities
       .filter(_.kind == "api")
       .flatMap { api =>
@@ -428,7 +490,7 @@ class RemoteCatalogEngine(
 
   // e.g. api-weather (team-weather) with page-1, plan-free (team-weather) with page-2
   //   -> Map("page-1" -> "team-weather", "page-2" -> "team-weather")
-  private def runPageTeams(
+  private def findPageTeamsInCatalog(
       entities: Seq[RemoteEntity],
       planTeams: Map[String, String]
   ): Map[String, String] =
@@ -452,7 +514,7 @@ class RemoteCatalogEngine(
     }
 
   // one query for every plan, e.g. Map("plan-gold" -> "team-weather")
-  private def dbPlanTeams(
+  private def readPlanTeamsFromDatabase(
       tenant: Tenant,
       planIds: Set[String]
   ): Future[Map[String, String]] =
@@ -484,15 +546,21 @@ class RemoteCatalogEngine(
   private def reconcile(
       tenant: Tenant,
       catalog: Option[RemoteCatalog],
-      entities: Seq[RemoteEntity],
+      declared: Seq[RemoteEntity],
       dryRun: Boolean
   ): Future[RunResult] = {
     val metadataKey = catalog.map(c => s"remote_catalog=${c.id.value}")
 
+    val references =
+      declared.flatMap(entity => referencedUsers(entity.kind, entity.content))
     val databaseReads =
-      readDatabaseState(tenant).zip(readKnownUsers(entities))
+      readDatabaseState(tenant).zip(readCatalogUsers(references))
 
-    databaseReads.flatMap { (databaseState, knownUsers) =>
+    databaseReads.flatMap { (databaseState, catalogUsers) =>
+      val (emailErrors, entities, usersToCreate) =
+        resolveUserEmails(declared, catalogUsers)
+      val knownUsers = (catalogUsers ++ usersToCreate).map(_.id).toSet
+
       val toDelete =
         computeEntitiesToDelete(databaseState, metadataKey, entities)
       val finalIds =
@@ -505,9 +573,11 @@ class RemoteCatalogEngine(
           checkApiNames(databaseState, toDelete, entities)
       val teamFolderErrors =
         checkTeamFolders(tenant, catalog, entities, databaseState("team"))
+      val personalTeamErrors =
+        checkPersonalTeams(tenant, entities, catalogUsers ++ usersToCreate)
 
-      teamFolderErrors.flatMap { teamErrors =>
-        val allErrors = checkErrors ++ teamErrors
+      teamFolderErrors.zip(personalTeamErrors).flatMap { (teamErrors, personalErrors) =>
+        val allErrors = emailErrors ++ checkErrors ++ teamErrors ++ personalErrors
 
         if (allErrors.nonEmpty) {
           Future.successful(Left(allErrors))
@@ -522,7 +592,14 @@ class RemoteCatalogEngine(
             case Left(errors) =>
               Future.successful(Left(errors))
             case Right(writes) =>
-              writeAll(tenant, catalog, writes, toDelete, dryRun).map(Right(_))
+              writeAll(
+                tenant,
+                catalog,
+                usersToCreate,
+                writes,
+                toDelete,
+                dryRun
+              ).map(Right(_))
           }
         }
       }
@@ -543,42 +620,182 @@ class RemoteCatalogEngine(
       .map(_.toMap)
   }
 
-  // one query for every user of the catalog
-  // e.g. team-a (members user-1, user-2), sub-1 (by user-3), user-2 unknown -> Set("user-1", "user-3")
-  private def readKnownUsers(
-      entities: Seq[RemoteEntity]
-  ): Future[Set[String]] = {
-    val referenced = entities.flatMap(referencedUsers).distinct
+  // one query for every user of the catalog, referenced by id or by email
+  // e.g. team-a (members user-1, Alice@acme.io), sub-1 (by user-3), user-3 unknown
+  //   -> Seq(CatalogUser("user-1", "bob@acme.io"), CatalogUser("user-2", "alice@acme.io"))
+  private def readCatalogUsers(
+      references: Seq[String]
+  ): Future[Seq[CatalogUser]] = {
+    val referenced = references.distinct
 
     if (referenced.isEmpty) {
-      Future.successful(Set.empty)
+      Future.successful(Seq.empty)
     } else {
       val table = env.dataStore.userRepo.tableName
 
       env.dataStore
         .asInstanceOf[PostgresDataStore]
         .queryRawMapped(
-          s"SELECT _id FROM $table WHERE _id = ANY($$1::text[])",
-          Seq(Col.str("_id")),
-          Seq(referenced.toArray)
+          s"SELECT _id, content->>'email' AS email FROM $table " +
+            s"WHERE _id = ANY($$1::text[]) OR lower(content->>'email') = ANY($$2::text[])",
+          Seq(Col.str("_id"), Col.str("email")),
+          Seq(referenced.toArray, referenced.map(_.toLowerCase).toArray)
         )
-        .map(_.map(row => (row \ "_id").as[String]).toSet)
+        .map(_.map { row =>
+          CatalogUser((row \ "_id").as[String], (row \ "email").as[String])
+        })
     }
   }
 
-  // e.g. team -> its members, api-subscription -> its "by"
-  private def referencedUsers(entity: RemoteEntity): Seq[String] =
-    entity.kind match {
+  // one query on the key of uniq_team_personal_user, e.g. Map("user-2" -> "team-alice")
+  private def readPersonalTeamIds(
+      tenant: Tenant,
+      userIds: Seq[String]
+  ): Future[Map[String, String]] = {
+    if (userIds.isEmpty) {
+      Future.successful(Map.empty)
+    } else {
+      val table = env.dataStore.teamRepo.forTenant(tenant.id).tableName
+
+      env.dataStore
+        .asInstanceOf[PostgresDataStore]
+        .queryRawMapped(
+          s"SELECT _id, content->'users'->0->>'userId' AS user_id FROM $table " +
+            "WHERE content->>'_tenant' = $1 AND content->>'type' = 'Personal' " +
+            "AND content->'users'->0->>'userId' = ANY($2::text[])",
+          Seq(Col.str("_id"), Col.str("user_id")),
+          Seq(tenant.id.value, userIds.distinct.toArray)
+        )
+        .map(_.map { row =>
+          (row \ "user_id").as[String] -> (row \ "_id").as[String]
+        }.toMap)
+    }
+  }
+
+  // e.g. team -> the userId or the email of its members, api-subscription -> its "by"
+  private def referencedUsers(kind: String, content: JsValue): Seq[String] =
+    kind match {
       case "team" =>
-        (entity.content \ "users")
+        (content \ "users")
           .asOpt[Seq[JsObject]]
           .getOrElse(Seq.empty)
-          .flatMap(member => (member \ "userId").asOpt[String])
+          .flatMap { member =>
+            (member \ "userId").asOpt[String] ++ (member \ "email")
+              .asOpt[String]
+          }
       case "api-subscription" =>
-        (entity.content \ "by").asOpt[String].toSeq
+        (content \ "by").asOpt[String].toSeq
       case _ =>
         Seq.empty
     }
+
+  // a team member or a subscriber declared by email gets its user id
+  // e.g. team-a { users: [{ email: "Alice@acme.io", teamPermission: "User" }] }, alice being user-2
+  //   -> team-a { users: [{ userId: "user-2", teamPermission: "User" }] }
+  //      sub-1 { by: "alice@acme.io" } -> sub-1 { by: "user-2" }
+  //      a member email of nobody -> a user to create, the member gets its id
+  private def resolveUserEmails(
+      entities: Seq[RemoteEntity],
+      users: Seq[CatalogUser]
+  ): (Seq[RemoteCatalogError], Seq[RemoteEntity], Seq[CatalogUser]) = {
+    val userIds = users.map(_.id).toSet
+    val idsByEmail = users.groupMap(_.email.toLowerCase)(_.id)
+
+    def membersOf(team: RemoteEntity): Seq[JsObject] =
+      (team.content \ "users").asOpt[Seq[JsObject]].getOrElse(Seq.empty)
+
+    val memberEmails = entities
+      .filter(_.kind == "team")
+      .flatMap(membersOf)
+      .flatMap(member => (member \ "email").asOpt[String])
+
+    val usersToCreate = memberEmails
+      .filter(email => email.contains("@"))
+      .filterNot(email => idsByEmail.contains(email.toLowerCase))
+      .distinctBy(_.toLowerCase)
+      .map(email => CatalogUser(IdGenerator.token(32), email))
+
+    val newIdsByEmail =
+      usersToCreate.map(user => user.email.toLowerCase -> user.id).toMap
+
+    def userIdOf(email: String): Either[String, String] =
+      idsByEmail.getOrElse(email.toLowerCase, Seq.empty) match {
+        case Seq(id) => Right(id)
+        case Seq()   => Left(s"User $email not found")
+        case _       => Left(s"Several users have the email $email")
+      }
+
+    def memberIdOf(email: String): Either[String, String] =
+      newIdsByEmail.get(email.toLowerCase) match {
+        case Some(id) => Right(id)
+        case None     => userIdOf(email)
+      }
+
+    def resolveMember(member: JsObject): Either[String, JsObject] = {
+      val userId = (member \ "userId").asOpt[String]
+      val email = (member \ "email").asOpt[String]
+
+      (userId, email) match {
+        case (Some(id), Some(_)) =>
+          Left(s"Member $id has a userId and an email: give only one")
+        case (None, Some(address)) =>
+          memberIdOf(address).map(id =>
+            member - "email" + ("userId" -> JsString(id))
+          )
+        case _ =>
+          Right(member)
+      }
+    }
+
+    def resolveTeam(team: RemoteEntity): Either[String, RemoteEntity] = {
+      val members = membersOf(team)
+      val resolved = members.map(resolveMember)
+      val errors = resolved.collect { case Left(error) => error }
+
+      if (members.isEmpty) {
+        Right(team)
+      } else if (errors.nonEmpty) {
+        Left(errors.mkString(", "))
+      } else {
+        val users = JsArray(resolved.collect { case Right(member) => member })
+
+        Right(team.copy(content = team.content + ("users" -> users)))
+      }
+    }
+
+    def resolveSubscription(
+        subscription: RemoteEntity
+    ): Either[String, RemoteEntity] =
+      (subscription.content \ "by").asOpt[String] match {
+        case Some(by)
+            if !userIds.contains(by) && idsByEmail.contains(by.toLowerCase) =>
+          userIdOf(by).map(id =>
+            subscription.copy(content =
+              subscription.content + ("by" -> JsString(id))
+            )
+          )
+        case _ =>
+          Right(subscription)
+      }
+
+    val resolved = entities.map { entity =>
+      entity.kind match {
+        case "team"             => resolveTeam(entity)
+        case "api-subscription" => resolveSubscription(entity)
+        case _                  => Right(entity)
+      }
+    }
+
+    val errors =
+      entities.zip(resolved).collect { case (entity, Left(message)) =>
+        RemoteCatalogError(entity.source, message, Some(entity.runEntity))
+      }
+    val resolvedEntities = entities.zip(resolved).map { case (entity, result) =>
+      result.getOrElse(entity)
+    }
+
+    (errors, resolvedEntities, usersToCreate)
+  }
 
   private def computeEntitiesToDelete(
       databaseState: DatabaseState,
@@ -699,6 +916,62 @@ class RemoteCatalogEngine(
     }
   }
 
+  private def checkPersonalTeams(
+      tenant: Tenant,
+      entities: Seq[RemoteEntity],
+      catalogUsers: Seq[CatalogUser]
+  ): Future[Seq[RemoteCatalogError]] = {
+    def memberIdsOf(team: RemoteEntity): Seq[String] =
+      (team.content \ "users")
+        .asOpt[Seq[JsObject]]
+        .getOrElse(Seq.empty)
+        .flatMap(member => (member \ "userId").asOpt[String])
+        .distinct
+
+    val personalTeams = entities.filter { entity =>
+      entity.kind == "team" &&
+      (entity.content \ "type").asOpt[String].contains("Personal")
+    }
+    val memberCountErrors = personalTeams
+      .filterNot(team => memberIdsOf(team).size == 1)
+      .map { team =>
+        RemoteCatalogError(
+          team.source,
+          "A personal team has a single member.",
+          Some(team.runEntity)
+        )
+      }
+
+    // e.g. team-alice (members: user-2) -> Some(team-alice -> "user-2"), team-pair (2 members) -> None
+    val singleMembers = personalTeams.flatMap { team =>
+      memberIdsOf(team) match {
+        case Seq(userId) => Some(team -> userId)
+        case _           => None
+      }
+    }
+    val emailsById = catalogUsers.map(user => user.id -> user.email).toMap
+    val memberIds = singleMembers.map((_, userId) => userId)
+
+    readPersonalTeamIds(tenant, memberIds).map { personalTeamIds =>
+      val firstDeclared = singleMembers
+        .distinctBy((_, userId) => userId)
+        .map((team, userId) => userId -> team.id)
+        .toMap
+      // the personal team a member keeps: the one in database, else the first one of the run
+      val keptPersonalTeams = firstDeclared ++ personalTeamIds
+      val otherPersonalTeamErrors = singleMembers.collect {
+        case (team, userId) if keptPersonalTeams(userId) != team.id =>
+          RemoteCatalogError(
+            team.source,
+            s"User ${emailsById.getOrElse(userId, userId)} already has the personal team '${keptPersonalTeams(userId)}'.",
+            Some(team.runEntity)
+          )
+      }
+
+      memberCountErrors ++ otherPersonalTeamErrors
+    }
+  }
+
   private def computeFinalIds(
       tenant: Tenant,
       databaseState: DatabaseState,
@@ -774,27 +1047,81 @@ class RemoteCatalogEngine(
   // Phase 3 — write (only when phase 2 found no error)
   // ---------------------------------------------------------------------------
 
+  // the users of the unknown member emails, written before the teams holding them
+  private def createUsers(
+      tenant: Tenant,
+      catalog: Option[RemoteCatalog],
+      users: Seq[CatalogUser],
+      dryRun: Boolean
+  ): Future[Either[RemoteCatalogError, Seq[WrittenEntity]]] = {
+    val created = users.map { user =>
+      val entity = RemoteCatalogRunEntity("user", user.id, Some(user.email))
+
+      WrittenEntity(entity, "created")
+    }
+
+    if (dryRun) {
+      Future.successful(Right(created))
+    } else {
+      val metadata =
+        catalog.map(c => "created_by" -> s"remote_catalog=${c.id.value}").toMap
+      val newUsers = users.map { user =>
+        User(
+          id = UserId(user.id),
+          tenants = Set(tenant.id),
+          origins = Set(tenant.authProvider),
+          name = user.email,
+          email = user.email,
+          lastTenant = None,
+          metadata = metadata,
+          defaultLanguage = None
+        )
+      }
+
+      env.dataStore.userRepo
+        .insertMany(newUsers)
+        .map(_ => Right(created))
+        .recover { case e: Throwable =>
+          Left(
+            RemoteCatalogError(
+              s"catalog ${runIdOf(catalog).value}",
+              s"User creation failed: ${e.getMessage}"
+            )
+          )
+        }
+    }
+  }
+
   private def writeAll(
       tenant: Tenant,
       catalog: Option[RemoteCatalog],
+      usersToCreate: Seq[CatalogUser],
       writes: Seq[CatalogWrite],
       toDelete: Seq[RemoteCatalogRunEntity],
       dryRun: Boolean
   ): Future[WriteOutcome] = {
-    runOneByOne(writes)(writeEntity(dryRun)).flatMap { upserts =>
-      if (upserts.error.isDefined) {
-        Future.successful(upserts)
-      } else {
-        val source = s"catalog ${runIdOf(catalog).value}"
-        val removeEntity =
-          if (catalog.exists(_.allowDeletions)) {
-            deleteEntity(tenant, source, dryRun)
-          } else {
-            detachEntity(tenant, source, dryRun)
-          }
+    createUsers(tenant, catalog, usersToCreate, dryRun).flatMap {
+      case Left(error) =>
+        Future.successful(WriteOutcome(Seq.empty, Some(error)))
 
-        runOneByOne(toDelete, upserts.written)(removeEntity)
-      }
+      case Right(createdUsers) =>
+        val upserting = runOneByOne(writes, createdUsers)(writeEntity(dryRun))
+
+        upserting.flatMap { upserts =>
+          if (upserts.error.isDefined) {
+            Future.successful(upserts)
+          } else {
+            val source = s"catalog ${runIdOf(catalog).value}"
+            val removeEntity =
+              if (catalog.exists(_.allowDeletions)) {
+                deleteEntity(tenant, source, dryRun)
+              } else {
+                detachEntity(tenant, source, dryRun)
+              }
+
+            runOneByOne(toDelete, upserts.written)(removeEntity)
+          }
+        }
     }
   }
 
@@ -924,6 +1251,19 @@ class RemoteCatalogEngine(
       format: ExportFormat
   ): Source[ByteString, ?] = {
     val filters = exportFilters(tenant, selection)
+    // an api before the plans and pages it holds, which inTeamFolders needs
+    val exportOrder = Seq(
+      "team",
+      "api",
+      "usage-plan",
+      "api-documentation-page",
+      "keyring",
+      "api-subscription",
+      "cms-page"
+    )
+    // withoutAdminApis reads the subscriptions of a keyring before the keyring
+    val subscriptionsBeforeKeyrings =
+      exportOrder.filterNot(_ == "keyring") :+ "keyring"
 
     def documentsIn(order: Seq[String]) =
       Source(order.filter(filters.contains))
@@ -931,19 +1271,23 @@ class RemoteCatalogEngine(
           documentsOf(kind, controllers(kind), tenant, filters(kind))
         )
 
-    val documents = selection match {
+    val selected = selection match {
       case ExportSelection.WholeTenant(_) =>
-        val subscriptionsFirst =
-          kindOrder.filterNot(_ == "keyring") :+ "keyring"
-
-        withoutAdminApis(documentsIn(subscriptionsFirst))
+        withoutAdminApis(documentsIn(subscriptionsBeforeKeyrings))
       case ExportSelection.OneEntity(_, _, _) =>
-        documentsIn(kindOrder)
+        documentsIn(exportOrder)
     }
+    val documents = withUserEmails(selected)
+    val isByTeam = selection match {
+      case ExportSelection.WholeTenant(_)        => true
+      case ExportSelection.OneEntity(kind, _, _) => kind == "team"
+    }
+    val zipDocuments =
+      if (isByTeam) inTeamFolders(documents) else documents
 
     format match {
       case ExportFormat.Zip =>
-        documents
+        zipDocuments
           .map { case (path, document) =>
             ArchiveMetadata(path) ->
               Source.single(ByteString(Yaml.write(document)))
@@ -953,6 +1297,97 @@ class RemoteCatalogEngine(
         documents
           .map { case (_, document) => ByteString(Yaml.write(document)) }
           .intersperse(ByteString("---\n"))
+    }
+  }
+
+  // e.g. "api/api-1.yaml" of the Organization team "Vendeurs" -> "teams/vendeurs/api/api-1.yaml",
+  //      the documents of no Organization team stay at the root
+  private def inTeamFolders(
+      documents: Source[(String, JsObject), ?]
+  ): Source[(String, JsObject), ?] =
+    documents.statefulMapConcat { () =>
+      var teamFolders = Map.empty[String, String]
+      var planTeams = Map.empty[String, String]
+      var pageTeams = Map.empty[String, String]
+
+      (path, envelope) =>
+        RemoteEntity.fromJson(path, envelope).toOption match {
+          case None =>
+            List(path -> envelope)
+          case Some(entity) =>
+            val isOrganization =
+              (entity.content \ "type").asOpt[String].contains("Organization")
+
+            if (entity.kind == "team" && isOrganization) {
+              val name = (entity.content \ "name").as[String]
+
+              teamFolders += entity.id -> name.urlPathSegmentSanitized
+            }
+
+            if (entity.kind == "api" || entity.kind == "usage-plan") {
+              planTeams ++= findPlanTeamsInCatalog(Seq(entity))
+              pageTeams ++= findPageTeamsInCatalog(Seq(entity), planTeams)
+            }
+
+            val folder = ownerTeam(entity, planTeams, pageTeams)
+              .flatMap(teamFolders.get)
+
+            List(folder.fold(path)(slug => s"teams/$slug/$path") -> envelope)
+        }
+    }
+
+  // one query for the users of 200 documents
+  private def withUserEmails(
+      documents: Source[(String, JsObject), ?]
+  ): Source[(String, JsObject), ?] =
+    documents
+      .grouped(200)
+      .mapAsync(1) { batch =>
+        val userIds = batch.flatMap { case (_, document) =>
+          referencedUsers(
+            (document \ "kind").as[String],
+            (document \ "spec").as[JsObject]
+          )
+        }
+
+        readCatalogUsers(userIds).map { users =>
+          val emailsById = users.map(user => user.id -> user.email).toMap
+
+          batch.map { case (path, document) =>
+            path -> writeUserEmails(document, emailsById)
+          }
+        }
+      }
+      .mapConcat(identity)
+
+  // e.g. team { users: [{ userId: "user-2", teamPermission: "User" }] }, user-2 being alice
+  //   -> team { users: [{ email: "alice@acme.io", teamPermission: "User" }] }
+  //      subscription { by: "user-2" } -> subscription { by: "alice@acme.io" }
+  //      a user that no longer exists keeps its id
+  private def writeUserEmails(
+      document: JsObject,
+      emailsById: Map[String, String]
+  ): JsObject = {
+    val spec = (document \ "spec").as[JsObject]
+
+    def memberByEmail(member: JsObject): JsObject =
+      emailsById.get((member \ "userId").as[String]) match {
+        case Some(email) => Json.obj("email" -> email) ++ (member - "userId")
+        case None        => member
+      }
+
+    (document \ "kind").as[String] match {
+      case "team" =>
+        val members = (spec \ "users").as[Seq[JsObject]].map(memberByEmail)
+
+        document + ("spec" -> (spec + ("users" -> JsArray(members))))
+      case "api-subscription" =>
+        val subscriber = (spec \ "by").as[String]
+        val by = emailsById.getOrElse(subscriber, subscriber)
+
+        document + ("spec" -> (spec + ("by" -> JsString(by))))
+      case _ =>
+        document
     }
   }
 

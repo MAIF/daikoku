@@ -124,7 +124,6 @@ case class InitTenantConfig(
     name: Option[String],
     title: Option[String],
     defaultLanguage: Option[String],
-    defaultMessage: Option[String],
     isPrivate: Option[Boolean],
     creationSecurity: Option[Boolean],
     teamCreationSecurity: Option[Boolean],
@@ -346,7 +345,6 @@ object InitConfig {
         name = str("daikoku.init.tenant.name"),
         title = str("daikoku.init.tenant.title"),
         defaultLanguage = str("daikoku.init.tenant.defaultLanguage"),
-        defaultMessage = str("daikoku.init.tenant.defaultMessage"),
         isPrivate = bool("daikoku.init.tenant.isPrivate"),
         creationSecurity = bool("daikoku.init.tenant.creationSecurity"),
         teamCreationSecurity = bool("daikoku.init.tenant.teamCreationSecurity"),
@@ -940,7 +938,6 @@ class DaikokuEnv(
                     config.init.tenant.subscriptionSecurity,
                   aggregationApiKeysSecurity =
                     config.init.tenant.aggregationApiKeysSecurity,
-                  defaultMessage = config.init.tenant.defaultMessage,
                   auditTrailConfig =
                     config.init.audit.getOrElse(AuditTrailConfig())
                 )

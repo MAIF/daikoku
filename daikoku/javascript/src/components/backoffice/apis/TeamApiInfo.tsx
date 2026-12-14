@@ -3,7 +3,7 @@ import { TranslateParams } from '../../../contexts';
 import * as Services from '../../../services';
 import { ICmsPageGQL, isError, ITeamSimple, ITenant } from '../../../types';
 import { ChoiceChips } from '../../inputs/ChoiceChips';
-import { InfoCallout } from '../../utils/InfoCallout';
+import { Callout } from '../../utils/InfoCallout';
 
 const reservedVersionCharacters = [';', '/', '?', ':', '@', '&', '=', '+', '$', ','];
 
@@ -205,13 +205,13 @@ export const teamApiInfoForm = (translate: (params: (string | TranslateParams)) 
       label: null,
       visible: ({ rawValues }) => rawValues['visibility'] !== 'Public',
       render: ({ rawValues }) => (
-        <InfoCallout title={translate('api.form.visibility.info.title')}>
+        <Callout title={translate('api.form.visibility.info.title')}>
           {translate(
             rawValues.visibility === 'Private'
               ? 'api.form.visibility.info.private'
               : 'api.form.visibility.info.public.with.authorizations'
           )}
-        </InfoCallout>
+        </Callout>
       ),
     },
     metadata: {

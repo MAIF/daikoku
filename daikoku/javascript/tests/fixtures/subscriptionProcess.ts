@@ -52,6 +52,9 @@ export const test = base.extend<{
       possibleUsagePlans: [plan._id],
     });
     const planResponse = await request.post('/admin-api/usage-plans', { headers, data: plan });
+    const resp = await planResponse.json() 
+    await console.log(resp)
+    await console.log(JSON.stringify(plan, null, 4))
     await expect(planResponse).toBeOK();
     try {
       const apiResponse = await request.post('/admin-api/apis', { headers, data: api });

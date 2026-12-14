@@ -14,10 +14,6 @@ export default defineConfig({
     host: '0.0.0.0', // Accepte les connexions externes
     port: 5173,
     strictPort: true,
-    hmr: {
-      host: 'localhost',
-      port: 5173,
-    },
     allowedHosts: true,
     watch: {
       usePolling: true,

@@ -51,7 +51,7 @@
     "react-modal": "3.16.3",
     "react-paginate": "8.3.0",
     "react-resizable-panels": "^4.12.3",
-    "react-router-dom": "^7.18.2",
+    "react-router-dom": "^7.18.7",
     "react-select": "5.10.2",
     "react-step-wizard": "5.3.11",
     "react-tooltip": "6.0.8",
@@ -84,7 +84,7 @@
     "prettier": "3.9.6",
     "rollup-plugin-visualizer": "^7.1.1",
     "sass": "^1.103.0",
-    "terser": "^5.50.0",
+    "terser": "^5.51.4",
     "typescript": "^7.0.2",
     "vite": "8.2.2",
     "vite-plugin-simple-html": "^1.1.0"

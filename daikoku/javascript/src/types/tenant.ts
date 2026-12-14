@@ -154,7 +154,6 @@ export interface ITenant {
   environmentAggregationApiKeysSecurity: boolean;
   apiReferenceHideForGuest: boolean;
   authProvider: AuthProvider;
-  defaultMessage?: string;
   homePageVisible: boolean;
   homeCmsPage?: string;
   mode: DaikokuMode;
@@ -239,6 +238,7 @@ export interface IRemoteCatalog {
   maxDeletionPercent: number;
   adoptExisting: boolean;
   folderPerTeam: boolean;
+  teamFoldersBySlug: boolean;
   allowDeletions: boolean;
   token: string;
 }

@@ -107,6 +107,27 @@ Before publishing a PR, format the code using the following command
 sh ./scripts/build fmt
 ```
 
+### Frontend UI checklist
+
+1. **Reuse the design system.** When adding or changing UI, look for a shared component or variant
+   before creating one. Start with [shared React components](../daikoku/javascript/src/components/utils/)
+   and [component styles](../daikoku/javascript/src/style/components/), such as the
+   [button variants](../daikoku/javascript/src/style/components/btn.scss).
+2. **Use theme tokens for colors.** Use the existing semantic SCSS variables from
+   [variables.scss](../daikoku/javascript/src/style/variables.scss) for text, backgrounds, borders,
+   and interactive states rather than hard-coding colors in JSX or component styles. For example,
+   [callout.scss](../daikoku/javascript/src/style/components/callout.scss) uses
+   `variables.$info-color` and `variables.$info-color-bg`. The tenant's CMS theme can override
+   CSS custom properties seeded by [default.css](../daikoku/public/themes/default.css); preserve
+   the fallback chain (semantic token, existing primitive where applicable, literal fallback).
+3. **Translate user-facing text.** Use Daikoku's [I18nContext](../daikoku/javascript/src/contexts/i18n-context.tsx)
+   (`translate` or `Translation`) for labels, messages, tooltips, placeholders, and accessible names.
+   Add each new key with the same spelling in both
+   [English](../daikoku/javascript/src/locales/en/translation.json) and
+   [French](../daikoku/javascript/src/locales/fr/translation.json) in the same change.
+   Check the affected UI in both languages and, for color changes, with the default and a customized
+   tenant theme.
+
 ## Continuous integration
 
 Every commit and PR to Daikoku is built by [Travis](https://travis-ci.org/MAIF/daikoku). Travis will also check your pull request to prevent merging code that does not build.

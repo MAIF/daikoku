@@ -65,6 +65,49 @@ class RemoteCatalogSpec
   private def teamDoc(t: Team): JsObject =
     t.asJson.as[JsObject] ++ Json.obj("kind" -> "team")
 
+  // e.g. teamWithMembersFile("team-weather", Json.obj("email" -> "bob@acme.io", "teamPermission" -> "User"))
+  private def teamWithMembersFile(id: String, members: JsObject*): String = {
+    val team = teamDoc(aTeam(id, "Weather")) ++
+      Json.obj("users" -> JsArray(members))
+
+    writeFile(Json.stringify(team))
+  }
+
+  private def memberByEmail(email: String): JsObject =
+    Json.obj("email" -> email, "teamPermission" -> "Administrator")
+
+  // e.g. personalTeamDoc("team-alice", memberByEmail("alice@acme.io"))
+  private def personalTeamDoc(id: String, members: JsObject*): JsObject =
+    teamDoc(aTeam(id, "Personal").copy(`type` = TeamType.Personal)) ++
+      Json.obj("users" -> JsArray(members))
+
+  private def memberIds(teamId: String): Seq[String] =
+    (getTeam(teamId).json \ "users")
+      .as[Seq[JsObject]]
+      .map(member => (member \ "userId").as[String])
+
+  // e.g. Map("user-1" -> "Administrator")
+  private def memberPermissions(teamId: String): Map[String, String] =
+    (getTeam(teamId).json \ "users")
+      .as[Seq[JsObject]]
+      .map { member =>
+        (member \ "userId").as[String] -> (member \ "teamPermission").as[String]
+      }
+      .toMap
+
+  private def userByEmail(email: String): Option[User] =
+    Await.result(
+      daikokuComponents.env.dataStore.userRepo.findByEmail(email),
+      10.seconds
+    )
+
+  // the users a run reports as created, e.g. Seq("bob@acme.io")
+  private def createdUserEmails(run: WSResponse): Seq[String] =
+    (run.json \ "created")
+      .as[Seq[JsObject]]
+      .filter(entity => (entity \ "kind").as[String] == "user")
+      .map(entity => (entity \ "name").as[String])
+
   private def planDoc(p: UsagePlan): JsObject =
     p.asJson.as[JsObject] ++ Json.obj("kind" -> "usage-plan")
 
@@ -409,9 +452,13 @@ class RemoteCatalogSpec
         keyrings = Seq(adminApiKeyring)
       )
 
-      (kindResult(deployCall("cat-file", "_deploy"), "team") \ "created")
-        .as[Int] mustBe 1
-      val second = kindResult(deployCall("cat-file", "_deploy"), "team")
+      val firstResponse = deployCall("cat-file", "_deploy")
+      firstResponse.status mustBe 200
+      (kindResult(firstResponse, "team") \ "created").as[Int] mustBe 1
+
+      val secondResponse = deployCall("cat-file", "_deploy")
+      secondResponse.status mustBe 200
+      val second = kindResult(secondResponse, "team")
       (second \ "created").as[Int] mustBe 0
       (second \ "updated").as[Int] mustBe 0
     }
@@ -1126,6 +1173,257 @@ class RemoteCatalogSpec
       getKeyring("keyring-cat").status mustBe 404
     }
 
+    "add a team member declared by email, whatever its case" in {
+      val path = teamWithMembersFile(
+        "team-weather",
+        memberByEmail(userAdmin.email.toUpperCase),
+        Json.obj("userId" -> user.id.value, "teamPermission" -> "User")
+      )
+      setupEnvBlocking(
+        tenants = Seq(tenant),
+        users = Seq(userAdmin, user),
+        remoteCatalogs = Seq(fileCatalog("cat-file", path)),
+        teams = Seq(defaultAdminTeam),
+        subscriptions = Seq(adminApiSubscription),
+        keyrings = Seq(adminApiKeyring)
+      )
+
+      val deploy = deployCall("cat-file", "_deploy")
+      withClue(deploy.body) {
+        deploy.status mustBe 200
+      }
+      memberIds("team-weather") must contain theSameElementsAs Seq(
+        userAdmin.id.value,
+        user.id.value
+      )
+
+      val second = kindResult(deployCall("cat-file", "_deploy"), "team")
+      (second \ "updated").as[Int] mustBe 0
+    }
+
+    "accept the email of the subscriber as the by of a subscription, in dry-run" in {
+      val (api, plan) = apiWithOnePlan("by-email")
+      val subscription = adminApiSubscription.copy(
+        id = ApiSubscriptionId("sub-by-email"),
+        api = api.id,
+        plan = plan.id,
+        keyring = KeyringId("keyring-cat")
+      )
+      val path = writeFile(
+        Json.stringify(
+          JsArray(
+            Seq(
+              apiDoc(api),
+              planDoc(plan),
+              keyringDoc("keyring-cat", "From the catalog"),
+              subscription.asJson.as[JsObject] ++
+                Json.obj("kind" -> "api-subscription", "by" -> userAdmin.email)
+            )
+          )
+        )
+      )
+      setupEnvBlocking(
+        tenants = Seq(tenant),
+        users = Seq(tenantAdmin, userAdmin),
+        remoteCatalogs = Seq(multiKindCatalog(path)),
+        teams = Seq(defaultAdminTeam),
+        subscriptions = Seq(adminApiSubscription),
+        keyrings = Seq(adminApiKeyring)
+      )
+
+      val test = deployCall("cat-file", "_test")
+      withClue(test.body) {
+        test.status mustBe 200
+      }
+      idsOf(test.json, "created") must contain("sub-by-email")
+    }
+
+    "create the user of a team member whose email belongs to nobody" in {
+      val path = teamWithMembersFile(
+        "team-weather",
+        Json.obj("email" -> "Nobody@acme.io", "teamPermission" -> "ApiEditor")
+      )
+      setupEnvBlocking(
+        tenants = Seq(tenant),
+        users = Seq(userAdmin),
+        remoteCatalogs = Seq(fileCatalog("cat-file", path)),
+        teams = Seq(defaultAdminTeam),
+        subscriptions = Seq(adminApiSubscription),
+        keyrings = Seq(adminApiKeyring)
+      )
+
+      val deploy = deployCall("cat-file", "_deploy")
+      withClue(deploy.body) {
+        deploy.status mustBe 200
+      }
+      createdUserEmails(deploy) mustBe Seq("Nobody@acme.io")
+
+      val created = userByEmail("nobody@acme.io").value
+      created.name mustBe "Nobody@acme.io"
+      created.password mustBe None
+      created.metadata mustBe catalogTag
+      memberPermissions("team-weather") mustBe Map(
+        created.id.value -> "ApiEditor"
+      )
+
+      val second = deployCall("cat-file", "_deploy")
+      createdUserEmails(second) mustBe empty
+      (kindResult(second, "team") \ "updated").as[Int] mustBe 0
+    }
+
+    "list the user of an unknown email in dry-run, without creating it" in {
+      val path =
+        teamWithMembersFile("team-weather", memberByEmail("nobody@acme.io"))
+      setupEnvBlocking(
+        tenants = Seq(tenant),
+        users = Seq(userAdmin),
+        remoteCatalogs = Seq(fileCatalog("cat-file", path)),
+        teams = Seq(defaultAdminTeam),
+        subscriptions = Seq(adminApiSubscription),
+        keyrings = Seq(adminApiKeyring)
+      )
+
+      val test = deployCall("cat-file", "_test")
+      withClue(test.body) {
+        test.status mustBe 200
+      }
+      createdUserEmails(test) mustBe Seq("nobody@acme.io")
+      userByEmail("nobody@acme.io") mustBe None
+      getTeam("team-weather").status mustBe 404
+    }
+
+    "reject a team member whose email is unknown and not an address" in {
+      val path = teamWithMembersFile("team-weather", memberByEmail("nobody"))
+      setupEnvBlocking(
+        tenants = Seq(tenant),
+        users = Seq(userAdmin),
+        remoteCatalogs = Seq(fileCatalog("cat-file", path)),
+        teams = Seq(defaultAdminTeam),
+        subscriptions = Seq(adminApiSubscription),
+        keyrings = Seq(adminApiKeyring)
+      )
+
+      val deploy = deployCall("cat-file", "_deploy")
+      deploy.status mustBe 400
+      errorMessages(deploy) must contain("User nobody not found")
+      getTeam("team-weather").status mustBe 404
+    }
+
+    "reject a team member whose email belongs to several users" in {
+      val twin = userAdmin.copy(id = UserId("user-twin"))
+      val path =
+        teamWithMembersFile("team-weather", memberByEmail(userAdmin.email))
+      setupEnvBlocking(
+        tenants = Seq(tenant),
+        users = Seq(userAdmin, twin),
+        remoteCatalogs = Seq(fileCatalog("cat-file", path)),
+        teams = Seq(defaultAdminTeam),
+        subscriptions = Seq(adminApiSubscription),
+        keyrings = Seq(adminApiKeyring)
+      )
+
+      val deploy = deployCall("cat-file", "_deploy")
+      deploy.status mustBe 400
+      errorMessages(deploy) must contain(
+        s"Several users have the email ${userAdmin.email}"
+      )
+    }
+
+    "reject a personal team of two members, creating no user" in {
+      val team = personalTeamDoc(
+        "team-pair",
+        memberByEmail(userAdmin.email),
+        memberByEmail("nobody@acme.io")
+      )
+      setupEnvBlocking(
+        tenants = Seq(tenant),
+        users = Seq(userAdmin),
+        remoteCatalogs =
+          Seq(fileCatalog("cat-file", writeFile(Json.stringify(team)))),
+        teams = Seq(defaultAdminTeam),
+        subscriptions = Seq(adminApiSubscription),
+        keyrings = Seq(adminApiKeyring)
+      )
+
+      val deploy = deployCall("cat-file", "_deploy")
+      deploy.status mustBe 400
+      errorMessages(deploy) mustBe Seq("A personal team has a single member.")
+      getTeam("team-pair").status mustBe 404
+      userByEmail("nobody@acme.io") mustBe None
+    }
+
+    "reject a personal team for a member who already has another one" in {
+      val existing = aTeam("team-bobby", "Personal").copy(
+        `type` = TeamType.Personal,
+        users = Set(UserWithPermission(userAdmin.id, TeamPermission.Administrator))
+      )
+      val team =
+        personalTeamDoc("team-bobby-catalog", memberByEmail(userAdmin.email))
+      setupEnvBlocking(
+        tenants = Seq(tenant),
+        users = Seq(userAdmin),
+        remoteCatalogs =
+          Seq(fileCatalog("cat-file", writeFile(Json.stringify(team)))),
+        teams = Seq(defaultAdminTeam, existing),
+        subscriptions = Seq(adminApiSubscription),
+        keyrings = Seq(adminApiKeyring)
+      )
+
+      val deploy = deployCall("cat-file", "_deploy")
+      deploy.status mustBe 400
+      errorMessages(deploy) mustBe Seq(
+        s"User ${userAdmin.email} already has the personal team 'team-bobby'."
+      )
+      getTeam("team-bobby-catalog").status mustBe 404
+    }
+
+    "reject a second personal team declared for the same member" in {
+      val teams = Json.arr(
+        personalTeamDoc("team-first", memberByEmail(userAdmin.email)),
+        personalTeamDoc("team-second", memberByEmail(userAdmin.email))
+      )
+      setupEnvBlocking(
+        tenants = Seq(tenant),
+        users = Seq(userAdmin),
+        remoteCatalogs =
+          Seq(fileCatalog("cat-file", writeFile(Json.stringify(teams)))),
+        teams = Seq(defaultAdminTeam),
+        subscriptions = Seq(adminApiSubscription),
+        keyrings = Seq(adminApiKeyring)
+      )
+
+      val deploy = deployCall("cat-file", "_deploy")
+      deploy.status mustBe 400
+      errorMessages(deploy) mustBe Seq(
+        s"User ${userAdmin.email} already has the personal team 'team-first'."
+      )
+      getTeam("team-first").status mustBe 404
+    }
+
+    "adopt the personal team a member already has under the same id" in {
+      val existing = aTeam("team-bobby", "Personal").copy(
+        `type` = TeamType.Personal,
+        users = Set(UserWithPermission(userAdmin.id, TeamPermission.Administrator))
+      )
+      val team = personalTeamDoc("team-bobby", memberByEmail(userAdmin.email))
+      val catalog = fileCatalog("cat-file", writeFile(Json.stringify(team)))
+        .copy(adoptExisting = true)
+      setupEnvBlocking(
+        tenants = Seq(tenant),
+        users = Seq(userAdmin),
+        remoteCatalogs = Seq(catalog),
+        teams = Seq(defaultAdminTeam, existing),
+        subscriptions = Seq(adminApiSubscription),
+        keyrings = Seq(adminApiKeyring)
+      )
+
+      val deploy = deployCall("cat-file", "_deploy")
+      withClue(deploy.body) {
+        deploy.status mustBe 200
+      }
+      memberIds("team-bobby") mustBe Seq(userAdmin.id.value)
+    }
+
     "not write anything in dry-run (_test)" in {
       val path =
         writeFile(Json.stringify(teamDoc(aTeam("team-weather", "Weather"))))
@@ -1341,12 +1639,14 @@ class RemoteCatalogSpec
       )
 
       val files = exportFiles(all = false)
+      val ownerFolder = s"teams/${teamOwner.humanReadableId}"
+      val consumerFolder = s"teams/${teamConsumer.humanReadableId}"
       files.keys must contain allOf (
         s"team/${defaultAdminTeam.id.value}.yaml",
-        s"usage-plan/${defaultApi.plans.head.id.value}.yaml",
-        s"api/${defaultApi.api.id.value}.yaml",
-        s"keyring/${consumerKeyring.id.value}.yaml",
-        s"api-subscription/${consumerSubscription.id.value}.yaml"
+        s"$ownerFolder/usage-plan/${defaultApi.plans.head.id.value}.yaml",
+        s"$ownerFolder/api/${defaultApi.api.id.value}.yaml",
+        s"$consumerFolder/keyring/${consumerKeyring.id.value}.yaml",
+        s"$consumerFolder/api-subscription/${consumerSubscription.id.value}.yaml"
       )
       files.keys must contain noneOf (
         s"usage-plan/${adminApiPlan.id.value}.yaml",
@@ -1354,11 +1654,40 @@ class RemoteCatalogSpec
         s"keyring/${adminApiKeyring.id.value}.yaml",
         s"api-subscription/${adminApiSubscription.id.value}.yaml"
       )
-      files(s"keyring/${consumerKeyring.id.value}.yaml") must include(
+      files(s"$consumerFolder/keyring/${consumerKeyring.id.value}.yaml") must include(
         consumerKeyring.apiKey.clientSecret
       )
 
       val validated = validateFiles("cat-file", files)
+      withClue(validated.body) {
+        validated.status mustBe 200
+      }
+      (validated.json \ "status").as[String] mustBe "completed"
+    }
+
+    "export the tenant in team folders that a catalog named after the teams validates" in {
+      val byTeamCatalog = multiKindCatalog("unused").copy(
+        id = RemoteCatalogId("cat-teams"),
+        source = RemoteCatalogSource(
+          kind = "github",
+          config = Json.obj("repo" -> "acme/catalog")
+        ),
+        adoptExisting = true,
+        folderPerTeam = true,
+        teamFoldersBySlug = true
+      )
+      setupEnvBlocking(
+        tenants = Seq(tenant),
+        users = Seq(tenantAdmin, userAdmin, userApiEditor, user),
+        teams = Seq(defaultAdminTeam, teamOwner, teamConsumer),
+        apis = Seq(adminApi, defaultApi.api),
+        usagePlans = adminApiPlan +: defaultApi.plans,
+        subscriptions = Seq(adminApiSubscription, consumerSubscription),
+        keyrings = Seq(adminApiKeyring, consumerKeyring),
+        remoteCatalogs = Seq(byTeamCatalog)
+      )
+
+      val validated = validateFiles("cat-teams", exportFiles(all = false))
       withClue(validated.body) {
         validated.status mustBe 200
       }
@@ -1374,8 +1703,11 @@ class RemoteCatalogSpec
         keyrings = Seq(adminApiKeyring)
       )
 
-      exportFiles(all = false).keys must not contain "team/team-managed.yaml"
-      exportFiles(all = true).keys must contain("team/team-managed.yaml")
+      val managedFile =
+        s"teams/${managed.humanReadableId}/team/team-managed.yaml"
+
+      exportFiles(all = false).keys must not contain managedFile
+      exportFiles(all = true).keys must contain(managedFile)
     }
 
     "export one entity alone as a single YAML document" in {
@@ -1462,6 +1794,34 @@ class RemoteCatalogSpec
       }
     }
 
+    "export an Organization team with its children in its team folder" in {
+      val otherTeam = aTeam("team-other", "Other")
+      val other = generateApi("other", tenant.id, otherTeam.id, Seq.empty)
+      setupEnvBlocking(
+        tenants = Seq(tenant),
+        users = Seq(tenantAdmin),
+        teams = Seq(defaultAdminTeam, otherTeam),
+        apis = Seq(other.api),
+        usagePlans = other.plans,
+        subscriptions = Seq(adminApiSubscription),
+        keyrings = Seq(adminApiKeyring)
+      )
+      val session = loginWithBlocking(tenantAdmin, tenant)
+
+      val files = unzip(
+        exportCall(
+          session,
+          s"kind=team&id=${otherTeam.id.value}&children=true&format=zip"
+        )
+      )
+
+      val folder = s"teams/${otherTeam.humanReadableId}"
+      files.keySet mustBe (Set(
+        s"$folder/team/${otherTeam.id.value}.yaml",
+        s"$folder/api/${other.api.id.value}.yaml"
+      ) ++ other.plans.map(plan => s"$folder/usage-plan/${plan.id.value}.yaml"))
+    }
+
     "export a keyring with its subscriptions in one YAML file, with its secrets" in {
       setupEnvBlocking(
         tenants = Seq(tenant),
@@ -1485,6 +1845,39 @@ class RemoteCatalogSpec
       )
       resp.body[String] must include(adminApiKeyring.apiKey.clientSecret)
       resp.body[String] must include(adminApiKeyring.integrationToken)
+    }
+
+    "export the members of a team and the subscriber of a subscription by email" in {
+      setupEnvBlocking(
+        tenants = Seq(tenant),
+        users = Seq(tenantAdmin, userAdmin),
+        teams = Seq(defaultAdminTeam, teamConsumer),
+        subscriptions = Seq(adminApiSubscription, consumerSubscription),
+        keyrings = Seq(adminApiKeyring, consumerKeyring)
+      )
+      val session = loginWithBlocking(tenantAdmin, tenant)
+
+      val resp = exportCall(
+        session,
+        s"kind=team&id=${teamConsumer.id.value}&children=true&format=yaml"
+      )
+      val exported =
+        RemoteContentParser.parseRawContent(resp.body, "export").toOption.value
+      val members = (exported.find(_.kind == "team").value.content \ "users")
+        .as[Seq[JsObject]]
+      val subscription =
+        exported.find(_.kind == "api-subscription").value.content
+
+      members.flatMap(m => (m \ "email").asOpt[String]) mustBe Seq(
+        userAdmin.email
+      )
+      // the users without an account keep their id
+      members.flatMap(m => (m \ "userId").asOpt[String]) must
+        contain theSameElementsAs Seq(
+          userApiEditor.id.value,
+          user.id.value
+        )
+      (subscription \ "by").as[String] mustBe userAdmin.email
     }
 
     "export the 2000 subscriptions of an api" in {

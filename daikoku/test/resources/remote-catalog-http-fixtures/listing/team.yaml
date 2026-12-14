@@ -1,0 +1,12 @@
+kind: team
+_id: team-http-members
+_tenant: default
+type: Organization
+name: Http Members
+contact: members@acme.io
+verified: true
+users:
+  - email: bobby.admin@gmail.com
+    teamPermission: Administrator
+  - email: nobody@acme.io
+    teamPermission: User
