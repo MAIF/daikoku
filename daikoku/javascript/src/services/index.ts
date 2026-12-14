@@ -2944,6 +2944,8 @@ export const deleteRemoteCatalog = (tenantId: string, catalogId: string) =>
   });
 export const getRemoteCatalogHistory = (tenantId: string, catalogId: string) =>
   customFetch(`/api/tenants/${tenantId}/remote-catalogs/${catalogId}/history`);
+export const getRemoteCatalogEntities = (tenantId: string, catalogId: string) =>
+  customFetch(`/api/tenants/${tenantId}/remote-catalogs/${catalogId}/entities`);
 export const deployRemoteCatalog = (tenantId: string, catalogId: string) =>
   customFetch(`/api/tenants/${tenantId}/remote-catalogs/${catalogId}/_deploy`, { method: 'POST' });
 export const testRemoteCatalog = (tenantId: string, catalogId: string) =>

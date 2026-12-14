@@ -298,6 +298,7 @@ POST    /api/tenants/:tenantId/remote-catalogs/:catalogId/_deploy      fr.maif.d
 POST    /api/tenants/:tenantId/remote-catalogs/:catalogId/_test         fr.maif.daikoku.controllers.RemoteCatalogController.test(tenantId, catalogId)
 POST    /api/tenants/:tenantId/remote-catalogs/:catalogId/_undeploy     fr.maif.daikoku.controllers.RemoteCatalogController.undeploy(tenantId, catalogId)
 GET     /api/tenants/:tenantId/remote-catalogs/:catalogId/history       fr.maif.daikoku.controllers.RemoteCatalogController.history(tenantId, catalogId)
+GET     /api/tenants/:tenantId/remote-catalogs/:catalogId/entities      fr.maif.daikoku.controllers.RemoteCatalogController.entities(tenantId, catalogId)
 PUT     /api/tenants/:tenantId/color-theme/_reset       fr.maif.daikoku.controllers.TenantController.resetColorTheme(tenantId)
 POST    /api/tenants/:tenantId/_dispatch-default-authorized-entities fr.maif.daikoku.controllers.TenantController.dipatchDefaultAuthorizedEntities(tenantId)
 
