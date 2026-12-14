@@ -1,5 +1,5 @@
 import { expect, Page, test } from '@playwright/test';
-import { E2E_REPOSITORY, resetState } from './utils';
+import { E2E_GITHUB_TOKEN, E2E_REPOSITORY, resetState } from './utils';
 
 test.beforeEach(async () => {
   await resetState();
@@ -47,6 +47,11 @@ const createSlugFolderCatalog = async (page: Page, scenario: string) => {
   await page.getByLabel('Dépôt').fill(E2E_REPOSITORY);
   await page.getByLabel('Branche').fill('main');
   await page.getByLabel('Chemin').fill(scenario);
+
+  if (E2E_GITHUB_TOKEN) {
+    await page.getByLabel('Jeton', { exact: true }).fill(E2E_GITHUB_TOKEN);
+  }
+
   await checkOption(page, 'Un dossier par équipe');
   await checkOption(page, "Dossiers nommés d'après l'équipe");
   await page.getByRole('button', { name: 'Créer', exact: true }).click();

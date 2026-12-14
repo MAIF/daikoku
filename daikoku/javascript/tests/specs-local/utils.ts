@@ -12,6 +12,7 @@ export const HOME = `http://localhost:${exposedPort}/`;
 export const tenant = 'default';
 
 export const E2E_REPOSITORY = 'MAIF/daikoku-remote-catalog-e2e';
+export const E2E_GITHUB_TOKEN = process.env.E2E_GITHUB_TOKEN;
 
 const adminApiHeaders = {
   "Authorization": `Basic ${btoa(adminApikeyId + ":" + adminApikeySecret)}`,
@@ -64,6 +65,7 @@ export const deployCatalog = async (path: string) => {
           repo: E2E_REPOSITORY,
           branch: 'main',
           path,
+          token: E2E_GITHUB_TOKEN,
         },
       },
     }),

@@ -29,8 +29,12 @@ const signInWithCmsPage = async (page: Page, email: string, password: string) =>
   });
 };
 
-const expectSignedIn = (page: Page) =>
-  page.getByRole('link', { name: 'API papier' }).waitFor({ state: 'visible' });
+const expectSignedIn = async (page: Page) => {
+  await page.waitForURL((url) => !url.pathname.startsWith('/auth'));
+
+  await page.goto('/apis');
+  await page.getByRole('link', { name: 'API papier' }).waitFor({ state: 'visible' });
+};
 
 test.beforeEach(async () => {
   await resetState();
