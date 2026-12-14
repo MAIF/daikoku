@@ -431,7 +431,7 @@ class NotificationControllerSpec()
         ),
         allowMultipleKeys = Some(false),
         subscriptionProcess = SubscriptionProcess(
-          Seq(
+          steps = Seq(
             ValidationStep.TeamAdmin(
               id = "step_1",
               team = defaultApi.api.team,
@@ -510,7 +510,7 @@ class NotificationControllerSpec()
     }
     "reject notification - api subscription" in {
       val process = SubscriptionProcess(
-        Seq(
+        steps = Seq(
           ValidationStep.TeamAdmin(
             id = IdGenerator.token,
             team = defaultApi.api.team,
@@ -727,7 +727,7 @@ class NotificationControllerSpec()
     }
     "accept notification - api subscription" in {
       val process = SubscriptionProcess(
-        Seq(
+        steps = Seq(
           ValidationStep.TeamAdmin(
             id = IdGenerator.token,
             team = defaultApi.api.team,
@@ -841,7 +841,7 @@ class NotificationControllerSpec()
         ),
         allowMultipleKeys = Some(false),
         subscriptionProcess = SubscriptionProcess(
-          Seq(
+          steps = Seq(
             ValidationStep.TeamAdmin(
               id = IdGenerator.token,
               team = defaultApi.api.team,

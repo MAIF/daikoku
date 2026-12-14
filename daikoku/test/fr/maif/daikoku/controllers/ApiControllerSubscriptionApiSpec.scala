@@ -55,7 +55,7 @@ class ApiControllerSubscriptionApiSpec() extends ApiControllerSpecBase {
         ),
         allowMultipleKeys = Some(false),
         subscriptionProcess = SubscriptionProcess(
-          Seq(
+          steps = Seq(
             ValidationStep.Form(id = IdGenerator.token, title = "form"),
             ValidationStep.TeamAdmin(
               id = IdGenerator.token,
@@ -375,7 +375,7 @@ class ApiControllerSubscriptionApiSpec() extends ApiControllerSpecBase {
           )
         ),
         subscriptionProcess = SubscriptionProcess(
-          Seq(
+          steps = Seq(
             ValidationStep.Form(id = IdGenerator.token, title = "form"),
             process
           )

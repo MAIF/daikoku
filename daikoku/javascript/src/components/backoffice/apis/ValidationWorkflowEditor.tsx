@@ -736,6 +736,7 @@ export const ValidationWorkflowEditor = ({ iconTarget: IconTarget = KeyRound, ..
         <button className='btn --primary' onClick={() => save(normalizeProcess(draft))}>{translate("Save")}</button>
       )}
     </div>
+    </div>
   );
 };
 

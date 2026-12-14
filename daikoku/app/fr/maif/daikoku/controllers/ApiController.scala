@@ -4051,7 +4051,7 @@ class ApiController(
           )
           result <-
             usagePlanService.createPlan(ctx.tenant, team, api, newPlan)
-        } yield Created(result._1.asJson))
+        } yield Created(result._2.asJson))
           .leftMap(_.render())
           .merge
       }

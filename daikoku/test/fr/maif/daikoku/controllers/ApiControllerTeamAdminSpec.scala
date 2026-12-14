@@ -1323,7 +1323,7 @@ class ApiControllerTeamAdminSpec() extends ApiControllerSpecBase {
         ),
         allowMultipleKeys = Some(false),
         subscriptionProcess = SubscriptionProcess(
-          Seq(
+          steps = Seq(
             ValidationStep.TeamAdmin(
               id = IdGenerator.token,
               team = defaultApi.api.team,

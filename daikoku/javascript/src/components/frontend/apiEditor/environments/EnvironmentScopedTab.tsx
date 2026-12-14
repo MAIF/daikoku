@@ -4,7 +4,7 @@ import { toast } from 'sonner';
 
 import { I18nContext } from '../../../../contexts';
 import * as Services from '../../../../services';
-import { IApi, isError, ITeamSimple, IVisibleUsagePlan } from '../../../../types';
+import { IApi, isError, ITeamSimple, IUsagePlan, IVisibleUsagePlan, ResponseError } from '../../../../types';
 import { ApiRedoc, ApiTest, TestingKeyOption } from '../../api';
 import { useSharedEnvironment } from './sharedEnvironment';
 
@@ -34,7 +34,7 @@ export const EnvironmentScopedTab = ({ tab, api, ownerTeam, environments, subscr
 
   const savePlan = (plan: IVisibleUsagePlan) =>
     Services.updateVisiblePlan(ownerTeam._id, api._id, api.currentVersion, environment, plan)
-      .then((response) => {
+      .then<IUsagePlan | ResponseError>((response) => {
         if (isError(response)) {
           toast.error(response.error);
           return response;

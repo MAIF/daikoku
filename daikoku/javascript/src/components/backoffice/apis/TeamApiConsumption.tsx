@@ -169,7 +169,7 @@ export const TeamApiConsumption = ({
                   }
 
                   }
-                  mappers={mappers(usagePlansQuery.data as IUsagePlan[])}
+                  mappers={mappers(usagePlansQuery.data)}
                 />
               </div>
             </div>

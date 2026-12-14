@@ -245,7 +245,15 @@ export const EnvironmentSideSheet = ({ api, ownerTeam, plan, creation, initialTa
         );
         return refresh().then(onClose);
       })
-      .catch((error) => toast.error(translate(error?.error ?? 'issues.on_error')));
+      .catch((error) => {
+  console.error('Environment save failed', error);
+
+  const message = error instanceof Error
+    ? error.message
+    : error?.error ?? 'issues.on_error';
+
+  toast.error(translate(message));
+});
   };
 
   const save = async () => {

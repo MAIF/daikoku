@@ -65,10 +65,10 @@ class SubscriptionBatchSelectionSpec extends PlaySpec {
     }
 
     "accept different admin teams and empty processes but reject different forms" in {
-      val firstProcess = SubscriptionProcess(Seq(
+      val firstProcess = SubscriptionProcess(steps = Seq(
         ValidationStep.TeamAdmin("admin", TeamId("producer-a"))
       ))
-      val otherProcess = SubscriptionProcess(Seq(
+      val otherProcess = SubscriptionProcess(steps = Seq(
         ValidationStep.TeamAdmin("other-admin", TeamId("producer-b"))
       ))
       batch.copy(items = Seq(
@@ -78,14 +78,14 @@ class SubscriptionBatchSelectionSpec extends PlaySpec {
       )).validateSelection() mustBe Right(())
       batch.copy(items = Seq(
         item.copy(process = firstProcess),
-        second.copy(process = SubscriptionProcess(Seq(
+        second.copy(process = SubscriptionProcess(steps = Seq(
           ValidationStep.Form("form", "Motivation")
         )))
       )).validateSelection().isLeft mustBe true
     }
 
     "reject payment steps" in {
-      batch.copy(items = Seq(item.copy(process = SubscriptionProcess(Seq(
+      batch.copy(items = Seq(item.copy(process = SubscriptionProcess(steps = Seq(
         ValidationStep.Payment("payment", ThirdPartyPaymentSettingsId("stripe"))
       ))))).validateSelection().isLeft mustBe true
     }
