@@ -35,6 +35,7 @@ Each environment must run with one worker because tests can reset shared state.
 
 From `daikoku/javascript/tests`, run `../node_modules/.bin/playwright test --config playwright.redoc.config.js`.
 This isolated browser test starts Vite on port 5174; it does not require the backend.
+Vite serves hot reload on that same port, so it can run alongside Daikoku on port 5173.
 CI runs it as a separate job without starting the Docker test environment.
 
 Since the front end is built with viteJS, it can be a pain to run tests.

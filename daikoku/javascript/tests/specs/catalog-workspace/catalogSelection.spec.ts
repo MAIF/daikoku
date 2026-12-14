@@ -139,13 +139,13 @@ test('shows assigned plans in the review table on narrow screens', async ({ page
     .click();
   await page.getByRole('button', { name: "Préparer une clé d'API", exact: true }).click();
   await page.getByRole('textbox', { name: "Nom de la clé d'API", exact: true }).fill('Selection key');
-  await page.getByRole('button', { name: 'Sélectionner les plans visibles', exact: true }).click();
+  await page.getByRole('button', { name: 'Tout sélectionner', exact: true }).click();
   await page.getByRole('button', { name: 'Selection key', exact: true }).press('Enter');
   await page.getByRole('button', { name: 'Vérifier la demande', exact: true }).click();
 
   const review = page.getByRole('table');
   await expect(review.getByRole('columnheader', { name: 'Clé API' })).toBeVisible();
-  await expect(review.getByRole('columnheader', { name: 'Plans' })).toBeVisible();
+  await expect(review.getByRole('columnheader', { name: 'Accès' })).toBeVisible();
   const keyRow = review.getByRole('row').filter({ hasText: 'Selection key' });
   await expect(keyRow.getByText('Nouveau', { exact: true })).toBeVisible();
   await expect(keyRow.getByText('Selection plan', { exact: true })).toHaveCount(19);
@@ -246,7 +246,7 @@ test('restores off-page APIs after a failed submission and clears selection only
       .getByRole('textbox', { name: "Nom de la clé d'API", exact: true })
       .fill('Selection key');
     await page
-      .getByRole('button', { name: 'Sélectionner les plans visibles', exact: true })
+      .getByRole('button', { name: 'Tout sélectionner', exact: true })
       .click();
     await page.getByRole('button', { name: 'Selection key', exact: true }).press('Enter');
     await page.getByRole('button', { name: 'Vérifier la demande', exact: true }).click();

@@ -12,6 +12,7 @@ import fr.maif.daikoku.controllers.AppError
 import fr.maif.daikoku.controllers.authorizations.async.*
 import fr.maif.daikoku.domain.*
 import fr.maif.daikoku.env.Env
+import fr.maif.daikoku.login.AuthProvider
 import fr.maif.daikoku.services.{DeletionService, UserService}
 import fr.maif.daikoku.utils.IdGenerator
 import io.nayuki.qrcodegen.*
@@ -537,8 +538,12 @@ class UsersController(
           (body \ "oldPassword").asOpt[String],
           (body \ "newPassword").asOpt[String]
         ) match {
+          case _ if ctx.tenant.authProvider != AuthProvider.Local =>
+            AppError.ForbiddenAction.renderF()
           case (Some(oldPassword), Some(newPassword))
-              if BCrypt.checkpw(oldPassword, ctx.user.password.get) =>
+              if ctx.user.password.exists(passwordHash =>
+                BCrypt.checkpw(oldPassword, passwordHash)
+              ) =>
             val updatedUser = ctx.user.copy(
               password = Some(BCrypt.hashpw(newPassword, BCrypt.gensalt()))
             )

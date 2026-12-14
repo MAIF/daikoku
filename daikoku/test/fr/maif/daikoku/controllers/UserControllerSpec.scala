@@ -10,6 +10,7 @@ import fr.maif.daikoku.testUtils.DaikokuSpecHelper
 import fr.maif.daikoku.utils.IdGenerator
 import fr.maif.daikoku.utils.LoggerImplicits.BetterLogger
 import org.joda.time.DateTime
+import org.mindrot.jbcrypt.BCrypt
 import org.scalatest.concurrent.IntegrationPatience
 import org.scalatestplus.play.PlaySpec
 import org.testcontainers.containers.BindMode
@@ -723,6 +724,68 @@ class UserControllerSpec()
 
       logger.json(resp.json)
       resp.status mustBe 201
+    }
+  }
+
+  "a user" can {
+    "not update their password on a tenant without Local auth provider" in {
+      val tenantWithLdapAuth = tenant.copy(authProvider = AuthProvider.LDAP)
+
+      setupEnvBlocking(
+        tenants = Seq(tenantWithLdapAuth),
+        users = Seq(user),
+        teams = Seq(defaultAdminTeam)
+      )
+      val session = loginWithBlocking(user, tenantWithLdapAuth)
+
+      val resp = httpJsonCallBlocking(
+        path = "/api/me/password",
+        method = "PUT",
+        body = Some(
+          Json.obj(
+            "oldPassword" -> "password",
+            "newPassword" -> "N3wPa$$w0rd"
+          )
+        )
+      )(using tenantWithLdapAuth, session)
+
+      resp.status mustBe 403
+
+      val userAfterUpdate = Await.result(
+        daikokuComponents.env.dataStore.userRepo.findById(user.id),
+        5.seconds
+      )
+      userAfterUpdate.flatMap(_.password) mustBe user.password
+    }
+
+    "update their password on a Local tenant" in {
+      setupEnvBlocking(
+        tenants = Seq(tenant),
+        users = Seq(user),
+        teams = Seq(defaultAdminTeam)
+      )
+      val session = loginWithBlocking(user, tenant)
+
+      val resp = httpJsonCallBlocking(
+        path = "/api/me/password",
+        method = "PUT",
+        body = Some(
+          Json.obj(
+            "oldPassword" -> "password",
+            "newPassword" -> "N3wPa$$w0rd"
+          )
+        )
+      )(using tenant, session)
+
+      resp.status mustBe 200
+
+      val userAfterUpdate = Await.result(
+        daikokuComponents.env.dataStore.userRepo.findById(user.id),
+        5.seconds
+      )
+      userAfterUpdate
+        .flatMap(_.password)
+        .exists(BCrypt.checkpw("N3wPa$$w0rd", _)) mustBe true
     }
   }
 }

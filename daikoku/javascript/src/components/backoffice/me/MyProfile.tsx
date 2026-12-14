@@ -6,7 +6,7 @@ import { toast } from 'sonner';
 import { I18nContext, ModalContext } from '../../../contexts';
 import { GlobalContext } from '../../../contexts/globalContext';
 import * as Services from '../../../services';
-import { I2FAQrCode, ITenant, IUser, isError } from '../../../types';
+import { AuthProvider, I2FAQrCode, ITenant, IUser, isError } from '../../../types';
 import { getInitials, Spinner, userHasAvatar } from '../../utils';
 import { allowedAvatarFileTypes } from '../../utils/tenantUtils';
 import { Copy, Loader, Save, Trash2, UserCircle } from "lucide-react";
@@ -517,6 +517,8 @@ export const MyProfile = () => {
       });
   };
 
+  const canUpdatePassword = tenant.authProvider === AuthProvider.local;
+
   if (!user) {
     return <Spinner />
   }
@@ -572,37 +574,39 @@ export const MyProfile = () => {
       )}
       {tab === 'security' && (
         <div className="row">
-          <div className="col-sm-6">
-            <div className="row">
-              <h4>
-                <Translation i18nkey="profile.security.updatePassword">
-                  Update password
-                </Translation>
-              </h4>
-              <Form
-                schema={changePasswordSchema}
-                onSubmit={updatePassword}
-                footer={({ valid }) => {
-                  return (
-                    <div className="d-flex justify-content-end mt-2">
-                      <button
-                        type="button"
-                        className="btn --secondary"
-                        onClick={valid}
-                      >
-                        <span>
-                          <Translation i18nkey="profile.security.updatePassword">
-                            Update password
-                          </Translation>
-                        </span>
-                      </button>
-                      {/* TODO: forgot password link */}
-                    </div>
-                  );
-                }}
-              />
+          {canUpdatePassword && (
+            <div className="col-sm-6">
+              <div className="row">
+                <h4>
+                  <Translation i18nkey="profile.security.updatePassword">
+                    Update password
+                  </Translation>
+                </h4>
+                <Form
+                  schema={changePasswordSchema}
+                  onSubmit={updatePassword}
+                  footer={({ valid }) => {
+                    return (
+                      <div className="d-flex justify-content-end mt-2">
+                        <button
+                          type="button"
+                          className="btn --secondary"
+                          onClick={valid}
+                        >
+                          <span>
+                            <Translation i18nkey="profile.security.updatePassword">
+                              Update password
+                            </Translation>
+                          </span>
+                        </button>
+                        {/* TODO: forgot password link */}
+                      </div>
+                    );
+                  }}
+                />
+              </div>
             </div>
-          </div>
+          )}
           <div className="col-sm-6">
             <h4>
               <Translation i18nkey="2fa">Two-factor authentication</Translation>

@@ -1,11 +1,30 @@
-import { useState } from "react";
+import { useContext, useState } from "react";
 import Pagination from "../utils/Pagination";
 import Select from "react-select";
-import { Callout } from "../inputs/Callout";
+import { I18nContext } from "../../contexts";
 import { Checkbox } from "../inputs/Checkbox";
+import { clientFetchData, DynamicTable, SwitchButton } from "../inputs";
+import { Callout } from "../utils";
+
+const demoApiStateVariants = {
+  published: "--success",
+  created: "--inactive",
+  deprecated: "--warning",
+};
+
+const demoApis: { name: string; version: string; state: keyof typeof demoApiStateVariants }[] = [
+  { name: "Atlas", version: "1.4.0", state: "published" },
+  { name: "Nimbus", version: "0.2.0", state: "created" },
+  { name: "Beacon", version: "2.0.0", state: "deprecated" },
+];
+
+const fetchDemoApis = clientFetchData(() => demoApis);
 
 export const AtomicDesign = () => {
+  const { translate } = useContext(I18nContext);
   const [page, setPage] = useState(0);
+  const [isSelectionEnabled, setIsSelectionEnabled] = useState(true);
+  const selectionLabel = translate("design.system.table.selection");
 
   const demoList = [
     { label: "Service groups", options: ['1'] },
@@ -163,12 +182,19 @@ export const AtomicDesign = () => {
             </div>
 
             <h1 className="mt-3">Callout</h1>
-            <Callout level="primary" title="Primary callout" body="test" />
-            <Callout level="info" title="Info callout" body="test" />
-            <Callout level="warning" title="Warning callout" body="test" />
-            <Callout level="danger" title="Danger callout" body="test" />
-            <Callout level="success" title="Success callout" body="test" />
-            <Callout level="neutral" title="Neutral callout" body="test" />
+            <br />
+            <Callout title="info callout title" className="mt-1">
+              info callout
+            </Callout>
+            <Callout title="success callout title" variant="success" className="mt-1">
+              success callout
+            </Callout>
+            <Callout title="warning callout title" variant="warning" className="mt-1">
+              warning callout
+            </Callout>
+            <Callout title="danger callout title" variant="danger" className="mt-1">
+              danger callout
+            </Callout>
 
             <h1 className="mt-3">Number indicator</h1>
             <div className="d-flex gap-2">
@@ -191,6 +217,53 @@ export const AtomicDesign = () => {
               ))}
             </div>
 
+            <h1 className="mt-3">DynamicTable</h1>
+            <div className="d-flex align-items-center gap-2 mb-2">
+              <SwitchButton
+                checked={isSelectionEnabled}
+                onSwitch={setIsSelectionEnabled}
+                ariaLabel={selectionLabel}
+              />
+              <span>{selectionLabel}</span>
+            </div>
+            <DynamicTable
+              queryKey={["design-system-demo-apis"]}
+              fetchData={fetchDemoApis}
+              ariaLabel={translate("Apis")}
+              filters={[{ id: "name", type: "text", placeholder: translate("Search") }]}
+              persistFiltersInUrl={false}
+              enableRowSelection={isSelectionEnabled}
+              persistSelectionAcrossPages
+              getRowId={(row) => row.name}
+              getRowAriaLabel={(row) => row.name}
+              getRowSelectionAriaLabel={(row) => translate({
+                key: "table.select.row.label",
+                replacements: [row.name],
+              })}
+              isRowSelectable={(row) => row.state !== 'created'}
+              bulkActions={[
+                {
+                  label: translate("design.system.table.log.selection"),
+                  resetSelectionOnSuccess: false,
+                  onClick: async (selectedApis) => {
+                    console.log("Selected demo APIs", selectedApis);
+                  },
+                },
+              ]}
+              columns={[
+                { accessorKey: "name", meta: { title: translate("Name"), size: 2 } },
+                { accessorKey: "version", meta: { title: translate("Version") } },
+                {
+                  id: "state",
+                  meta: { title: translate("State") },
+                  cell: ({ row: { original: { state } } }) => (
+                    <span className={`badge ${demoApiStateVariants[state]} --state`}>
+                      {translate(`api.${state}`)}
+                    </span>
+                  ),
+                },
+              ]}
+            />
 
             <h1 className="mt-3">Content</h1>
             <div className="d-flex flex-column">

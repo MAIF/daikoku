@@ -8,7 +8,7 @@ import { GlobalContext } from '../../../../contexts/globalContext';
 import * as Services from '../../../../services';
 import { IOtoroshiApiKey, isApi, isError, ITeamSimple, ITesting, ITestingConfig, IWithTesting } from '../../../../types';
 import { ChoiceChips } from '../../../inputs';
-import { InfoCallout, SideSheet, SideSheetActions } from '../../../utils';
+import { Callout, SideSheet, SideSheetActions } from '../../../utils';
 
 export const withoutGeneratedKey = (testing?: ITesting): ITesting | undefined =>
   testing?.config?.otoroshiSettings
@@ -192,7 +192,7 @@ export const TestingSideSheet = <T extends IWithTesting>(props: TestingSideSheet
     enabledInfo: {
       type: type.string,
       label: null,
-      render: () => <InfoCallout>{translate('testing.enabled.help')}</InfoCallout>,
+      render: () => <Callout>{translate('testing.enabled.help')}</Callout>,
     },
     url: {
       type: type.string,
@@ -210,7 +210,7 @@ export const TestingSideSheet = <T extends IWithTesting>(props: TestingSideSheet
       type: type.string,
       label: null,
       visible: ({ rawValues }) => !!rawValues.enabled,
-      render: () => <InfoCallout variant="warning">{translate('testing.subscriber.keys.help')}</InfoCallout>,
+      render: () => <Callout variant="warning">{translate('testing.subscriber.keys.help')}</Callout>,
     },
     keySource: {
       type: type.string,
@@ -284,7 +284,7 @@ export const TestingSideSheet = <T extends IWithTesting>(props: TestingSideSheet
       render: () => (
         <div className="d-flex flex-column gap-3">
           {generated && (
-            <InfoCallout title={translate('testing.key.generated.title')}>
+            <Callout title={translate('testing.key.generated.title')}>
               <p className="mb-1">{translate('otoroshi.test.key.modal.description.1')}</p>
               <ol className="mb-1">
                 <li>{translate('otoroshi.test.key.modal.description.2')}</li>
@@ -293,7 +293,7 @@ export const TestingSideSheet = <T extends IWithTesting>(props: TestingSideSheet
                 </li>
               </ol>
               <p className="mb-0">{translate('otoroshi.test.key.modal.description.4')}</p>
-            </InfoCallout>
+            </Callout>
           )}
           <div className="d-flex flex-wrap gap-2">
             {generated && !created && (

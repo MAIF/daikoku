@@ -3,7 +3,7 @@ import Select from 'react-select';
 
 import { I18nContext } from '../../../../contexts';
 import { ChoiceChips } from '../../../inputs';
-import { InfoCallout } from '../../../utils';
+import { Callout } from '../../../utils';
 import { CompatibleKeyring } from './compatibleKeyrings';
 
 export type KeyringChoice = {
@@ -47,7 +47,7 @@ export const KeyringChoiceFields = ({ resolved, onChange }: KeyringChoiceFieldsP
 
   return (
     <section aria-labelledby={titleId}>
-      <h3 id={titleId}>{resolved.title}</h3>
+      <h3 className='mt-3' id={titleId}>{resolved.title}</h3>
 
       {compatibleKeyrings.length > 0 && (
         <div className="mb-3">
@@ -116,12 +116,12 @@ export const KeyringChoiceFields = ({ resolved, onChange }: KeyringChoiceFieldsP
               })
             }
           />
-          <InfoCallout>
+          <Callout>
             {translate({
               key: 'api.editor.key.request.keyring.name.help',
               replacements: [defaultKeyringName],
             })}
-          </InfoCallout>
+          </Callout>
         </>
       )}
     </section>

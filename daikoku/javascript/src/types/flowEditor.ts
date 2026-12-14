@@ -28,7 +28,7 @@ export type FlowEditorProps<Card extends FlowEditorCard> = {
   onEdit?: (card: Card) => void;
   onAdd: (type: Card['type'], index: number) => void;
   cardTypes: CardTypeCatalog<Card>;
-  labels?: {
+  labels: {
     palette: string;
     hint: string;
     insert: (position: number) => string;

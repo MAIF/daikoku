@@ -36,10 +36,17 @@ metadata:
 ```
 
 - `type`: `Organization` for the teams you declare. Daikoku creates the `Personal` and `Admin` teams
-  itself.
-- `users`: the members, each with `Administrator`, `ApiEditor` or `User`. Every user must exist.
-  A member is given by its `userId` or by its `email` (`- email: alice@acme.io`), not both. The
-  email is matched whatever its case; a run stops when it belongs to nobody, or to several users.
+  itself. A `Personal` team, such as the ones of an export, has a single member, who has no other
+  personal team in Daikoku or in the catalog. Otherwise the run stops.
+- `users`: the members, each with `Administrator`, `ApiEditor` or `User`. A member is given by its
+  `userId` or by its `email` (`- email: alice@acme.io`), not both. A `userId` must exist. An email
+  is matched whatever its case, and a run stops when it belongs to several users.
+- An email that belongs to nobody creates the user: named after the email, without a password, and
+  listed in the report of the run (a dry run lists it without creating it). The person is a member
+  right away and finds the team at the first login. With the local authentication, the person signs
+  up with that email to choose a name and a password, when the account creation process confirms
+  the email address. Otherwise, the first login goes through **Forgot your password?**. A catalog
+  never removes a user.
 - `apiKeyVisibility`: who sees the API keys of the team: `Administrator`, `ApiEditor` or `User` and
   above.
 - `apisCreationPermission`: lets the team create APIs when the tenant restricts API creation.
@@ -283,7 +290,8 @@ customReadOnly: false
 ```
 
 - `team` is the consumer team, `keyring` one of its keyrings: the subscription uses its API key.
-- `by`: the user recorded as the subscriber, given by its id or by its email. It must exist.
+- `by`: the user recorded as the subscriber, given by its id or by its email. It must exist: unlike
+  the email of a team member, an unknown one creates nobody and stops the run.
 - `validUntil`: the date the subscription ends.
 - `customMetadata`, `customMaxPerSecond`, `customMaxPerDay`, `customMaxPerMonth`, `customReadOnly`:
   override the plan for this subscription.

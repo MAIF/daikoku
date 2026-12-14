@@ -107,6 +107,46 @@ test("[#1102] - Se connecter ne récupère jamais une session d'impersonation la
   await jimContext.close();
 });
 
+test('Sans auth locale, les pages signup et reset redirigent vers le catalogue', async ({ page }) => {
+  await page.goto(`${HOME}signup`);
+  await expect(page).toHaveURL(ACCUEIL);
+  await expect(page.getByRole('button', { name: 'Création d\'un compte' })).toHaveCount(0);
+
+  await page.goto(`${HOME}reset`);
+  await expect(page).toHaveURL(ACCUEIL);
+  await expect(page.getByRole('button', { name: 'Réinitialisation' })).toHaveCount(0);
+});
+
+test('Sans auth locale, la page de login locale de secours n\'affiche ni reset ni création de compte', async ({ page }) => {
+  await page.goto(`${HOME}auth/Local/login`);
+
+  await expect(page.getByRole('button', { name: 'Se connecter' })).toBeVisible();
+  await expect(page.getByRole('link', { name: 'Mot de passe oublié ?' })).toHaveCount(0);
+  await expect(page.getByRole('link', { name: 'Créer un compte' })).toHaveCount(0);
+});
+
+test('Sans auth locale, l\'API refuse la création de compte et le reset', async ({ page }) => {
+  const accountCreation = await page.request.post(`${HOME}account`, {
+    data: {
+      name: 'Erin Hannon',
+      email: 'erin.hannon@dundermifflin.com',
+      password: 'Passw0rd!!!',
+      confirmPassword: 'Passw0rd!!!',
+    },
+  });
+  expect(accountCreation.status()).toBe(403);
+
+  const passwordReset = await page.request.post(`${HOME}account/reset`, {
+    data: {
+      email: MICHAEL.email,
+    },
+  });
+  expect(passwordReset.status()).toBe(403);
+
+  const emails = await fetch(`${EMAIL_UI}/api/emails`).then((r) => r.json());
+  expect(emails).toHaveLength(0);
+});
+
 test.describe('Tenant privé', () => {
   const setTenantPrivate = async (isPrivate: boolean) =>
     fetch(`http://localhost:${exposedPort}/admin-api/tenants/default`, {
@@ -191,6 +231,21 @@ test.describe('Tenant privé', () => {
     await page4.getByRole('button', { name: 'Se connecter' }).click();
     await page4.getByRole('button', { name: 'user menu' }).click();
     await expect(page4.locator('#app')).toContainText(MICHAEL.email);
+  });
+
+  test('Le reset avec un courriel inconnu affiche le même message sans envoyer de courrier', async ({ page }) => {
+    await setTenantAuthLocal();
+    await setTenantPrivate(true);
+
+    await page.goto(ACCUEIL)
+    await expect(page).toHaveURL(`http://localhost:${exposedPort}/auth/Local/login`)
+    await page.getByRole('link', { name: 'Mot de passe oublié ?' }).click();
+    await page.getByRole('textbox', { name: 'Courriel' }).fill('inconnu@dundermifflin.com');
+    await page.getByRole('button', { name: 'Réinitialisation' }).click();
+    await expect(page.getByText('Vous recevrez un courrier')).toBeVisible();
+
+    const emails = await fetch(`${EMAIL_UI}/api/emails`).then((r) => r.json());
+    expect(emails).toHaveLength(0);
   });
 
   test('La page signup password est accessible sur un tenant privé avec auth locale', async ({ page }) => {

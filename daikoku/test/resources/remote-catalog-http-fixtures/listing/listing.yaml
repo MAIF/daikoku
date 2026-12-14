@@ -1,0 +1,5 @@
+apiVersion: daikoku.io/v1
+kind: RemoteCatalogListing
+spec:
+  catalog_listing:
+    - team.yaml

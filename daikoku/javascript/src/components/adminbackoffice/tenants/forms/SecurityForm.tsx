@@ -11,7 +11,7 @@ import { ValidationWorkflowEditor } from '../../../backoffice/apis/ValidationWor
 import { Spinner } from '../../../utils';
 import { OtoroshiEntitiesSelector } from '../../teams/TeamList';
 import { toast } from 'sonner';
-import {DiagramFlowHorizontal, KeyRound, UserGroup} from "lucide-react";
+import { DiagramFlowHorizontal, KeyRound, UserGroup } from "lucide-react";
 
 
 export const SecurityForm = (props: {
@@ -228,7 +228,7 @@ export const SecurityForm = (props: {
 
   const TeamCreationProcessDocumentation = (props: { close: () => void, updateProcess: (process: IValidationStep[]) => void }) => {
     const defaultWorkflow: IValidationStep[] = [
-     {
+      {
         id: nanoid(32),
         type: 'email',
         title: 'confirmation email',
@@ -418,10 +418,10 @@ export const SecurityForm = (props: {
           }}
         />
         <div>
-          {tenant.authProvider === 'Local' && <button className='btn --secondary' onClick={() => editAccountProcess()}><DiagramFlowHorizontal size={16}/>{translate("tenant.security.account.creation.process.button.label")}</button>}
+          {tenant.authProvider === 'Local' && <button className='btn --secondary' onClick={() => editAccountProcess()}><DiagramFlowHorizontal size={16} />{translate("tenant.security.account.creation.process.button.label")}</button>}
         </div>
-         <div>
-          {tenant.authProvider === 'Local' && <button className='btn --secondary' onClick={() => editTeamProcess()}><DiagramFlowHorizontal size={16}/>{translate("tenant.security.team.creation.process.button.label")}</button>}
+        <div>
+          {tenant.authProvider === 'Local' && <button className='btn --secondary' onClick={() => editTeamProcess()}><DiagramFlowHorizontal size={16} />{translate("tenant.security.team.creation.process.button.label")}</button>}
         </div>
         <div>
           <button onClick={() => openModal(otoroshis)} className='btn --secondary'>{translate('tenant.security.configure.default.auth.otoroshi.entities.button.label')}</button>

@@ -594,14 +594,16 @@ trait TenantRepo extends Repo[Tenant, TenantId] {
 trait UserRepo extends Repo[User, UserId] {
 
   /** The email identifies a user across tenants: it is what every auth module
-    * (local, LDAP, OAuth) resolves a login against.
+    * (local, LDAP, OAuth) resolves a login against. Case is ignored, and an
+    * exact match wins over one that only differs by case.
     */
   def findByEmail(
       email: String
   )(implicit dbConn: DbConn, ec: ExecutionContext): Future[Option[User]] =
     queryOne(
       s"SELECT content FROM $tableName " +
-        "WHERE content->>'email' = $1 LIMIT 1",
+        "WHERE lower(content->>'email') = lower($1) " +
+        "ORDER BY (content->>'email' = $1) DESC, _id LIMIT 1",
       Seq(email)
     )
 

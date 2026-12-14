@@ -17,7 +17,6 @@ import { Spinner } from "../../utils/Spinner"
 import StarsButton from "../api/StarsButton"
 import { SimpleTeamSelector } from "../api/SimpleTeamSelector"
 import { eligibleBatchTeams } from "../../utils/teams"
-import { Checkbox } from "../../inputs"
 
 // ─── Types ───────────────────────────────────────────────────────────────────
 
@@ -72,31 +71,6 @@ export const ApiList = (props: ApiListProps) => {
     const myTeams = myTeamsRequest.data && !isError(myTeamsRequest.data) ? myTeamsRequest.data : []
 
     return [
-      ...(connectedUser.isGuest
-        ? []
-        : [
-          columnHelper.display({
-            id: 'select',
-            enableColumnFilter: false,
-            header: ({ table }) => (
-              <Checkbox
-                aria-label={translate('table.select.page.label')}
-                checked={table.getIsAllPageRowsSelected()}
-                onChange={table.getToggleAllPageRowsSelectedHandler()} />
-            ),
-            cell: ({ row }) => (
-              <Checkbox
-                aria-label={translate({
-                  key: 'table.select.row.label',
-                  replacements: [row.original.api.name],
-                })}
-                checked={row.getIsSelected()}
-                disabled={!row.getCanSelect()}
-                onChange={row.getToggleSelectedHandler()}
-              />
-            ),
-          }),
-        ]),
       columnHelper.display({
         id: 'favorite',
         enableColumnFilter: false,
@@ -346,6 +320,10 @@ export const ApiList = (props: ApiListProps) => {
       pageSize={pageSize}
       getRowId={row => row.api._id}
       getRowAriaLabel={row => row.api.name}
+      getRowSelectionAriaLabel={row => translate({
+        key: 'table.select.row.label',
+        replacements: [row.api.name],
+      })}
       countLabelKey="API"
       enableRowSelection={!connectedUser.isGuest}
       persistSelectionAcrossPages

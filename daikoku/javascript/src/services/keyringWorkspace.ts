@@ -29,7 +29,7 @@ export type TeamApiSubscriptions = Parameters<typeof findCompatibleKeyringsForGr
 
 export type WorkspaceProposalGroup = {
   key: string;
-  environment: string;
+  name: string;
   items: WorkspacePlan[];
   destination:
     | { type: 'new'; name: string }
@@ -168,6 +168,10 @@ export function proposeWorkspaceKeyrings(
     }
     for (const items of partitions) {
       const key = JSON.stringify(items.map(workspacePlanKey));
+      const name =
+        tenant.display === 'default' && items.length === 1
+          ? `${items[0].api.name} - ${group.name}`
+          : group.name;
       const compatible = workspace.filter((folder) => !assignmentError(items, folder));
       const imported = compatible.filter((folder) => folder.keyring);
       const candidates = imported.length > 0 ? imported : compatible;
@@ -188,9 +192,9 @@ export function proposeWorkspaceKeyrings(
       } else if (candidates.length > 1) {
         destination = { type: 'choice', folderIds: candidates.map((folder) => folder.id) };
       } else {
-        destination = { type: 'new', name: group.name };
+        destination = { type: 'new', name };
       }
-      proposal.groups.push({ key, environment: group.name, items: [...items], destination });
+      proposal.groups.push({ key, name, items: [...items], destination });
     }
   }
   return proposal;

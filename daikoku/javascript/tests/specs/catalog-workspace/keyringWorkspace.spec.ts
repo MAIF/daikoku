@@ -96,7 +96,7 @@ test('proposal prefers imported keys and leaves the draft and subscription data 
   expect(proposal.groups).toEqual([
     {
       key: expect.any(String),
-      environment: 'dev',
+      name: 'dev',
       items: [joining],
       destination: { type: 'folder', folderId: 'imported' },
     },
@@ -214,6 +214,29 @@ test('proposal creates separate keys for bindings, read-only modes and aggregati
   }
 });
 
+test('default display prepares a distinct key for each plan that disallows sharing', () => {
+  const settings = { ...tenant, display: Display.default };
+  const plans = ['Orders', 'Payments'].map((api) =>
+    item(api, { customName: 'Production', aggregationApiKeysSecurity: false })
+  );
+  const proposal = proposeWorkspaceKeyrings(plans, [], settings, emptySubscriptions);
+  const draft = buildWorkspaceProposalDraft(proposal, [], settings, emptySubscriptions);
+  const { items, newKeyrings } = buildWorkspaceSubmission(draft, settings, emptySubscriptions);
+
+  expect(newKeyrings.map(({ customName }) => customName)).toEqual([
+    'Orders - Production',
+    'Payments - Production',
+  ]);
+  expect(new Set(newKeyrings.map(({ _id }) => _id)).size).toBe(2);
+  expect(items).toEqual(
+    plans.map(({ api, plan }, index) => ({
+      api: api._id,
+      plan: plan._id,
+      keyringChoice: { type: 'new', creation: newKeyrings[index]._id },
+    }))
+  );
+});
+
 test('proposal keeps exact environment groups even when environment separation is not mandatory', () => {
   const plans = [item('first'), item('second', { customName: 'DEV' })];
   const proposal = proposeWorkspaceKeyrings(
@@ -225,7 +248,7 @@ test('proposal keeps exact environment groups even when environment separation i
     },
     emptySubscriptions
   );
-  expect(proposal.groups.map(({ environment }) => environment)).toEqual(['dev', 'DEV']);
+  expect(proposal.groups.map(({ name }) => name)).toEqual(['dev', 'DEV']);
   expect(proposal.groups.map(({ destination }) => destination)).toEqual([
     { type: 'new', name: 'dev' },
     { type: 'new', name: 'DEV' },
@@ -335,7 +358,7 @@ test('proposal organizes 250 plans into ten environment keys and produces a vali
   );
   const folders = proposal.groups.map((group, index) => ({
     id: `proposed-${index}`,
-    name: group.environment,
+    name: group.name,
     items: group.items,
   }));
   const payload = buildWorkspaceSubmission(folders, tenant, emptySubscriptions);
@@ -357,7 +380,7 @@ test('applying a proposal builds a renamed local draft without changing existing
     emptySubscriptions
   );
   const before = JSON.stringify(folders);
-  const productionGroup = proposal.groups.find(({ environment }) => environment === 'prod')!;
+  const productionGroup = proposal.groups.find(({ name }) => name === 'prod')!;
   const next = buildWorkspaceProposalDraft(proposal, folders, tenant, emptySubscriptions, {
     [productionGroup.key]: '  Production access  ',
   });

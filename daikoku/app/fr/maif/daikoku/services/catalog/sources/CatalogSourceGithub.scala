@@ -325,21 +325,18 @@ class CatalogSourceGithub extends CatalogSource {
                 else ""
               SourceUtils.resolveDeployListing(
                 arr,
-                relativePath => {
-                  val fullPath =
-                    if (basePath.nonEmpty) s"$basePath/$relativePath"
-                    else relativePath
+                relativePath =>
                   fetchFileContent(
                     apiBase,
                     owner,
                     repo,
-                    fullPath,
+                    SourceUtils.listedFilePath(basePath, relativePath),
                     branch,
                     token,
                     env
-                  )
-                },
-                sourceName,
+                  ),
+                relativePath =>
+                  s"github://$owner/$repo/${SourceUtils.listedFilePath(basePath, relativePath)}@$branch",
                 resolveGlob = Some(glob =>
                   listAllFilesRecursive(
                     apiBase,

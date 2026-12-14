@@ -14,7 +14,9 @@ test('email and HTTP cards open their own editing forms', async ({
       .getByRole('article', { name: 'Courriel', exact: true })
       .getByRole('button', { name: 'Modifier', exact: true })
       .click();
-    const dialog = page.getByRole('dialog');
+    const dialog = page.getByRole('dialog', {name: 'process'});
+    await expect(dialog.getByText('Courriels', { exact: true })).toBeVisible();
+    await expect(dialog.getByText('Corps du courriel', { exact: true })).toBeVisible();
     await dialog.getByRole('textbox').first().fill('updated@example.org');
     await dialog.getByRole('button', { name: 'Mettre à jour', exact: true }).click();
     await expect(editor).toContainText('updated@example.org');
@@ -25,9 +27,13 @@ test('email and HTTP cards open their own editing forms', async ({
       .getByRole('article', { name: 'Requête HTTP', exact: true })
       .getByRole('button', { name: 'Modifier', exact: true })
       .click();
-    const dialog = page.getByRole('dialog');
+    const dialog = page.getByRole('dialog', {name: 'requête HTTP'});
+    await expect(
+      dialog.getByText('Modifier l’étape de requête HTTP', { exact: true })
+    ).toBeVisible();
+    await expect(dialog.getByText('En-têtes', { exact: true })).toBeVisible();
     await dialog
-      .getByRole('textbox', { name: 'url', exact: true })
+      .getByRole('textbox', { name: 'URL', exact: true })
       .fill('https://example.org/updated');
     await dialog.getByRole('button', { name: 'Mettre à jour', exact: true }).click();
     await expect(editor).toContainText('https://example.org/updated');
@@ -66,8 +72,9 @@ test('moving a card changes the order saved in the process', async ({
   const editor = page.getByRole('region', { name: 'Éditeur de processus' });
   const http = editor.getByRole('article', { name: 'Requête HTTP', exact: true });
 
+  await editor.getByRole('button', { name: 'Réduire le processus' }).click();
   await http
-    .getByRole('img', { name: 'Déplacer la carte 3', exact: true })
+    .getByRole('img', { name: "Déplacer l'étape", exact: true })
     .dragTo(editor.locator('.flow-editor__slot').nth(1));
 
   await expect(editor.getByRole('article').nth(0)).toHaveAccessibleName('Formulaire');
@@ -92,7 +99,7 @@ test('removing administrator approval makes that type available again', async ({
 
   await editor
     .getByRole('article', { name: 'Admin. équipe', exact: true })
-    .getByRole('button', { name: /Supprimer la carte/ })
+    .getByRole('button', { name: /Supprimer/ })
     .click();
 
   await expect(palette.getByRole('button', { name: 'Admin. équipe', exact: true })).toBeEnabled();
@@ -112,7 +119,7 @@ test('form cards cannot be moved or removed, and payment cards cannot be edited'
   const form = editor.getByRole('article', { name: 'Formulaire', exact: true });
   const payment = editor.getByRole('article', { name: 'Paiement', exact: true });
 
-  await expect(form.getByRole('img', { name: /Déplacer la carte/ })).toHaveAttribute(
+  await expect(form.getByRole('img', { name: /Déplacer l'étape/ })).toHaveAttribute(
     'draggable',
     'false'
   );

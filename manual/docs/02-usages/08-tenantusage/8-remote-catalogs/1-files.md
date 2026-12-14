@@ -112,12 +112,17 @@ spec:
 A plain array of paths works too. `*` matches within a path segment, `**` across segments, `?` one
 character. Absolute paths and `..` are refused: a listing cannot read outside its folder.
 
+A listing is followed only when it is the `path` of the source and the only document of its file.
+Anywhere else, in a folder or named by another listing, it stops the run with an error.
+
 ## Team folders
 
 With **One folder per team** (GitHub and GitLab sources), a repository is shared by several teams.
-The folder `teams/<team id>/` may only declare the entities of that team:
+The folder of a team is `teams/<team id>/`, or `teams/<slug>/` with **Folders named after the
+team**, the slug being the `_humanReadableId` shown in the URLs of the team. It may only declare
+the entities of that team:
 
-| Kind | Allowed in `teams/<team id>/` when |
+| Kind | Allowed in the folder of a team when |
 |---|---|
 | `team` | its `_id` is the team id |
 | `api`, `keyring` | its `team` is the team id |
@@ -129,6 +134,11 @@ The folder `teams/<team id>/` may only declare the entities of that team:
 A folder that matches no team is an error. Everything outside `teams/` is tenant level and is not
 checked. Subfolders are always read.
 
+With folders named after the team, the documents still reference the team by its `_id`. The slug
+comes from the name of the team, as the catalog declares it, otherwise as Daikoku stores it. A slug
+shared by several teams is an error, and so is a team document whose `_humanReadableId` is not its
+folder. Renaming a team therefore means renaming its folder in the same commit.
+
 ```
 pages/home.yaml                     tenant level
 teams/team-weather/team.yaml
@@ -138,4 +148,13 @@ teams/team-mobile/subscriptions/weather.yaml   team: team-mobile, api: api-weath
 ```
 
 Daikoku checks what each folder declares, not who wrote it: use the repository permissions (for
-example `CODEOWNERS` on GitHub) to give each team its own folder.
+example `CODEOWNERS` on GitHub) to give each team its own folder. Keep a default rule on `teams/`
+for the tenant admins, so that a new or renamed folder, which names another team, goes through
+them, while each team only changes the inside of its own folder:
+
+```
+# CODEOWNERS
+/teams/                @acme/tenant-admins
+/teams/vendeurs/       @acme/vendeurs
+/teams/team-mobile/    @acme/mobile
+```

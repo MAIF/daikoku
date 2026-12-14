@@ -1,4 +1,4 @@
-import { useQuery, useQueryClient } from '@tanstack/react-query';
+import { queryOptions, useQuery, useQueryClient } from '@tanstack/react-query';
 import { GraphQLClient } from 'graphql-request';
 import { nanoid } from 'nanoid';
 import { useContext, useMemo, useRef, useState } from 'react';
@@ -10,19 +10,30 @@ import * as Services from '../../../services';
 import { isBatchPlanAvailable } from '../../../services/subscriptions';
 import {
   IApiGQL,
-  IApiWithAuthorization,
   ISubscriptionBatchSubmission,
   ITeamSimple,
   IUsagePlanGQL,
   isError,
 } from '../../../types';
 
-export type BatchPlanSet = { api: IApiWithAuthorization; plans: IUsagePlanGQL[] };
+export type SubscriptionBatchApi = {
+  api: Pick<IApiGQL, '_id' | 'name' | 'state'> & { team: { _id: string } };
+};
+
+export const pendingBatchPlansQuery = (teamId: string) =>
+  queryOptions({
+    queryKey: ['subscription-batch-pending-plans', teamId],
+    queryFn: async () => {
+      const result = await Services.getPendingSubscriptionPlans(teamId);
+      if (isError(result)) throw new Error(result.error);
+      return result;
+    },
+  });
 
 async function fetchPlansForApi(
   client: GraphQLClient,
-  api: IApiWithAuthorization
-): Promise<BatchPlanSet> {
+  api: SubscriptionBatchApi
+) {
   const plans: IUsagePlanGQL[] = [];
   let offset = 0;
   let total = Number.MAX_SAFE_INTEGER;
@@ -45,9 +56,10 @@ async function fetchPlansForApi(
 }
 
 export function useSubscriptionBatch(
-  apis: IApiWithAuthorization[],
+  apis: SubscriptionBatchApi[],
   team: ITeamSimple,
-  onSubmitted: () => void
+  onSubmitted: () => void,
+  planIds?: string[]
 ) {
   const { customGraphQLClient } = useContext(GlobalContext);
   const { translate } = useContext(I18nContext);
@@ -72,30 +84,25 @@ export function useSubscriptionBatch(
       return { subscriptions, apis: subscriptionApis };
     },
   });
-  const pendingPlansQuery = useQuery({
-    queryKey: ['subscription-batch-pending-plans', team._id],
-    queryFn: async () => {
-      const result = await Services.getPendingSubscriptionPlans(team._id);
-      if (isError(result)) throw new Error(result.error);
-      return result;
-    },
-  });
+  const pendingPlansQuery = useQuery(pendingBatchPlansQuery(team._id));
   const availablePlanSets = useMemo(() => {
     if (!subscriptionsQuery.data || !pendingPlansQuery.data) return [];
     return (plansQuery.data ?? []).map(({ api, plans }) => ({
       api,
-      plans: plans.filter((plan) =>
-        isBatchPlanAvailable({
-          apiId: api.api._id,
-          ownerTeamId: api.api.team._id,
-          plan,
-          teamId: team._id,
-          subscriptions: subscriptionsQuery.data.subscriptions,
-          pendingPlans: pendingPlansQuery.data,
-        })
+      plans: plans.filter(
+        (plan) =>
+          (!planIds || planIds.includes(plan._id)) &&
+          isBatchPlanAvailable({
+            apiId: api.api._id,
+            ownerTeamId: api.api.team._id,
+            plan,
+            teamId: team._id,
+            subscriptions: subscriptionsQuery.data.subscriptions,
+            pendingPlans: pendingPlansQuery.data,
+          })
       ),
     }));
-  }, [plansQuery.data, subscriptionsQuery.data, pendingPlansQuery.data, team._id]);
+  }, [plansQuery.data, subscriptionsQuery.data, pendingPlansQuery.data, team._id, planIds]);
 
   const submit = async (
     selection: Pick<ISubscriptionBatchSubmission, 'items' | 'newKeyrings'>,

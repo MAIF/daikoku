@@ -44,6 +44,31 @@ test('selecting a step shows insertion points and clicking elsewhere cancels', a
   await expect(editor.getByRole('article')).toHaveCount(5);
 });
 
+test('zoom controls scale the flow and stop at their limits', async ({
+  page,
+  openProcessEditor,
+}) => {
+  await openProcessEditor();
+  const editor = page.getByRole('region', { name: 'Éditeur de processus' });
+  const zoom = editor.getByRole('group', { name: 'Zoom du processus' });
+  const zoomOut = zoom.getByRole('button', { name: 'Réduire le processus' });
+  const zoomIn = zoom.getByRole('button', { name: 'Agrandir le processus' });
+  const card = editor.getByRole('article').first();
+  const initialWidth = (await card.boundingBox())!.width;
+
+  await expect(zoom.locator('output')).toHaveText('100%');
+  await zoomOut.click();
+  await expect(zoom.locator('output')).toHaveText('90%');
+  expect((await card.boundingBox())!.width).toBeLessThan(initialWidth);
+  for (let i = 0; i < 4; i++) await zoomOut.click();
+  await expect(zoom.locator('output')).toHaveText('50%');
+  await expect(zoomOut).toBeDisabled();
+  for (let i = 0; i < 10; i++) await zoomIn.click();
+  await expect(zoom.locator('output')).toHaveText('150%');
+  await expect(zoomIn).toBeDisabled();
+});
+
+
 test.describe('creating a process from scratch', () => {
   test.use({ initialProcess: [] });
 
@@ -79,7 +104,11 @@ test.describe('creating a process from scratch', () => {
     await dialog.getByRole('textbox').nth(1).fill('first@example.org');
     await dialog.getByRole('button', { name: 'Ajouter', exact: true }).click();
     await dialog.getByRole('textbox').nth(2).fill('second@example.org');
-    await dialog.getByRole('button', { name: 'all', exact: true }).click();
+    await expect(dialog.getByText('Validations requises', { exact: true })).toBeVisible();
+    await expect(
+      dialog.getByRole('button', { name: 'Un seul destinataire', exact: true })
+    ).toBeVisible();
+    await dialog.getByRole('button', { name: 'Chaque destinataire', exact: true }).click();
     await dialog.getByRole('button', { name: 'Créer', exact: true }).click();
 
     await expect(editor.getByRole('article')).toHaveCount(2);
@@ -106,6 +135,9 @@ test.describe('creating a process from scratch', () => {
     await editor.getByRole('button', { name: 'Admin. équipe', exact: true }).click();
     await editor.getByRole('button', { name: 'Insérer en position 1', exact: true }).click();
 
+    await expect(
+      page.getByText('Une étape formulaire a été ajoutée car elle est nécessaire à la validation par les administrateurs de l’équipe.')
+    ).toBeVisible();
     await expect(editor.getByRole('article')).toHaveCount(2);
     await expect(editor.getByRole('article').nth(0)).toHaveAccessibleName('Formulaire');
     await expect(editor.getByRole('article').nth(1)).toHaveAccessibleName('Admin. équipe');
@@ -128,9 +160,9 @@ test.describe('creating a process from scratch', () => {
       await editor.getByRole('button', { name: 'Requête HTTP', exact: true }).click();
       await editor.getByRole('button', { name: 'Insérer en position 1', exact: true }).click();
       const dialog = page.getByRole('dialog');
-      await dialog.getByRole('textbox', { name: 'title', exact: true }).fill('Check the request');
+      await dialog.getByRole('textbox', { name: 'Titre', exact: true }).fill('Check the request');
       await dialog
-        .getByRole('textbox', { name: 'url', exact: true })
+        .getByRole('textbox', { name: 'URL', exact: true })
         .fill('https://example.org/check');
       await dialog.getByRole('button', { name: 'Créer', exact: true }).click();
     });

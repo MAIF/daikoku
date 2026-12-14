@@ -9,7 +9,7 @@ import { I18nContext, ModalContext } from '../../../contexts';
 import { GlobalContext } from '../../../contexts/globalContext';
 import * as Services from '../../../services';
 import { IApi, isError, ISubscription, ISwagger, ITeamSimple, ITesting, IUsagePlan, IWithTesting } from '../../../types';
-import { api as API, Can, InfoCallout, manage, Spinner } from '../../utils';
+import { api as API, Can, Callout, manage, Spinner } from '../../utils';
 import { SpecificationSideSheet } from '../apiEditor/sheets/SpecificationSideSheet';
 import { TestingSideSheet } from '../apiEditor/sheets/TestingSideSheet';
 
@@ -271,7 +271,7 @@ export function ApiTest<T extends IWithTesting>(props: ApiTestProps<T>) {
             </div>
           )}
           {keyOptions.length === 0 && props.testing.allowSubscriberKeys && (
-            <InfoCallout>{translate('testing.subscribe.to.test')}</InfoCallout>
+            <Callout>{translate('testing.subscribe.to.test')}</Callout>
           )}
           <div id="swagger-ui" style={{ width: '100%' }} />
         </div>
