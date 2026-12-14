@@ -11,6 +11,14 @@ export const HOME = `http://localhost:${exposedPort}/`;
 
 export const tenant = 'default';
 
+export const E2E_REPOSITORY = 'MAIF/daikoku-remote-catalog-e2e';
+export const E2E_GITHUB_TOKEN = process.env.E2E_GITHUB_TOKEN;
+
+const adminApiHeaders = {
+  "Authorization": `Basic ${btoa(adminApikeyId + ":" + adminApikeySecret)}`,
+  "Content-Type": "application/json",
+};
+
 /**
  * Reset Daikoku state and clear the fake-SMTP inbox.
  */
@@ -20,6 +28,68 @@ export const resetState = async () => {
     headers: { "Authorization": `Basic ${btoa(adminApikeyId + ":" + adminApikeySecret)}` }
   });
   await fetch(`${EMAIL_UI}/api/emails`, { method: 'DELETE' });
+};
+
+export const giveLocalPassword = async (user: IUser) => {
+  await fetch(`http://localhost:${exposedPort}/admin-api/users/${user.id}`, {
+    method: 'PATCH',
+    headers: adminApiHeaders,
+    body: JSON.stringify([
+      {
+        op: "replace",
+        path: "/password",
+        value: "$2a$10$/Vpj1lFN0AcCfbutd7FJwO0j1vU4X0fR6t.4vvWBqSEqtoUFFxfDG",
+      },
+      {
+        op: "replace",
+        path: "/origins/0",
+        value: "LOCAL",
+      },
+    ]),
+  });
+};
+
+export const deployCatalog = async (path: string) => {
+  const catalogs = `http://localhost:${exposedPort}/admin-api/remote-catalogs`;
+
+  await fetch(catalogs, {
+    method: 'POST',
+    headers: adminApiHeaders,
+    body: JSON.stringify({
+      _id: path,
+      _tenant: tenant,
+      name: path,
+      source: {
+        kind: 'github',
+        config: {
+          repo: E2E_REPOSITORY,
+          branch: 'main',
+          path,
+          token: E2E_GITHUB_TOKEN,
+        },
+      },
+    }),
+  });
+
+  await fetch(`${catalogs}/${path}/_deploy`, {
+    method: 'POST',
+    headers: adminApiHeaders,
+  });
+};
+
+type Mail = {
+  html: string;
+};
+
+export const findLinkInMail = async (email: string, path: string) => {
+  const response = await fetch(`${EMAIL_UI}/api/emails?to=${encodeURIComponent(email)}`);
+  const mails: Array<Mail> = await response.json();
+
+  const links = mails.flatMap((mail) =>
+    Array.from(mail.html.matchAll(/href="([^"]+)"/g), (match) => match[1])
+  );
+
+  return links.find((link) => link.includes(path));
 };
 
 /**

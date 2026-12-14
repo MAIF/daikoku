@@ -208,7 +208,7 @@ export const DaikokuApp = () => {
                   path="/"
                   element={
                     <FrontOfficeRoute title={`${tenant.title} - ${translate('Home')}`}>
-                      <MaybeHomePage tenant={tenant} />
+                      <MaybeHomePage />
                     </FrontOfficeRoute>
                   }
                 />
@@ -420,6 +420,13 @@ const ToLogin = ({ tenant }: { tenant: ITenant }) => {
   const redirect = searchParams.get('redirect')
 
   const to = tenant.tenantMode == `Maintenance` ? `/maintenance` : `/auth/${tenant.authProvider}/login`
+
+  const inMaintenance = tenant.tenantMode === `Maintenance`
+
+  if (!inMaintenance) {
+    window.location.href = redirect ? `${to}?redirect=${redirect}` : to
+    return null
+  }
 
   if (redirect)
     return <Navigate to={`${to}?redirect=${redirect}`} replace />

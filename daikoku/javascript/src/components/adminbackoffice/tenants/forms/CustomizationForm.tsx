@@ -1,5 +1,5 @@
 import { Flow, Form, format, FormRef, Schema, SchemaEntry, type } from '@maif/react-forms';
-import { UseMutationResult, useQuery } from '@tanstack/react-query';
+import { UseMutationResult } from '@tanstack/react-query';
 import { useContext, useRef } from 'react';
 
 import { toast } from 'sonner';
@@ -8,30 +8,14 @@ import { GlobalContext } from '../../../../contexts/globalContext';
 import { I18nContext } from '../../../../contexts/i18n-context';
 import { AssetChooserByModal, MimeTypeFilter } from '../../../../contexts/modals/AssetsChooserModal';
 import * as Services from '../../../../services';
-import { ICmsPageGQL, isError, ITenantFull } from '../../../../types';
+import { isError, ITenantFull } from '../../../../types';
 export const CustomizationForm = ({ tenant, updateTenant }: { tenant?: ITenantFull, updateTenant: UseMutationResult<any, unknown, ITenantFull, unknown> }) => {
 
   const { translate } = useContext(I18nContext);
   const { confirm } = useContext(ModalContext);
-  const { customGraphQLClient, reloadContext } = useContext(GlobalContext);
+  const { reloadContext } = useContext(GlobalContext);
 
   const formRef = useRef<FormRef>(undefined)
-
-  const queryCMSPages = useQuery({
-    queryKey: ['CMS pages'],
-    queryFn: () => customGraphQLClient.request<{ pages: ICmsPageGQL[] }>(
-      `query CmsPages {
-        pages {
-          id
-          name
-          path
-          contentType
-        }
-      }
-    `)
-      .then((r) => r.pages)
-  })
-
 
   const urlWithAssetButton = (label: string, buttonLabel: string, filter?: any): SchemaEntry => ({
     type: type.string,
@@ -67,38 +51,6 @@ export const CustomizationForm = ({ tenant, updateTenant }: { tenant?: ITenantFu
       format: format.markdown,
       label: translate('Description'),
     },
-    homePageVisible: {
-      type: type.bool,
-      label: translate('tenant_edit.home_page.visibility'),
-    },
-    homeCmsPage: {
-      type: type.string,
-      format: format.select,
-      visible: ({ rawValues }) => rawValues?.homePageVisible,
-      options: queryCMSPages.data?.map((t) => ({ label: `${t.path}`, value: t.id })),
-      label: translate('tenant_edit.home_page'),
-      disabled: !tenant?.style?.homePageVisible,
-
-    },
-    notFoundCmsPage: {
-      type: type.string,
-      format: format.select,
-      visible: ({ rawValues }) => rawValues?.homePageVisible,
-      label: translate('tenant_edit.404_page'),
-      disabled: !tenant?.style?.homePageVisible,
-      options: queryCMSPages.data?.map((t) => ({ label: `${t.path}`, value: t.id })),
-
-    },
-    authenticatedCmsPage: {
-      type: type.string,
-      format: format.select,
-      visible: ({ rawValues }) => rawValues?.homePageVisible,
-      label: translate('tenant_edit.authenticated_cmspage'),
-      help: translate('tenant_edit.authenticated_cmspage_help'),
-      disabled: !tenant?.style?.homePageVisible,
-      options: queryCMSPages.data?.map((t) => ({ label: `${t.path}`, value: t.id })),
-
-    },
     logo: urlWithAssetButton(translate('Logo'), translate({ key: 'set.from.assets', replacements: [translate('set.logo')] }), MimeTypeFilter.image),
     logoMin: urlWithAssetButton(translate('Logo min'), translate({ key: 'set.from.assets', replacements: [translate('set.logo')] }), MimeTypeFilter.image),
     logoDark: urlWithAssetButton(translate('Logo dark'), translate({ key: 'set.from.assets', replacements: [translate('set.logo')] }), MimeTypeFilter.image),
@@ -109,22 +61,11 @@ export const CustomizationForm = ({ tenant, updateTenant }: { tenant?: ITenantFu
     fontFamilyUrl: urlWithAssetButton(translate('Font family'), translate({ key: 'set.from.assets', replacements: [translate('set.font.family')] }), MimeTypeFilter.font),
   }
 
-  if (queryCMSPages.isLoading) {
-    return (
-      <div>loading</div>
-    )
-  }
-
   const flow: Flow = [
     {
       label: translate('General'),
       flow: ['title', 'description', 'logo', 'logoMin', 'logoDark', 'logoMinDark', 'cssUrl', 'jsUrl', 'faviconUrl', 'fontFamilyUrl'],
       collapsed: false
-    },
-    {
-      label: translate('Pages'),
-      flow: ['homePageVisible', 'homeCmsPage', 'notFoundCmsPage', 'authenticatedCmsPage'],
-      collapsed: true
     }
   ]
 

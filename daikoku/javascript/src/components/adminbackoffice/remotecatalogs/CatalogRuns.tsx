@@ -457,3 +457,88 @@ export const HistoryRuns = (props: {
     </table>
   );
 };
+
+const ManagedKindRows = (props: {
+  kind: string;
+  entities: Array<CatalogRunEntity>;
+}) => (
+  <>
+    <tr>
+      <th colSpan={2}>
+        <span className="badge bg-secondary">{props.kind}</span> ({props.entities.length})
+      </th>
+    </tr>
+    {props.entities.map((entity) => (
+      <tr key={entity.id}>
+        <td>{entity.name}</td>
+        <td className="text-muted font-monospace small">{entity.id}</td>
+      </tr>
+    ))}
+  </>
+);
+
+export const ManagedEntities = (props: {
+  isLoading: boolean;
+  data?: ResponseError | Array<CatalogRunEntity>;
+}) => {
+  const { translate } = useContext(I18nContext);
+  const [filter, setFilter] = useState('');
+
+  if (props.isLoading) {
+    return <div className="text-muted">{translate('loading')}</div>;
+  }
+
+  if (isError(props.data)) {
+    return (
+      <div className="alert alert-danger" role="alert">
+        {props.data.error}
+      </div>
+    );
+  }
+
+  const entities = props.data ?? [];
+
+  if (entities.length === 0) {
+    return <div>{translate('remote-catalog.entities.empty')}</div>;
+  }
+
+  const search = filter.trim().toLowerCase();
+  const shown = entities.filter((entity) =>
+    includesSearch(search, [entity.kind, entity.id, entity.name])
+  );
+  const kinds = [...new Set(shown.map((entity) => entity.kind))];
+
+  return (
+    <div>
+      <input
+        type="search"
+        className="form-control form-control-sm mb-3"
+        placeholder={translate('remote-catalog.entities.filter')}
+        aria-label={translate('remote-catalog.entities.filter')}
+        value={filter}
+        onChange={(e) => setFilter(e.target.value)}
+      />
+      {shown.length === 0 ? (
+        <div className="text-muted">{translate('remote-catalog.report.empty')}</div>
+      ) : (
+        <table className="table table-sm align-middle mb-0 catalog-report">
+          <thead>
+            <tr>
+              <th>{translate('Name')}</th>
+              <th>{translate('remote-catalog.report.col.id')}</th>
+            </tr>
+          </thead>
+          <tbody>
+            {kinds.map((kind) => (
+              <ManagedKindRows
+                key={kind}
+                kind={kind}
+                entities={shown.filter((entity) => entity.kind === kind)}
+              />
+            ))}
+          </tbody>
+        </table>
+      )}
+    </div>
+  );
+};

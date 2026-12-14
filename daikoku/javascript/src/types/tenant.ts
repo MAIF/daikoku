@@ -126,10 +126,6 @@ interface ITenantStyle {
   title: string;
   description: string;
   unloggedHome: string;
-  homePageVisible: boolean;
-  homeCmsPage?: string;
-  notFoundCmsPage?: string;
-  authenticatedCmsPage?: string;
   logo: string;
   footer?: string;
 }
@@ -154,8 +150,6 @@ export interface ITenant {
   environmentAggregationApiKeysSecurity: boolean;
   apiReferenceHideForGuest: boolean;
   authProvider: AuthProvider;
-  homePageVisible: boolean;
-  homeCmsPage?: string;
   mode: DaikokuMode;
   tenantMode: TenanMode;
   display: Display;

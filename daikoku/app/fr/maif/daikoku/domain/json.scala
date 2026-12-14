@@ -1731,12 +1731,6 @@ object json {
               .asOpt[String]
               .getOrElse("A new organization to host very fine APIs"),
             unloggedHome = (json \ "unloggedHome").asOpt[String].getOrElse(""),
-            homePageVisible =
-              (json \ "homePageVisible").asOpt[Boolean].getOrElse(false),
-            homeCmsPage = (json \ "homeCmsPage").asOpt[String],
-            notFoundCmsPage = (json \ "notFoundCmsPage").asOpt[String],
-            authenticatedCmsPage =
-              (json \ "authenticatedCmsPage").asOpt[String],
             logo = (json \ "logo")
               .asOpt[String],
             logoDark = (json \ "logoDark")
@@ -1770,19 +1764,6 @@ object json {
         "title" -> o.title,
         "description" -> o.description,
         "unloggedHome" -> o.unloggedHome,
-        "homeCmsPage" -> o.homeCmsPage
-          .map(JsString.apply)
-          .getOrElse(JsNull)
-          .as[JsValue],
-        "notFoundCmsPage" -> o.notFoundCmsPage
-          .map(JsString.apply)
-          .getOrElse(JsNull)
-          .as[JsValue],
-        "authenticatedCmsPage" -> o.authenticatedCmsPage
-          .map(JsString.apply)
-          .getOrElse(JsNull)
-          .as[JsValue],
-        "homePageVisible" -> o.homePageVisible,
         "logo" -> o.logo
           .filter(_.trim.nonEmpty)
           .map(JsString.apply)

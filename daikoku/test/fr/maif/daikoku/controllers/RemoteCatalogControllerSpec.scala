@@ -482,6 +482,38 @@ class RemoteCatalogControllerSpec
         .futureValue
       other mustBe defined
     }
+
+    "list only the entities managed by the catalog" in {
+      setupEnvBlocking(
+        tenants = Seq(tenant),
+        users = Seq(tenantAdmin),
+        teams = Seq(
+          defaultAdminTeam,
+          teamOwner.copy(metadata =
+            Map("created_by" -> "remote_catalog=cat-a")
+          ),
+          teamConsumer.copy(metadata =
+            Map("created_by" -> "remote_catalog=cat-b")
+          )
+        ),
+        subscriptions = Seq(adminApiSubscription),
+        keyrings = Seq(adminApiKeyring),
+        remoteCatalogs = Seq(aCatalog("cat-a"), aCatalog("cat-b"))
+      )
+      val session = loginWithBlocking(tenantAdmin, tenant)
+
+      val entities = backOffice(session, "/cat-a/entities")
+      entities.status mustBe 200
+
+      val kindsAndIds = entities.json
+        .as[JsArray]
+        .value
+        .map(entity =>
+          ((entity \ "kind").as[String], (entity \ "id").as[String])
+        )
+
+      kindsAndIds mustBe Seq(("team", teamOwnerId.value))
+    }
   }
 
   "Remote catalog token routes" should {

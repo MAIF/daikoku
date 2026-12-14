@@ -22,7 +22,9 @@ import { copyToClipboard } from '../../../utils/clipboard';
 import { DismissibleError } from '../../../utils/DismissibleError';
 import {
   CatalogRun,
+  CatalogRunEntity,
   HistoryRuns,
+  ManagedEntities,
   RunReport,
   useRunDate,
 } from '../../remotecatalogs/CatalogRuns';
@@ -81,6 +83,14 @@ const useRemoteCatalogHistory = (tenantId: string, catalogId: string) =>
     gcTime: Infinity,
     refetchOnMount: 'always',
     refetchInterval: 10_000,
+  });
+
+const useRemoteCatalogEntities = (tenantId: string, catalogId: string) =>
+  useQuery({
+    queryKey: QUERY_KEYS.remoteCatalogEntities(tenantId, catalogId),
+    queryFn: (): Promise<ResponseError | Array<CatalogRunEntity>> =>
+      Services.getRemoteCatalogEntities(tenantId, catalogId),
+    refetchOnMount: 'always',
   });
 
 type RunResponse = Promise<ResponseError | CatalogRun>;
@@ -162,6 +172,15 @@ const CatalogHistory = (props: {
       />
     </div>
   );
+};
+
+const CatalogEntities = (props: {
+  tenantId: string;
+  catalog: IRemoteCatalog;
+}) => {
+  const entities = useRemoteCatalogEntities(props.tenantId, props.catalog._id);
+
+  return <ManagedEntities isLoading={entities.isLoading} data={entities.data} />;
 };
 
 const CatalogToken = (props: {
@@ -406,6 +425,7 @@ export const RemoteCatalogsForm = (props: { tenant: ITenantFull }) => {
   const showHistory = (catalog: IRemoteCatalog, running?: RunningAction) =>
     openRightPanel({
       title: `${catalog.name} · ${translate('remote-catalog.action.history')}`,
+      defaultSize: 60,
       content: (
         <CatalogHistory
           tenantId={props.tenant._id}
@@ -416,6 +436,13 @@ export const RemoteCatalogsForm = (props: { tenant: ITenantFull }) => {
       ),
     });
 
+  const showEntities = (catalog: IRemoteCatalog) =>
+    openRightPanel({
+      title: `${catalog.name} · ${translate('remote-catalog.action.entities')}`,
+      defaultSize: 60,
+      content: <CatalogEntities tenantId={props.tenant._id} catalog={catalog} />,
+    });
+
   const showReport = (catalog: IRemoteCatalog, run: CatalogRun) => {
     const title = translate({
       key: 'remote-catalog.report.title',
@@ -424,6 +451,7 @@ export const RemoteCatalogsForm = (props: { tenant: ITenantFull }) => {
 
     openRightPanel({
       title: `${catalog.name} · ${title}`,
+      defaultSize: 60,
       content: <RunReport run={run} />,
       onBack: () => showHistory(catalog),
     });
@@ -859,6 +887,10 @@ export const RemoteCatalogsForm = (props: { tenant: ITenantFull }) => {
               <span className="dropdown-item cursor-pointer" onClick={() => showHistory(catalog)}>
                 <i className="fas fa-history me-2" />
                 {translate('remote-catalog.action.history')}
+              </span>
+              <span className="dropdown-item cursor-pointer" onClick={() => showEntities(catalog)}>
+                <i className="fas fa-list me-2" />
+                {translate('remote-catalog.action.entities')}
               </span>
               <span className="dropdown-item cursor-pointer" onClick={() => showToken(catalog)}>
                 <i className="fas fa-key me-2" />

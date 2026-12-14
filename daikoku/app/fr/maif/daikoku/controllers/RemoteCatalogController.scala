@@ -3,7 +3,10 @@ package fr.maif.daikoku.controllers
 import fr.maif.daikoku.actions.DaikokuAction
 import fr.maif.daikoku.audit.AuditTrailEvent
 import fr.maif.daikoku.controllers.authorizations.async._
-import fr.maif.daikoku.domain.json.RemoteCatalogFormat
+import fr.maif.daikoku.domain.json.{
+  RemoteCatalogFormat,
+  RemoteCatalogRunEntityFormat
+}
 import fr.maif.daikoku.domain.{
   RemoteCatalog,
   RemoteCatalogId,
@@ -268,6 +271,21 @@ class RemoteCatalogController(
           .map { runs =>
             Ok(JsArray(runs.map(_.asJson)))
           }
+      }
+    }
+
+  def entities(tenantId: String, catalogId: String) =
+    DaikokuAction.async { ctx =>
+      TenantAdminOnly(
+        AuditTrailEvent(
+          s"@{user.name} has accessed remote catalog entities $catalogId"
+        )
+      )(tenantId, ctx) { (tenant, _) =>
+        withCatalog(tenant, catalogId)(catalog =>
+          engine.managedEntities(tenant, catalog).map { entities =>
+            Ok(JsArray(entities.map(RemoteCatalogRunEntityFormat.writes)))
+          }
+        )
       }
     }
 

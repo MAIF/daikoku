@@ -302,6 +302,7 @@ jobs:
           POSTGRES_DB: daikoku_demo_komainu
           POSTGRES_USER: postgres
           POSTGRES_PASSWORD: postgres
+          E2E_GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
       - uses: actions/upload-artifact@v7
         if: ${{ !cancelled() && failure() }}
         with:

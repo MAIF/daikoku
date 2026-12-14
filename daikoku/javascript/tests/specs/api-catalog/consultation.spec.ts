@@ -105,27 +105,6 @@ test('Utiliser les liens de redirection vers la page d\'accueil', async ({ page 
     body: JSON.stringify(cmspage)
   })
 
-
-  await fetch(`http://localhost:${exposedPort}/admin-api/tenants/default`, {
-    method: 'PATCH',
-    headers: {
-      "Authorization": `Basic ${btoa(adminApikeyId + ":" + adminApikeySecret)}`,
-      "Content-Type": "application/json"
-    },
-    body: JSON.stringify([
-      {
-        "op": "replace",
-        "path": "/style/homePageVisible",
-        "value": true
-      },
-      {
-        "op": "replace",
-        "path": "/style/homeCmsPage",
-        "value": "-"
-      }
-    ])
-  })
-
   await page.goto(HOME);
   await page.reload();
   await expect(page).toHaveURL(HOME)

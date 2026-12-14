@@ -3,11 +3,8 @@ import { useLocation, useNavigate } from 'react-router-dom';
 import { toast } from 'sonner';
 
 import { I18nContext } from '../../contexts/i18n-context';
-import { ITenant } from '../../types';
 
-export const MaybeHomePage = ({
-  tenant
-}: { tenant: ITenant }) => {
+export const MaybeHomePage = () => {
   const { translate } = useContext(I18nContext);
 
   const navigate = useNavigate();
@@ -31,10 +28,8 @@ export const MaybeHomePage = ({
       return
     }
 
-    if (!tenant.homePageVisible) {
-      navigate('/apis');
-    }
-  }, [tenant]);
+    navigate('/apis');
+  }, []);
 
   return null;
 };
