@@ -11,6 +11,8 @@ export const HOME = `http://localhost:${exposedPort}/`;
 
 export const tenant = 'default';
 
+export const E2E_REPOSITORY = 'MAIF/daikoku-remote-catalog-e2e';
+
 const adminApiHeaders = {
   "Authorization": `Basic ${btoa(adminApikeyId + ":" + adminApikeySecret)}`,
   "Content-Type": "application/json",
@@ -46,24 +48,46 @@ export const giveLocalPassword = async (user: IUser) => {
   });
 };
 
-export const createCmsPage = async (path: string, body: string) => {
-  const name = path.replaceAll('/', '-');
+export const deployCatalog = async (path: string) => {
+  const catalogs = `http://localhost:${exposedPort}/admin-api/remote-catalogs`;
 
-  await fetch(`http://localhost:${exposedPort}/admin-api/cms-pages`, {
+  await fetch(catalogs, {
     method: 'POST',
     headers: adminApiHeaders,
     body: JSON.stringify({
-      _id: name,
+      _id: path,
       _tenant: tenant,
-      visible: true,
-      authenticated: false,
-      name,
-      contentType: "text/html",
-      body,
-      path,
-      exact: true,
+      name: path,
+      source: {
+        kind: 'github',
+        config: {
+          repo: E2E_REPOSITORY,
+          branch: 'main',
+          path,
+        },
+      },
     }),
   });
+
+  await fetch(`${catalogs}/${path}/_deploy`, {
+    method: 'POST',
+    headers: adminApiHeaders,
+  });
+};
+
+type Mail = {
+  html: string;
+};
+
+export const findLinkInMail = async (email: string, path: string) => {
+  const response = await fetch(`${EMAIL_UI}/api/emails?to=${encodeURIComponent(email)}`);
+  const mails: Array<Mail> = await response.json();
+
+  const links = mails.flatMap((mail) =>
+    Array.from(mail.html.matchAll(/href="([^"]+)"/g), (match) => match[1])
+  );
+
+  return links.find((link) => link.includes(path));
 };
 
 /**

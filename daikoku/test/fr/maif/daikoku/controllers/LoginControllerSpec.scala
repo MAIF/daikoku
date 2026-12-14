@@ -453,7 +453,8 @@ class LoginControllerSpec()
           )
           .some
       )(using tenant)
-      signup.status mustBe 409
+      signup.status mustBe 400
+      (signup.json \ "code").as[String] mustBe "email.exists"
 
       val unchanged = Await.result(
         daikokuComponents.env.dataStore.userRepo.findByEmail(catalogUser.email),

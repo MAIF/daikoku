@@ -1,7 +1,5 @@
 import { expect, Page, test } from '@playwright/test';
-import { resetState } from './utils';
-
-const E2E_REPOSITORY = 'MAIF/daikoku-remote-catalog-e2e';
+import { E2E_REPOSITORY, resetState } from './utils';
 
 test.beforeEach(async () => {
   await resetState();
