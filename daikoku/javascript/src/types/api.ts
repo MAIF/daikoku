@@ -176,7 +176,7 @@ export enum SpecificationType {
 export interface ISwagger {
   url?: string;
   content?: string;
-  headers: { [key: string]: string };
+  headers?: { [key: string]: string };
   additionalConf?: object;
   specificationType: SpecificationType;
 }

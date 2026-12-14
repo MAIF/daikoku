@@ -11,7 +11,7 @@ import fr.maif.daikoku.domain.NotificationAction.{
   ApiSubscriptionDemand
 }
 import fr.maif.daikoku.domain.NotificationType.AcceptOrReject
-import fr.maif.daikoku.domain.TeamPermission.Administrator
+import fr.maif.daikoku.domain.TeamPermission.{Administrator, ApiEditor}
 import fr.maif.daikoku.domain.UsagePlanVisibility.{Private, Public}
 import fr.maif.daikoku.domain.json.{ApiFormat, SeqApiSubscriptionFormat}
 import fr.maif.daikoku.testUtils.DaikokuSpecHelper
@@ -34,6 +34,91 @@ import scala.util.Random
 class ApiControllerVisibilitySpec() extends ApiControllerSpecBase {
 
   "Anyone" can {
+    "hide Swagger headers from API and plan fetches" in {
+      val privateHeaders = Map("Authorization" -> "Bearer private-token")
+      val plan = defaultApi.plans.head.copy(
+        swagger = Some(
+          SwaggerAccess(
+            url = Some("https://specs.example.com/openapi.json"),
+            headers = privateHeaders
+          )
+        )
+      )
+      val api = defaultApi.api.copy(
+        swagger = Some(
+          SwaggerAccess(
+            url = Some("https://specs.example.com/openapi.json"),
+            headers = privateHeaders
+          )
+        )
+      )
+      val outsider = user.copy(
+        id = UserId("swagger-outsider"),
+        email = "swagger-outsider@example.com"
+      )
+
+      setupEnvBlocking(
+        tenants = Seq(tenant),
+        users = Seq(userAdmin, user, outsider),
+        teams = Seq(
+          teamOwner.copy(
+            users = Set(UserWithPermission(user.id, ApiEditor))
+          ),
+          teamConsumer.copy(
+            users = Set(UserWithPermission(userAdmin.id, Administrator))
+          )
+        ),
+        apis = Seq(api),
+        usagePlans = Seq(plan)
+      )
+
+      val userSession = loginWithBlocking(user, tenant)
+      val editorApiResponse = httpJsonCallBlocking(
+        path =
+          s"/api/teams/${teamOwnerId.value}/apis/${api.id.value}/${api.currentVersion.value}/swagger/headers"
+      )(using tenant, userSession)
+      editorApiResponse.status mustBe Status.OK
+      (editorApiResponse.json \ "headers").as[Map[String, String]] mustBe privateHeaders
+
+      val updateBody = api.asJson.as[JsObject] ++ Json.obj(
+        "swagger" -> ((api.asJson \ "swagger").as[JsObject] - "headers")
+      )
+      val updateResponse = httpJsonCallBlocking(
+        path =
+          s"/api/teams/${teamOwnerId.value}/apis/${api.id.value}/${api.currentVersion.value}",
+        method = "PUT",
+        body = Some(updateBody)
+      )(using tenant, userSession)
+      updateResponse.status mustBe Status.OK
+      updateResponse.json.toString.contains("private-token") mustBe false
+
+      val headersAfterUpdate = httpJsonCallBlocking(
+        path =
+          s"/api/teams/${teamOwnerId.value}/apis/${api.id.value}/${api.currentVersion.value}/swagger/headers"
+      )(using tenant, userSession)
+      (headersAfterUpdate.json \ "headers").as[Map[String, String]] mustBe privateHeaders
+
+      val outsiderSession = loginWithBlocking(outsider, tenant)
+      val outsiderResponse = httpJsonCallBlocking(
+        path =
+          s"/api/teams/${teamOwnerId.value}/apis/${api.id.value}/${api.currentVersion.value}/swagger/headers"
+      )(using tenant, outsiderSession)
+      outsiderResponse.status mustBe Status.NOT_FOUND
+
+      val visibleApiResponse = httpJsonCallBlocking(
+        path = s"/api/me/visible-apis/${api.id.value}"
+      )(using tenant, userSession)
+      visibleApiResponse.status mustBe Status.OK
+      (visibleApiResponse.json \ "swagger" \ "headers").toOption mustBe None
+
+      val visiblePlansResponse = httpJsonCallBlocking(
+        path =
+          s"/api/me/visible-apis/${api.id.value}/${api.currentVersion.value}/plans"
+      )(using tenant, userSession)
+      visiblePlansResponse.status mustBe Status.OK
+      (visiblePlansResponse.json(0) \ "swagger" \ "headers").toOption mustBe None
+    }
+
     "ask access for an api" in {
       setupEnvBlocking(
         tenants = Seq(tenant),

@@ -2,30 +2,38 @@ package fr.maif.daikoku.controllers
 
 import cats.data.EitherT
 import cats.implicits.{catsSyntaxOptionId, toTraverseOps}
-import fr.maif.daikoku.actions.{DaikokuAction, DaikokuActionContext, DaikokuActionMaybeWithGuest, DaikokuUnauthenticatedAction}
+import fr.maif.daikoku.actions.{
+  DaikokuAction,
+  DaikokuActionContext,
+  DaikokuActionMaybeWithGuest,
+  DaikokuUnauthenticatedAction
+}
 import fr.maif.daikoku.audit.AuditTrailEvent
-import fr.maif.daikoku.controllers.AppError.renderF
 import fr.maif.daikoku.controllers.authorizations.async.*
 import fr.maif.daikoku.domain.*
 import fr.maif.daikoku.domain.ApiSubscriptionState.Blocked
 import fr.maif.daikoku.domain.ApiVisibility.AdminOnly
-import fr.maif.daikoku.domain.NotificationAction.{ApiAccess, ApiSubscriptionDemand}
+import fr.maif.daikoku.domain.NotificationAction.{
+  ApiAccess,
+  ApiSubscriptionDemand
+}
 import fr.maif.daikoku.domain.json.*
 import fr.maif.daikoku.env.Env
 import fr.maif.daikoku.jobs.{ApiKeyStatsJob, OtoroshiSynchronizerJob}
 import fr.maif.daikoku.logger.AppLogger
-import fr.maif.daikoku.services.{ApiCrudService, ApiLifeCycleService, ApiService, BillingNotificationService, DeletionService, MailService, UsagePlanService}
+import fr.maif.daikoku.services.*
 import fr.maif.daikoku.storage.Desc
 import fr.maif.daikoku.storage.drivers.postgres.{Col, PostgresDataStore}
 import fr.maif.daikoku.utils.*
 import fr.maif.daikoku.utils.Cypher.{decrypt, encrypt}
-import fr.maif.daikoku.utils.RequestImplicits.{EnhancedRequestBody, EnhancedRequestHeader}
-import fr.maif.daikoku.utils.future.EnhancedObject
-import fr.maif.daikoku.utils.StringImplicits.BetterString
+import fr.maif.daikoku.utils.RequestImplicits.{
+  EnhancedRequestBody,
+  EnhancedRequestHeader
+}
 import org.apache.pekko.NotUsed
 import org.apache.pekko.http.scaladsl.util.FastFuture
 import org.apache.pekko.stream.Materializer
-import org.apache.pekko.stream.scaladsl.{Flow, JsonFraming, Sink, Source}
+import org.apache.pekko.stream.scaladsl.{Flow, JsonFraming, Source}
 import org.apache.pekko.util.ByteString
 import org.joda.time.DateTime
 import play.api.Logger
@@ -73,6 +81,21 @@ class ApiController(
   private val opaqueTokenPattern = """^\S{20,}$""".r
   private val maxSearchLength = 512
 
+  private def swaggerHeadersWereProvided(value: JsValue): Boolean =
+    (value \ "swagger")
+      .asOpt[JsObject]
+      .exists(_.value.contains("headers"))
+
+  private def preserveSwaggerHeaders(
+      existing: Option[SwaggerAccess],
+      incoming: Option[SwaggerAccess],
+      headersWereProvided: Boolean
+  ): Option[SwaggerAccess] =
+    incoming.map { swagger =>
+      if (headersWereProvided) swagger
+      else swagger.copy(headers = existing.map(_.headers).getOrElse(Map.empty))
+    }
+
   def me(): Action[AnyContent] =
     DaikokuAction.async { ctx =>
       authorizations.sync.PublicUserAccess(
@@ -118,9 +141,11 @@ class ApiController(
                   .withHttpHeaders(headers.toSeq*)
                   .get()
                   .map { resp =>
-                    val contentType =
+                    val contentType = {
                       if (resp.body.startsWith("{")) "application/json"
                       else "application/yaml"
+
+                    }
                     Right(
                       Ok(resp.body).as(
                         resp
@@ -181,6 +206,74 @@ class ApiController(
         } yield {
           result
         }).leftMap(_.render())
+          .merge
+      }
+    }
+
+  def apiSwaggerHeaders(
+      teamId: String,
+      apiId: String,
+      version: String
+  ): Action[AnyContent] =
+    DaikokuAction.async { ctx =>
+      TeamApiEditorOnly(
+        AuditTrailEvent(
+          "@{user.name} has accessed private swagger headers of api @{api.name}"
+        )
+      )(teamId, ctx) { team =>
+        (for {
+          api <- EitherT.fromOptionF[Future, AppError, Api](
+            env.dataStore.apiRepo.findByIdVersionAndTeam(
+              ctx.tenant.id,
+              ApiId(apiId),
+              version,
+              team.id
+            ),
+            AppError.ApiNotFound
+          )
+        } yield Ok(
+          Json.obj("headers" -> api.swagger.map(_.headers).getOrElse(Map.empty[String, String]))
+        ).withHeaders(CACHE_CONTROL -> "no-store"))
+          .leftMap(_.render())
+          .merge
+      }
+    }
+
+  def planSwaggerHeaders(
+      teamId: String,
+      apiId: String,
+      version: String,
+      planId: String
+  ): Action[AnyContent] =
+    DaikokuAction.async { ctx =>
+      TeamApiEditorOnly(
+        AuditTrailEvent(
+          "@{user.name} has accessed private swagger headers of plan @{plan.id}"
+        )
+      )(teamId, ctx) { team =>
+        (for {
+          api <- EitherT.fromOptionF[Future, AppError, Api](
+            env.dataStore.apiRepo.findByIdVersionAndTeam(
+              ctx.tenant.id,
+              ApiId(apiId),
+              version,
+              team.id
+            ),
+            AppError.ApiNotFound
+          )
+          _ <- EitherT.cond[Future][AppError, Unit](
+            api.possibleUsagePlans.exists(_.value == planId),
+            (),
+            AppError.PlanNotFound
+          )
+          plan <- EitherT.fromOptionF[Future, AppError, UsagePlan](
+            env.dataStore.usagePlanRepo.forTenant(ctx.tenant).findById(planId),
+            AppError.PlanNotFound
+          )
+        } yield Ok(
+          Json.obj("headers" -> plan.swagger.map(_.headers).getOrElse(Map.empty[String, String]))
+        ).withHeaders(CACHE_CONTROL -> "no-store"))
+          .leftMap(_.render())
           .merge
       }
     }
@@ -344,7 +437,7 @@ class ApiController(
                 (keyringSiblings ++ subscriptions).map(_.api).distinct
               )
         } yield {
-          Right(Ok(JsArray(apis.map(_.asJson))))
+          Right(Ok(withoutSwaggerHeaders(JsArray(apis.map(_.asJson)))))
         }
       }
     }
@@ -416,7 +509,7 @@ class ApiController(
           )
           ctx.setCtxValue("api.name", api.name)
           ctx.setCtxValue("team.name", team.name)
-          Ok(betterApis)
+          Ok(withoutSwaggerHeaders(betterApis))
         }
 
         r.value.map(_.merge).map(Right(_))
@@ -506,9 +599,8 @@ class ApiController(
       if (
         ctx.tenant.apiReferenceHideForGuest
           .getOrElse(true) && ctx.user.isGuest
-      ) betterApi - "swagger"
-      else betterApi
-
+      ) withoutSwaggerHeaders(betterApi - "swagger").as[JsObject]
+      else withoutSwaggerHeaders(betterApi).as[JsObject]
     }
   }
 
@@ -593,7 +685,7 @@ class ApiController(
           ctx.setCtxValue("plan.id", plan.id.value)
           ctx.setCtxValue("aip.name", api.id.value)
           ctx.setCtxValue("plan.name", plan.customName)
-          Ok(plan.asJson)
+          Ok(withoutSwaggerHeaders(plan.asJson))
         }).leftMap(_.render())
           .merge
       }
@@ -671,7 +763,7 @@ class ApiController(
             case _ => JsArray(filteredPlans.map(_.asJson.as[JsObject] - "otoroshiTarget" - "documentation" - "subscriptionProcess" - "testing"))
           }
 
-          Ok(jsonPlans)
+          Ok(withoutSwaggerHeaders(jsonPlans))
         }).leftMap(_.render())
           .merge
       }
@@ -968,7 +1060,7 @@ class ApiController(
         } yield {
           val level = userLevelOn(api, myTeams, ctx.user)
 
-          Ok(apiJsonFor(api, level, ctx.tenant))
+          Ok(withoutSwaggerHeaders(apiJsonFor(api, level, ctx.tenant)))
         })
           .leftMap(_.render())
           .merge
@@ -1743,11 +1835,11 @@ class ApiController(
             AppError.PlanNotFound
           )
         } yield Ok(
-          Json.obj(
+          withoutSwaggerHeaders(Json.obj(
             "api" -> api.asSimpleJson,
             "subscription" -> subscription.asSimpleJson,
             "plan" -> plan.asJson
-          )
+          ))
         )
 
         r.leftMap(_.render())
@@ -1863,12 +1955,12 @@ class ApiController(
           api <- EitherT.fromOptionF[Future, AppError, Api](env.dataStore.apiRepo.forTenant(ctx.tenant).findById(subscription.api), AppError.ApiNotFound)
         } yield {
           ctx.setCtxValue("subscription.id", subscription.id.value)
-          Ok(Json.obj(
+          Ok(withoutSwaggerHeaders(Json.obj(
             "subscription" -> subscription.asJson,
             "api" -> api.asJson,
             "plan" -> usagePlan.asJson,
             "ownerTeam" -> team.asJson
-          ))
+          )))
         })
           .leftMap(_.render())
           .merge
@@ -2124,7 +2216,7 @@ class ApiController(
       CommonServices
         .apiOfTeam(teamId, apiId, version)(using ctx, env, ec)
         .map {
-          case Right(api)  => Ok(api.asJson)
+          case Right(api)  => Ok(withoutSwaggerHeaders(api.asJson))
           case Left(error) => error.render()
         }
     }
@@ -2138,7 +2230,7 @@ class ApiController(
       )(teamId, ctx) { team =>
         env.dataStore.apiRepo.findByTeam(ctx.tenant.id, team.id)
           .map { apis =>
-            Right(Ok(JsArray(apis.map(_.asJson))))
+            Right(Ok(withoutSwaggerHeaders(JsArray(apis.map(_.asJson)))))
           }
       }
     }
@@ -2554,7 +2646,9 @@ class ApiController(
             ctx.setCtxValue("api.name", api.name)
             apiCrudService
               .createApi(ctx.tenant, team, api)
-              .map(createdApi => Created(createdApi.asJson))
+              .map(createdApi =>
+                Created(withoutSwaggerHeaders(createdApi.asJson))
+              )
               .leftMap(_.render())
               .merge
         }
@@ -2583,13 +2677,22 @@ class ApiController(
             ctx.tenant,
             ctx.user,
             oldApi,
-            newApi.copy(issues = oldApi.issues, posts = oldApi.posts, stars = oldApi.stars)
+            newApi.copy(
+              issues = oldApi.issues,
+              posts = oldApi.posts,
+              stars = oldApi.stars,
+              swagger = preserveSwaggerHeaders(
+                oldApi.swagger,
+                newApi.swagger,
+                swaggerHeadersWereProvided(finalBody)
+              )
+            )
           )
         } yield {
           ctx.setCtxValue("api.name", updatedApi.name)
           ctx.setCtxValue("api.id", updatedApi.id)
 
-          Ok(updatedApi.asJson)
+          Ok(withoutSwaggerHeaders(updatedApi.asJson))
         })
           .leftMap(_.render())
           .merge
@@ -3843,7 +3946,7 @@ class ApiController(
           plans <- EitherT.liftF[Future, AppError, Seq[UsagePlan]](
             env.dataStore.usagePlanRepo.findByApi(ctx.tenant.id, api)
           )
-        } yield Ok(json.SeqUsagePlanFormat.writes(plans)))
+        } yield Ok(withoutSwaggerHeaders(json.SeqUsagePlanFormat.writes(plans))))
           .leftMap(_.render())
           .merge
       }
@@ -3878,7 +3981,7 @@ class ApiController(
             env.dataStore.usagePlanRepo.forTenant(ctx.tenant).findById(planId),
             AppError.PlanNotFound
           )
-        } yield Ok(plan.asJson))
+        } yield Ok(withoutSwaggerHeaders(plan.asJson)))
           .leftMap(_.render())
           .merge
       }
@@ -3919,7 +4022,7 @@ class ApiController(
               )
             )
           )
-        } yield Created(copy.asJson))
+        } yield Created(withoutSwaggerHeaders(copy.asJson)))
           .leftMap(_.render())
           .merge
       }
@@ -3975,7 +4078,7 @@ class ApiController(
                       )
                   )
                 )
-              }).map(p => Ok(p))
+              }).map(p => Ok(withoutSwaggerHeaders(p)))
           }
       }
     }
@@ -4042,7 +4145,7 @@ class ApiController(
           )
           result <-
             usagePlanService.createPlan(ctx.tenant, team, api, newPlan)
-        } yield Created(result._1.asJson))
+        } yield Created(withoutSwaggerHeaders(result._1.asJson)))
           .leftMap(_.render())
           .merge
       }
@@ -4061,7 +4164,8 @@ class ApiController(
         )
       )(teamId, ctx) { team =>
         implicit val language: String = ctx.request.getLanguage(ctx.tenant)
-        val newPlan = ctx.request.body.as(using UsagePlanFormat)
+        val requestBody = ctx.request.body
+        val newPlan = requestBody.as(using UsagePlanFormat)
 
         (for {
           api <- EitherT.fromOptionF[Future, AppError, Api](
@@ -4084,9 +4188,15 @@ class ApiController(
             team,
             api,
             oldPlan,
-            newPlan
+            newPlan.copy(
+              swagger = preserveSwaggerHeaders(
+                oldPlan.swagger,
+                newPlan.swagger,
+                swaggerHeadersWereProvided(requestBody)
+              )
+            )
           )
-        } yield Ok(updatedPlan.asJson))
+        } yield Ok(withoutSwaggerHeaders(updatedPlan.asJson)))
           .leftMap(_.render())
           .merge
       }

@@ -516,6 +516,7 @@
   "swagger.additional.conf.help": "Optional value. see https://redocly.com/docs/redoc/deployment/react/#optional---pass-options",
   "swagger.openapi.content.label": "OpenAPI content",
   "swagger.asyncapi.content.label": "AsyncAPI content",
+  "swagger.headers.load.error": "Unable to load private specification headers.",
   "Auth. name": "Auth. name",
   "Auth. type": "Auth. type",
   "otoroshi.test.key.modal.description.1": "You’ve just created a test API key. To ensure it works properly, you need to:",

@@ -1286,7 +1286,7 @@ object SchemaDefinition {
       ObjectTypeDescription("A configuration to display content of a swagger"),
       ReplaceField(
         "headers",
-        Field("headers", MapType, resolve = _.value.headers)
+        Field("headers", MapType, resolve = _ => Map.empty[String, String])
       ),
       ReplaceField(
         "additionalConf",

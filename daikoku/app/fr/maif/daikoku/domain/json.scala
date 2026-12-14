@@ -31,6 +31,18 @@ object json {
     def r = new scala.util.matching.Regex(sc.parts.mkString)
   }
 
+  def withoutSwaggerHeaders(value: JsValue): JsValue = value match {
+    case obj: JsObject =>
+      JsObject(obj.fields.map {
+        case ("swagger", swagger: JsObject) =>
+          "swagger" -> (swagger - "headers")
+        case (key, nested) =>
+          key -> withoutSwaggerHeaders(nested)
+      })
+    case JsArray(values) => JsArray(values.map(withoutSwaggerHeaders))
+    case other           => other
+  }
+
   // keeps the text values only, e.g. {"owner": "ops", "priority": 1} -> Map("owner" -> "ops")
   private def readTextMetadata(json: JsValue): Map[String, String] =
     (json \ "metadata")

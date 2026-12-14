@@ -279,7 +279,12 @@ export function ApiTest<T extends IWithTesting>(props: ApiTestProps<T>) {
       {(!props.swagger || !props.testing?.enabled) && null}
 
       {sheet === 'specification' && (
-        <SpecificationSideSheet entity={props.entity} save={props.save} onClose={() => setSheet(undefined)} />
+        <SpecificationSideSheet
+          entity={props.entity}
+          swaggerUrl={props.swaggerUrl}
+          save={props.save}
+          onClose={() => setSheet(undefined)}
+        />
       )}
       {sheet === 'testing' && (
         <TestingSideSheet

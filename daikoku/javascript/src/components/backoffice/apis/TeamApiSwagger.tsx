@@ -135,7 +135,16 @@ export const TeamApiSwagger = <T extends IWithSwagger>({
         ref={reference}
         schema={schema}
         value={value.swagger}
-        onSubmit={data => save({...value, swagger: {...data, specificationType}})}
+        onSubmit={data =>
+          save({
+            ...value,
+            swagger: {
+              ...data,
+              headers: data.headers ?? {},
+              specificationType,
+            },
+          })
+        }
         options={{ actions: { submit: { display: !reference } } }}
       />
     </div>
