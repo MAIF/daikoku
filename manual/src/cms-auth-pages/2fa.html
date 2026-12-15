@@ -1,0 +1,45 @@
+_authenticated: false
+_exact: true
+---
+
+<!DOCTYPE html>
+<html lang="en">
+
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>{{translate 'Two-factor authentication'}}</title>
+    {{daikoku-auth-script}}
+</head>
+
+<body>
+    <main>
+        <h1>{{translate 'Two-factor authentication'}}</h1>
+
+        <form data-daikoku-auth="2fa">
+            <label>
+                {{translate 'Code from your authenticator app'}}
+                <input type="text" name="code" inputmode="numeric" autocomplete="one-time-code" required>
+            </label>
+
+            <p data-daikoku-auth-error hidden>{{translate 'This code is not valid'}}</p>
+
+            <button type="submit">{{translate 'Verify'}}</button>
+        </form>
+
+        <h2>{{translate 'Lost your device ?'}}</h2>
+
+        <form data-daikoku-auth="2fa-backup">
+            <label>
+                {{translate 'Backup codes'}}
+                <input type="text" name="backupCodes" autocomplete="off" required>
+            </label>
+
+            <p data-daikoku-auth-error hidden>{{translate 'These backup codes are not valid'}}</p>
+
+            <button type="submit">{{translate 'Disable two-factor authentication'}}</button>
+        </form>
+    </main>
+</body>
+
+</html>

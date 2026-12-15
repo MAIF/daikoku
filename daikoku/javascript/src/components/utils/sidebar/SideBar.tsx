@@ -122,28 +122,15 @@ export const TopBar = () => {
     !(location.pathname === "/maintenance") &&
     <div className="navbar-top d-flex flex-row align-items-center px-4">
       <div className="navbar_left d-flex flex-row align-items-center gap-3">
-        {tenant.homePageVisible && (
-          <a
-            href='/'
-            title={translate("Daikoku.home")}
-            aria-label={translate("Daikoku.home")}
-            className="brand notification-link notification-link-color"
-          >
-            {themedMinLogo && <img style={{ maxHeight: '40px' }} src={themedMinLogo} alt="logo" />}
-            {tenant.name}
-          </a>
-        )}
-        {!tenant.homePageVisible && (
-          <Link
-            to='/apis'
-            title={translate("Daikoku.home")}
-            aria-label={translate("Daikoku.home")}
-            className="brand notification-link notification-link-color d-flex gap-3"
-          >
-            {themedMinLogo && <img style={{ maxHeight: '40px', width: 'auto' }} src={themedMinLogo} alt="logo" />}
-            {tenant.name}
-          </Link>
-        )}
+        <a
+          href='/'
+          title={translate("Daikoku.home")}
+          aria-label={translate("Daikoku.home")}
+          className="brand notification-link notification-link-color d-flex gap-3"
+        >
+          {themedMinLogo && <img style={{ maxHeight: '40px', width: 'auto' }} src={themedMinLogo} alt="logo" />}
+          {tenant.name}
+        </a>
         <Link
           to="/apis"
           title={translate("API.list")}

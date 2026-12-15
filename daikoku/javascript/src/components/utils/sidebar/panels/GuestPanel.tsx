@@ -92,7 +92,7 @@ export const GuestPanel = () => {
               />
               <div className="d-flex flex-row flex-wrap justify-content-between gap-2 mt-3">
                 {tenant.loginProvider == 'Local' && (
-                  <Link className="text-nowrap" to="/signup">
+                  <Link className="text-nowrap" to="/signup" reloadDocument>
                     <Translation i18nkey="create.account.link.label" />
                   </Link>
                 )}

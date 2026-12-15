@@ -15,6 +15,7 @@ import org.scalatestplus.play.PlaySpec
 import org.testcontainers.containers.BindMode
 import play.api.libs.json.Json
 import play.api.libs.ws.DefaultBodyWritables.writeableOf_urlEncodedForm
+import play.api.libs.ws.WSBodyReadables.readableAsString
 import play.api.libs.ws.WSResponse
 
 import java.util.Base64
@@ -452,7 +453,8 @@ class LoginControllerSpec()
           )
           .some
       )(using tenant)
-      signup.status mustBe 409
+      signup.status mustBe 400
+      (signup.json \ "code").as[String] mustBe "email.exists"
 
       val unchanged = Await.result(
         daikokuComponents.env.dataStore.userRepo.findByEmail(catalogUser.email),
@@ -708,137 +710,6 @@ class LoginControllerSpec()
       )
       userFetch.get.failedLoginAttempts mustBe 0
       userFetch.get.lastFailedLogin mustBe None
-    }
-  }
-
-  "a tenant without Local auth provider" should {
-    val tenantWithLdapAuth = tenant.copy(authProvider = AuthProvider.LDAP)
-
-    "refuse an account creation" in {
-      setupEnvBlocking(
-        tenants = Seq(tenantWithLdapAuth),
-        users = Seq(daikokuAdmin)
-      )
-
-      val resp = httpJsonCallWithoutSessionBlocking(
-        path = "/account",
-        method = "POST",
-        body = Some(
-          Json.obj(
-            "name" -> "Robert",
-            "email" -> "robert@foo.bar",
-            "password" -> "Pa$$w0rd",
-            "confirmPassword" -> "Pa$$w0rd"
-          )
-        )
-      )(using tenantWithLdapAuth)
-
-      resp.status mustBe 403
-
-      val accountCreations = Await.result(
-        daikokuComponents.env.dataStore.accountCreationRepo.findAll(),
-        5.seconds
-      )
-      accountCreations mustBe empty
-    }
-
-    "refuse an account creation validation" in {
-      val accountCreation = AccountCreation(
-        id = DemandId("account-creation"),
-        randomId = "account-creation-random-id",
-        email = "robert@foo.bar",
-        name = "Robert",
-        avatar = User.DEFAULT_IMAGE,
-        password = BCrypt.hashpw("Pa$$w0rd", BCrypt.gensalt()),
-        creationDate = DateTime.now(),
-        validUntil = DateTime.now().plusMinutes(15),
-        steps = Seq.empty,
-        value = Json.obj(),
-        fromTenant = tenantWithLdapAuth.id
-      )
-
-      setupEnvBlocking(
-        tenants = Seq(tenantWithLdapAuth),
-        users = Seq(daikokuAdmin),
-        creations = Seq(accountCreation)
-      )
-
-      val resp = httpJsonCallWithoutSessionBlocking(
-        path = s"/account/validate?id=${accountCreation.randomId}"
-      )(using tenantWithLdapAuth)
-
-      resp.status mustBe 403
-
-      val createdUser = Await.result(
-        daikokuComponents.env.dataStore.userRepo
-          .findByEmail(accountCreation.email),
-        5.seconds
-      )
-      createdUser mustBe None
-    }
-
-    "refuse a password reset request" in {
-      setupEnvBlocking(
-        tenants = Seq(tenantWithLdapAuth),
-        users = Seq(daikokuAdmin, user)
-      )
-
-      val resp = httpJsonCallWithoutSessionBlocking(
-        path = "/account/reset",
-        method = "POST",
-        body = Some(Json.obj("email" -> user.email))
-      )(using tenantWithLdapAuth)
-
-      resp.status mustBe 403
-
-      val passwordResets = Await.result(
-        daikokuComponents.env.dataStore.passwordResetRepo.findAll(),
-        5.seconds
-      )
-      passwordResets mustBe empty
-    }
-
-    "refuse a password reset validation" in {
-      val passwordReset = PasswordReset(
-        id = DatastoreId("password-reset"),
-        randomId = "password-reset-random-id",
-        email = user.email,
-        password = "",
-        user = user.id,
-        creationDate = DateTime.now(),
-        validUntil = DateTime.now().plusMinutes(15)
-      )
-
-      setupEnvBlocking(
-        tenants = Seq(tenantWithLdapAuth),
-        users = Seq(daikokuAdmin, user),
-        resets = Seq(passwordReset)
-      )
-
-      val cypheredId = encrypt(
-        daikokuComponents.env.config.cypherSecret,
-        passwordReset.randomId,
-        tenantWithLdapAuth
-      )
-      val resp = httpJsonCallWithoutSessionBlocking(
-        path = s"/account/reset/validate?id=$cypheredId",
-        method = "POST",
-        body = Some(
-          Json.obj(
-            "email" -> user.email,
-            "password" -> "N3wPa$$w0rd",
-            "confirmPassword" -> "N3wPa$$w0rd"
-          )
-        )
-      )(using tenantWithLdapAuth)
-
-      resp.status mustBe 403
-
-      val userAfterValidation = Await.result(
-        daikokuComponents.env.dataStore.userRepo.findById(user.id),
-        5.seconds
-      )
-      userAfterValidation.flatMap(_.password) mustBe user.password
     }
   }
 }

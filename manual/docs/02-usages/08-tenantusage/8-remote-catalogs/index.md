@@ -73,6 +73,8 @@ changing the state of an API through a catalog does not notify its subscribers.
 - **History**: the last 20 runs with their created, updated, deleted and detached entities and their
   errors, without the changes. A run is `completed`, `partial` (stopped during the apply) or `failed`
   (nothing applied).
+- **Managed entities**: every entity tagged by the catalog, grouped by kind, whatever the run that
+  created it.
 - **CI & webhook**: the catalog token and the webhook URL, see [CI and webhooks](./2-ci-and-webhooks.md).
 - **Delete**: removes the catalog and **detaches** its entities, which stay in Daikoku. Run Undeploy
   first to delete them too.

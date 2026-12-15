@@ -15,6 +15,11 @@ export const QUERY_KEYS = {
     tenantId,
     catalogId,
   ],
+  remoteCatalogEntities: (tenantId: string, catalogId: string) => [
+    'remote-catalog-entities',
+    tenantId,
+    catalogId,
+  ],
   keyringSubscriptions: (keyringId: string) => ['keyring-subscription', keyringId],
   apiKeyringRows: (teamId: string, apiId: string, entryId: string) => [
     'api-keyring-rows',

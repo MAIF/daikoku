@@ -104,11 +104,11 @@ export function LoginPage() {
           {canSignupOrResetPassword && (
             <div className='d-flex justify-content-between'>
               <div className="mb-3">
-                <Link to="/reset">
+                <Link to="/reset" reloadDocument>
                   <Translation i18nkey="Forgot your password ?">Forgot your password ?</Translation>
                 </Link>
               </div>
-              <Link to="/signup">
+              <Link to="/signup" reloadDocument>
                 {translate('Create your account')}
               </Link>
             </div>

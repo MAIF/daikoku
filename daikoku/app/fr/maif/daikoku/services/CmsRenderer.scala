@@ -600,20 +600,6 @@ case class CmsPage(
     )
   }
 
-  private def cmsFindById(
-      ctx: DaikokuInternalActionMaybeWithoutUserContext[JsValue],
-      id: String,
-      req: Option[CmsRequestRendering]
-  )(implicit env: Env, ec: ExecutionContext): Option[CmsPage] = {
-    req match {
-      case Some(value) =>
-        value.content
-          .find(_.path() == id)
-          .map(_.toCmsPage(ctx.tenant.id))
-      case None => findCmsPageByTheId(ctx, id)
-    }
-  }
-
   private def cmsFindOneNotDeleted(
       ctx: DaikokuInternalActionMaybeWithoutUserContext[?],
       id: String,
@@ -636,6 +622,13 @@ case class CmsPage(
         )
     }
   }
+
+  private def findLoginRequiredPage(
+      ctx: DaikokuInternalActionMaybeWithoutUserContext[JsValue],
+      req: Option[CmsRequestRendering]
+  )(implicit env: Env, ec: ExecutionContext): Option[CmsPage] =
+    cmsFindOneNotDeleted(ctx, "/login-required", req)
+      .filter(page => page.visible && !page.authenticated)
 
   private def daikokuIncludeBlockHelper(
       ctx: DaikokuInternalActionMaybeWithoutUserContext[JsValue],
@@ -1121,14 +1114,9 @@ case class CmsPage(
       if (
         page.authenticated && (ctx.user.isEmpty || ctx.user.exists(_.isGuest))
       )
-        ctx.tenant.style.flatMap(_.authenticatedCmsPage) match {
-          case Some(value) =>
-            cmsFindById(ctx, value, req) match {
-              case Some(value) =>
-                value.render(ctx, parentId, fields, jsonToCombine, req)
-              case None =>
-                FastFuture.successful(("Need to be logged", page.contentType))
-            }
+        findLoginRequiredPage(ctx, req) match {
+          case Some(loginRequiredPage) =>
+            loginRequiredPage.render(ctx, parentId, fields, jsonToCombine, req)
           case None =>
             FastFuture.successful(("Need to be logged", page.contentType))
         }
@@ -1397,15 +1385,16 @@ case class CmsPage(
           (variable: String, _: Options) => {
             val str =
               renderString(ctx, parentId, variable, fields, jsonToCombine, req)
+
+            val language = ctx.user
+              .flatMap(_.defaultLanguage)
+              .orElse(ctx.tenant.defaultLanguage)
+              .getOrElse("en")
+
             Await.result(
               env.translator.translate(str, ctx.tenant)(using
                 messagesApi,
-                ctx.user
-                  .map(
-                    _.defaultLanguage
-                      .getOrElse(ctx.tenant.defaultLanguage.getOrElse("en"))
-                  )
-                  .getOrElse("en"),
+                language,
                 env
               ),
               10.seconds
@@ -1433,6 +1422,15 @@ case class CmsPage(
               .getOrElse("id param not found")
         )
         daikokuLinks(ctx, handlebars)
+
+        handlebars.registerHelper(
+          "daikoku-auth-script",
+          (_: Object, _: Options) => {
+            val provider = ctx.tenant.authProvider.name
+
+            s"""<script type="module" src="/assets/javascripts/daikoku-auth.js" data-daikoku-auth-provider="$provider"></script>"""
+          }
+        )
 
         handlebars.registerHelper(
           "daikoku-include-block",

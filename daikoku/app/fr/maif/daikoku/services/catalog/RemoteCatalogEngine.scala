@@ -200,6 +200,22 @@ class RemoteCatalogEngine(
       })
       .map(_ => ())
 
+  def managedEntities(
+      tenant: Tenant,
+      catalog: RemoteCatalog
+  ): Future[Seq[RemoteCatalogRunEntity]] = {
+    val metadataKey = s"remote_catalog=${catalog.id.value}"
+
+    readDatabaseState(tenant).map { databaseState =>
+      kindOrder.flatMap { kind =>
+        databaseState(kind).toSeq.sortBy(_._1).collect {
+          case (id, existing) if existing.createdBy.contains(metadataKey) =>
+            RemoteCatalogRunEntity(kind, id, existing.name)
+        }
+      }
+    }
+  }
+
   // ---------------------------------------------------------------------------
   // Phase 1 — fetch and parse the catalog (no database access)
   // ---------------------------------------------------------------------------
