@@ -1,4 +1,5 @@
 {
+  "testing.configuration.load.error": "Unable to load the private testing configuration.",
   "api.subscriptions.team.empty": "None of your teams has a subscription or pending request for this API.",
   "keyring.requests.pending": "Request in progress",
   "keyring.requests.creation": "Creation pending - %s",

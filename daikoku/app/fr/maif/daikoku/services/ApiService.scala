@@ -9,7 +9,7 @@ import fr.maif.daikoku.controllers.{AppError, PaymentClient}
 import fr.maif.daikoku.domain.*
 import fr.maif.daikoku.domain.SubscriptionBlockReason.{Ended, Owner}
 import fr.maif.daikoku.domain.TeamPermission.Administrator
-import fr.maif.daikoku.domain.json.{SeqApiFormat, withoutSwaggerHeaders}
+import fr.maif.daikoku.domain.json.{SeqApiFormat, withoutPrivateApiConfiguration}
 import fr.maif.daikoku.env.Env
 import fr.maif.daikoku.jobs.{ApiKeyStatsJob, OtoroshiSynchronizerJob}
 import fr.maif.daikoku.logger.AppLogger
@@ -3789,7 +3789,7 @@ class ApiService(
         val hasFields = fields.nonEmpty
         if (hasFields) {
           Ok(JsArray(apis.map(api => {
-            val jsonAPI = withoutSwaggerHeaders(api.asJson)
+            val jsonAPI = withoutPrivateApiConfiguration(api.asJson)
             val content = jsonAPI match {
               case arr @ JsArray(_) =>
                 JsArray(arr.value.map { item =>
@@ -3803,7 +3803,7 @@ class ApiService(
             content
           })))
         } else {
-          Ok(withoutSwaggerHeaders(SeqApiFormat.writes(apis)))
+          Ok(withoutPrivateApiConfiguration(SeqApiFormat.writes(apis)))
         }
       })
   }

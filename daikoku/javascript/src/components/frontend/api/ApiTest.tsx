@@ -290,6 +290,7 @@ export function ApiTest<T extends IWithTesting>(props: ApiTestProps<T>) {
         <TestingSideSheet
           entity={props.entity}
           entityId={props._id}
+          configurationUrl={`${props.swaggerUrl.split('?')[0].replace(/\/swagger$/, '')}/testing/configuration`}
           ownerTeam={props.ownerTeam}
           save={props.save}
           onClose={() => setSheet(undefined)}

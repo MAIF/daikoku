@@ -36,6 +36,57 @@ class AdminApiControllerSpec
   }
 
   s"Admin API" should {
+    "hide private testing configuration on reads and preserve it on PUT" in {
+      val testing = Testing(
+        enabled = true,
+        username = Some("private-testing-user"),
+        password = Some("private-testing-password")
+      )
+      val swagger = SwaggerAccess(
+        url = Some("https://specs.example.com/openapi.json"),
+        headers = Map("Authorization" -> "Bearer private-spec-token")
+      )
+      val api = defaultApi.api.copy(testing = Some(testing), swagger = Some(swagger))
+      val plan = defaultApi.plans.head.copy(testing = Some(testing), swagger = Some(swagger))
+      setupEnvBlocking(
+        tenants = Seq(tenant),
+        teams = Seq(teamOwner, teamConsumer),
+        subscriptions = Seq(adminApiSubscription),
+        keyrings = Seq(adminApiKeyring),
+        apis = Seq(api),
+        usagePlans = defaultApi.plans.map(p => if (p.id == plan.id) plan else p)
+      )
+      Seq(
+        s"/admin-api/apis/${api.id.value}",
+        s"/admin-api/usage-plans/${plan.id.value}"
+      ).foreach { path =>
+        val response = httpJsonCallWithoutSessionBlocking(
+          path, headers = getAdminApiHeader(adminApiKeyring)
+        )(using tenant)
+        response.status mustBe 200
+        (response.json \ "testing" \ "hasTestingKey").as[Boolean] mustBe true
+        (response.json \ "testing" \ "username").toOption mustBe None
+        (response.json \ "testing" \ "password").toOption mustBe None
+        (response.json \ "testing" \ "config").toOption mustBe None
+        (response.json \ "swagger" \ "headers").toOption mustBe None
+        val update = httpJsonCallWithoutSessionBlocking(
+          path, method = "PUT", headers = getAdminApiHeader(adminApiKeyring),
+          body = Some(response.json)
+        )(using tenant)
+        withClue(s"$path: ${if (update.status == 204) "" else update.json.toString}") {
+          update.status mustBe 204
+        }
+      }
+      val savedApi = daikokuComponents.env.dataStore.apiRepo
+        .forTenant(tenant).findById(api.id).futureValue.get
+      val savedPlan = daikokuComponents.env.dataStore.usagePlanRepo
+        .forTenant(tenant).findById(plan.id).futureValue.get
+      savedApi.testing.flatMap(_.password) mustBe testing.password
+      savedPlan.testing.flatMap(_.password) mustBe testing.password
+      savedApi.swagger.map(_.headers) mustBe Some(swagger.headers)
+      savedPlan.swagger.map(_.headers) mustBe Some(swagger.headers)
+    }
+
     "A call to tenant admin API" must {
       "POST :: Bad Request :: Domain already used" in {
         setupEnvBlocking(

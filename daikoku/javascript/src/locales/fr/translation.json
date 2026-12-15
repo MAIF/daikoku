@@ -1,4 +1,5 @@
 {
+  "testing.configuration.load.error": "Impossible de charger la configuration privée des tests.",
   "api.subscriptions.team.empty": "Aucune de vos équipes n’a de souscription ou de demande en cours pour cette API.",
   "keyring.requests.pending": "Demande en cours",
   "keyring.requests.creation": "Création en attente - %s",

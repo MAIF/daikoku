@@ -30,6 +30,11 @@ class GraphQLControllerSpec()
       val api = defaultApi.api.copy(
         state = ApiState.Published,
         visibility = ApiVisibility.Public,
+        testing = Some(Testing(
+          enabled = true,
+          username = Some("private-testing-user"),
+          password = Some("private-testing-password")
+        )),
         swagger = Some(
           SwaggerAccess(
             url = Some("https://specs.example.com/openapi.json"),
@@ -54,6 +59,7 @@ class GraphQLControllerSpec()
            |  visibleApis(limit: 10, offset: 0) {
            |    apis {
            |      api {
+           |        testing { enabled hasTestingKey allowSubscriberKeys }
            |        swagger {
            |          headers
            |        }
@@ -71,6 +77,10 @@ class GraphQLControllerSpec()
       response.status mustBe 200
       (response.json \ "errors").toOption mustBe None
       response.json.toString must not include "private-token"
+      response.json.toString.contains("private-testing-password") mustBe false
+      val apis = (response.json \ "data" \ "visibleApis" \ "apis").as[Seq[JsValue]]
+      apis must not be empty
+      (apis.head \ "api" \ "testing" \ "hasTestingKey").as[Boolean] mustBe true
     }
 
     "paginate pending keyring entries and subscription rows without granting access" in {

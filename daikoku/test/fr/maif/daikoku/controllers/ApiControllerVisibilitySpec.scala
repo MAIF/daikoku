@@ -34,6 +34,87 @@ import scala.util.Random
 class ApiControllerVisibilitySpec() extends ApiControllerSpecBase {
 
   "Anyone" can {
+    "hide testing credentials and preserve them during ordinary API and plan updates" in {
+      val testing = Testing(
+        url = Some("https://testing.example.com"),
+        enabled = true,
+        username = Some("private-testing-user"),
+        password = Some("private-testing-password"),
+        config = Some(TestingConfig(
+          otoroshiSettings = OtoroshiSettingsId("default"),
+          authorizedEntities = AuthorizedEntities(),
+          clientName = "private-testing-client",
+          tag = "private-testing-tag",
+          customMetadata = Some(Json.obj("secret" -> "private-testing-metadata")),
+          customMaxPerSecond = None,
+          customMaxPerDay = None,
+          customMaxPerMonth = None,
+          customReadOnly = None
+        )),
+        allowSubscriberKeys = true
+      )
+      val plan = defaultApi.plans.head.copy(testing = Some(testing))
+      val api = defaultApi.api.copy(testing = Some(testing))
+      setupEnvBlocking(
+        tenants = Seq(tenant),
+        users = Seq(user, userAdmin),
+        teams = Seq(
+          teamOwner.copy(users = Set(UserWithPermission(user.id, ApiEditor))),
+          teamConsumer.copy(users = Set(UserWithPermission(userAdmin.id, Administrator)))
+        ),
+        apis = Seq(api),
+        usagePlans = Seq(plan)
+      )
+      val editorSession = loginWithBlocking(user, tenant)
+      val consumerSession = loginWithBlocking(userAdmin, tenant)
+      val base = s"/api/teams/${teamOwnerId.value}/apis/${api.id.value}/${api.currentVersion.value}"
+
+      Seq(
+        s"/api/me/visible-apis/${api.id.value}",
+        s"/api/me/visible-apis/${api.id.value}/${api.currentVersion.value}/plans",
+        base,
+        s"$base/plans/${plan.id.value}"
+      ).foreach { path =>
+        val response = httpJsonCallBlocking(path)(using tenant, editorSession)
+        response.status mustBe Status.OK
+        response.json.toString.contains("private-testing-user") mustBe false
+        response.json.toString.contains("private-testing-password") mustBe false
+        response.json.toString.contains("private-testing-metadata") mustBe false
+      }
+
+      Seq(
+        (s"$base", api.asJson),
+        (s"$base/plan/${plan.id.value}", plan.asJson)
+      ).foreach { case (path, payload) =>
+        val response = httpJsonCallBlocking(
+          path, method = "PUT",
+          body = Some(payload.as[JsObject] + ("testing" -> testing.asSafeJson))
+        )(using tenant, editorSession)
+        response.status mustBe Status.OK
+        response.json.toString.contains("private-testing-password") mustBe false
+      }
+
+      Seq(
+        s"$base/testing/configuration",
+        s"$base/plans/${plan.id.value}/testing/configuration"
+      ).foreach { path =>
+        val response = httpJsonCallBlocking(path)(using tenant, editorSession)
+        response.status mustBe Status.OK
+        (response.json \ "testing" \ "password").as[String] mustBe "private-testing-password"
+        (response.json \ "testing" \ "config" \ "tag").as[String] mustBe "private-testing-tag"
+        val denied = httpJsonCallBlocking(path)(using tenant, consumerSession)
+        denied.status mustBe Status.NOT_FOUND
+      }
+
+      val cleared = testing.copy(username = None, password = None, config = None)
+      val response = httpJsonCallBlocking(
+        base, method = "PUT", body = Some(api.copy(testing = Some(cleared)).asJson)
+      )(using tenant, editorSession)
+      response.status mustBe Status.OK
+      val configuration = httpJsonCallBlocking(s"$base/testing/configuration")(using tenant, editorSession)
+      (configuration.json \ "testing" \ "password").asOpt[String] mustBe None
+    }
+
     "hide Swagger headers from API and plan fetches" in {
       val privateHeaders = Map("Authorization" -> "Bearer private-token")
       val plan = defaultApi.plans.head.copy(
