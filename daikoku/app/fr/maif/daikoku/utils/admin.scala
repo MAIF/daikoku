@@ -248,6 +248,8 @@ abstract class AdminApiController[Of, Id <: ValueType](
   def entityName: String
   def entityStore(tenant: Tenant, ds: DataStore): Repo[Of, Id]
   def toJson(entity: Of): JsValue
+  def toResponseJson(entity: Of): JsValue = toJson(entity)
+  def prepareUpdatePayload(payload: JsValue, existing: Of): JsValue = payload
   def fromJson(entity: JsValue): Either[String, Of]
   def entityClass: Class[Of]
   def validate(
@@ -536,7 +538,7 @@ abstract class AdminApiController[Of, Id <: ValueType](
         .map(all =>
           all
             .slice(paginationPosition, paginationPosition + paginationPageSize)
-            .map(entity => toJson(entity))
+            .map(entity => toResponseJson(entity))
         )
         .map { all =>
           if (
@@ -558,7 +560,7 @@ abstract class AdminApiController[Of, Id <: ValueType](
   def findById(id: String): Action[AnyContent] =
     DaikokuApiAction.async { ctx =>
       entityStore(ctx.tenant, env.dataStore).findById(id).flatMap {
-        case Some(entity) => FastFuture.successful(Ok(toJson(entity)))
+        case Some(entity) => FastFuture.successful(Ok(toResponseJson(entity)))
         case None =>
           Errors.craftResponseResultF(
             s"$entityName not found",
@@ -589,7 +591,7 @@ abstract class AdminApiController[Of, Id <: ValueType](
                   .flatMap(entity => doCreate(ctx.tenant, entity))
                   .map { entity =>
                     auditAdminApiWrite(ctx, "create", getId(entity).value)
-                    Created(toJson(entity))
+                    Created(toResponseJson(entity))
                   }
                   .leftMap(_.render())
                   .merge
@@ -607,7 +609,7 @@ abstract class AdminApiController[Of, Id <: ValueType](
             Results.NotFound
           )
         case Some(oldEntity) =>
-          fromJson(ctx.request.body) match {
+          fromJson(prepareUpdatePayload(ctx.request.body, oldEntity)) match {
             case Left(e) =>
               logger.error(s"Bad $entityName format", new RuntimeException(e))
               Errors.craftResponseResultF(

@@ -51,6 +51,12 @@ This URL will be used as the base endpoint for all API calls made through the Sw
 
 There are two ways to authenticate your test calls:
 
+Testing credentials and the Otoroshi key configuration are not returned with ordinary API or
+environment reads. Only authorized editors of the owning team (or Daikoku administrators) can
+retrieve them when opening the testing configuration form. Test calls use these credentials on
+the backend. Unrelated API or environment updates preserve the stored credentials; privileged
+full-state exports still include them for backup and restore.
+
 Using otoroshi:
 Generate a dedicated testing API key in Otoroshi by clicking the `Generate a dedicated testing key in Otoroshi` button. You will be prompted to select an Otoroshi instance and the route (or service group) associated with your test environment.
 

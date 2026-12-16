@@ -24,6 +24,65 @@ class GraphQLControllerSpec()
     with IntegrationPatience {
 
   "with graphql query a user" can {
+    "not expose private Swagger headers" in {
+      Await.result(waitForDaikokuSetup(), 5.second)
+      val privateHeaders = Map("Authorization" -> "Bearer private-token")
+      val api = defaultApi.api.copy(
+        state = ApiState.Published,
+        visibility = ApiVisibility.Public,
+        testing = Some(Testing(
+          enabled = true,
+          username = Some("private-testing-user"),
+          password = Some("private-testing-password")
+        )),
+        swagger = Some(
+          SwaggerAccess(
+            url = Some("https://specs.example.com/openapi.json"),
+            headers = privateHeaders
+          )
+        )
+      )
+      setupEnvBlocking(
+        tenants = Seq(tenant),
+        users = Seq(userAdmin),
+        teams = Seq(
+          teamOwner.copy(
+            users = Set(UserWithPermission(userAdmin.id, Administrator))
+          )
+        ),
+        apis = Seq(api),
+        usagePlans = defaultApi.plans
+      )
+      val session = loginWithBlocking(userAdmin, tenant)
+      val query =
+        """|query {
+           |  visibleApis(limit: 10, offset: 0) {
+           |    apis {
+           |      api {
+           |        testing { enabled hasTestingKey allowSubscriberKeys }
+           |        swagger {
+           |          headers
+           |        }
+           |      }
+           |    }
+           |  }
+           |}""".stripMargin
+
+      val response = httpJsonCallBlocking(
+        path = "/api/search",
+        method = "POST",
+        body = Json.obj("query" -> query).some
+      )(using tenant, session)
+
+      response.status mustBe 200
+      (response.json \ "errors").toOption mustBe None
+      response.json.toString must not include "private-token"
+      response.json.toString.contains("private-testing-password") mustBe false
+      val apis = (response.json \ "data" \ "visibleApis" \ "apis").as[Seq[JsValue]]
+      apis must not be empty
+      (apis.head \ "api" \ "testing" \ "hasTestingKey").as[Boolean] mustBe true
+    }
+
     "paginate pending keyring entries and subscription rows without granting access" in {
       Await.result(waitForDaikokuSetup(), 5.second)
       val api = defaultApi.api

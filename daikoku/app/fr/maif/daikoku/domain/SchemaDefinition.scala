@@ -1286,7 +1286,7 @@ object SchemaDefinition {
       ObjectTypeDescription("A configuration to display content of a swagger"),
       ReplaceField(
         "headers",
-        Field("headers", MapType, resolve = _.value.headers)
+        Field("headers", MapType, resolve = _ => Map.empty[String, String])
       ),
       ReplaceField(
         "additionalConf",
@@ -1905,6 +1905,9 @@ object SchemaDefinition {
         ObjectTypeName("Testing"),
         ObjectTypeDescription("How an api can be tested from UI"),
         ExcludeFields("username", "password", "config"),
+        AddFields(
+          Field("hasTestingKey", BooleanType, resolve = _.value.username.isDefined)
+        ),
         ReplaceField(
           "auth",
           Field("auth", TestingAuthType, resolve = _.value.auth.name)
