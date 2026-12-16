@@ -27,7 +27,7 @@ import { useQuery, useQueryClient } from '@tanstack/react-query';
 
 import { I18nContext } from '../../contexts';
 import { Spinner } from '../utils';
-import { ChevronDown, ChevronLeft, ChevronRight, ChevronsUpDown, ChevronUp, Ellipsis, RefreshCcw, Search } from 'lucide-react';
+import { ChevronDown, ChevronLeft, ChevronRight, ChevronsUpDown, ChevronUp, Ellipsis, RefreshCcw, Search, X } from 'lucide-react';
 import { Checkbox } from './Checkbox';
 
 declare module '@tanstack/react-table' {
@@ -168,11 +168,13 @@ const SummaryValueContainer = (
       {nbValues > 0 && !isTyping && (
         <button
           type="button"
-          className="btn-close"
+          className="btn-remove-option"
           style={{ position: 'absolute', right: 8, fontSize: '0.65em', zIndex: 1 }}
           onMouseDown={clearAll}
           aria-label="Clear selection"
-        />
+        >
+          <X />
+        </button>
       )}
       {input}
     </components.ValueContainer>
@@ -250,16 +252,16 @@ export type DynamicTableProps<T extends RowData> = {
   isRowSelectable?: (row: T, selectedRows: T[]) => boolean;
   ariaLabel?: string;
 } & (
-  | {
-    /** Bulk actions include selected rows from other pages. */
-    persistSelectionAcrossPages: true;
-    getRowId: (row: T) => string;
-  }
-  | {
-    persistSelectionAcrossPages?: false;
-    getRowId?: (row: T) => string;
-  }
-);
+    | {
+      /** Bulk actions include selected rows from other pages. */
+      persistSelectionAcrossPages: true;
+      getRowId: (row: T) => string;
+    }
+    | {
+      persistSelectionAcrossPages?: false;
+      getRowId?: (row: T) => string;
+    }
+  );
 
 export function DynamicTable<T extends RowData>({
   queryKey,
@@ -617,11 +619,9 @@ export function DynamicTable<T extends RowData>({
             const boolVal = !!columnFilters.find(cf => cf.id === f.id)?.value;
             if (f.style === 'checkbox') {
               return (
-                <div key={f.id} className="form-check">
+                <label key={f.id} className="d-flex gap-2 align-items-center">
                   <Checkbox
-                    id={`filter-${f.id}`}
-                    className="form-check-input"
-                    checked={boolVal}
+                    defaultChecked={boolVal}
                     onChange={e =>
                       setColumnFilters(
                         e.target.checked
@@ -630,10 +630,8 @@ export function DynamicTable<T extends RowData>({
                       )
                     }
                   />
-                  <label className="form-check-label" htmlFor={`filter-${f.id}`}>
-                    {f.onLabel}
-                  </label>
-                </div>
+                  {f.onLabel}
+                </label>
               );
             }
             return (

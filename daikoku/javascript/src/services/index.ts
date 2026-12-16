@@ -52,6 +52,7 @@ import {
   ISubscriptionExtended,
   ISubscriptionWithApiInfo,
   ITestingConfig,
+  ITesting,
   IUsagePlan,
   isError,
   ResponseDone,
@@ -114,6 +115,12 @@ export const getVisiblePlans = (
   version: string
 ): PromiseWithError<Array<IVisibleUsagePlan>> =>
   customFetch(`/api/me/visible-apis/${apiId}/${version}/plans`);
+export const getSwaggerHeaders = (
+  url: string
+): PromiseWithError<{ headers: Record<string, string> }> => customFetch(url);
+export const getTestingConfiguration = (
+  url: string
+): PromiseWithError<{ testing: ITesting | null }> => customFetch(url);
 export const getVisibleApiGroup = (id: any) => customFetch(`/api/me/visible-groups/${id}`);
 export const getTeamVisibleApi = (
   teamId: string,

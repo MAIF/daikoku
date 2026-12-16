@@ -1585,7 +1585,6 @@ class RemoteCatalogSpec
       (get.json \ "issues").as[Seq[String]] mustBe Seq("issue-1")
       (get.json \ "posts").as[Seq[String]] mustBe Seq("post-1")
       (get.json \ "issuesTags").as[JsArray].value.size mustBe 1
-      (get.json \ "testing" \ "username").as[String] mustBe "testing-client-id"
     }
 
     "preserve the testing of a usage plan on update" in {
@@ -1620,7 +1619,6 @@ class RemoteCatalogSpec
 
       val saved = getPlan(plan.id.value).json
       (saved \ "customName").as[String] mustBe "Renamed by catalog"
-      (saved \ "testing" \ "username").as[String] mustBe "testing-client-id"
     }
   }
 

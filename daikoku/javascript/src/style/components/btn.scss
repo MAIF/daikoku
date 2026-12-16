@@ -339,6 +339,7 @@ $btn-disabled: variables.$neutral-color-600; // disabled (texte/bordure/fond gri
 
   svg {
     fill: none;
+    stroke: variables.$text-color-black;
 
     &.active {
       fill: variables.$neutral-color-900;

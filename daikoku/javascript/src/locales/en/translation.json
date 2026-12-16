@@ -1,4 +1,5 @@
 {
+  "testing.configuration.load.error": "Unable to load the private testing configuration.",
   "api.subscriptions.team.empty": "None of your teams has a subscription or pending request for this API.",
   "keyring.requests.pending": "Request in progress",
   "keyring.requests.creation": "Creation pending - %s",
@@ -511,6 +512,7 @@
   "swagger.additional.conf.help": "Optional value. see https://redocly.com/docs/redoc/deployment/react/#optional---pass-options",
   "swagger.openapi.content.label": "OpenAPI content",
   "swagger.asyncapi.content.label": "AsyncAPI content",
+  "swagger.headers.load.error": "Unable to load private specification headers.",
   "Auth. name": "Auth. name",
   "Auth. type": "Auth. type",
   "otoroshi.test.key.modal.description.1": "You’ve just created a test API key. To ensure it works properly, you need to:",
@@ -765,7 +767,7 @@
   "api.post.not.found.alert": "No announcements at this time.",
   "team_api_post.title": "Title of news",
   "team_api_post.content": "Content",
-  "nav.section.news.label": "Annoucements",
+  "nav.section.news.label": "Announcements",
   "News": "News",
   "deleted": "deleted",
   "Personal": "Personal",

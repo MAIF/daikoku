@@ -1,4 +1,5 @@
 {
+  "testing.configuration.load.error": "Impossible de charger la configuration privée des tests.",
   "api.subscriptions.team.empty": "Aucune de vos équipes n’a de souscription ou de demande en cours pour cette API.",
   "keyring.requests.pending": "Demande en cours",
   "keyring.requests.creation": "Création en attente - %s",
@@ -512,6 +513,7 @@
   "swagger.additional.conf.help": "Valeur optionnelle. voir https://redocly.com/docs/redoc/deployment/react/#optional---pass-options",
   "swagger.openapi.content.label": "Contenu OpenAPI",
   "swagger.asyncapi.content.label": "Contenu AsyncAPI",
+  "swagger.headers.load.error": "Impossible de charger les en-têtes privés de la spécification.",
   "Auth. name": "Nom Auth.",
   "Auth. type": "Type d'Auth.",
   "otoroshi.test.key.modal.description.1": "Vous venez de créer une clé de test. Pour que celle-ci fonctionne correctement, vous devez :",

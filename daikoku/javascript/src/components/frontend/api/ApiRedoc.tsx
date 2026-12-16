@@ -142,7 +142,14 @@ export function ApiRedoc<T extends IWithSwagger>(props: ApiRedocProps<T>) {
         )}
       </div>
 
-      {editing && <SpecificationSideSheet entity={props.entity} save={save} onClose={() => setEditing(false)} />}
+      {editing && (
+        <SpecificationSideSheet
+          entity={props.entity}
+          swaggerUrl={props.swaggerUrl}
+          save={save}
+          onClose={() => setEditing(false)}
+        />
+      )}
     </div>
   }
 }

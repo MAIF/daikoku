@@ -521,6 +521,12 @@ class ApiAdminApiController(
   override def entityStore(tenant: Tenant, ds: DataStore): Repo[Api, ApiId] =
     ds.apiRepo.forTenant(tenant)
   override def toJson(entity: Api): JsValue = entity.asJson
+  override def toResponseJson(entity: Api): JsValue =
+    withoutPrivateApiConfiguration(entity.asJson)
+  override def prepareUpdatePayload(payload: JsValue, existing: Api): JsValue =
+    preserveSwaggerHeadersInPayload(
+      preserveTestingConfiguration(payload, existing.testing), existing.swagger
+    )
   override def fromJson(entity: JsValue): Either[String, Api] =
     ApiFormat
       .reads(entity)
@@ -1368,6 +1374,12 @@ class UsagePlansAdminApiController(
   ): Repo[UsagePlan, UsagePlanId] =
     ds.usagePlanRepo.forTenant(tenant)
   override def toJson(entity: UsagePlan): JsValue = entity.asJson
+  override def toResponseJson(entity: UsagePlan): JsValue =
+    withoutPrivateApiConfiguration(entity.asJson)
+  override def prepareUpdatePayload(payload: JsValue, existing: UsagePlan): JsValue =
+    preserveSwaggerHeadersInPayload(
+      preserveTestingConfiguration(payload, existing.testing), existing.swagger
+    )
   override def fromJson(entity: JsValue): Either[String, UsagePlan] =
     UsagePlanFormat
       .reads(entity)

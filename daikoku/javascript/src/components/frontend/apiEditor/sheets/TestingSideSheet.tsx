@@ -1,14 +1,16 @@
 import { constraints, Form, format, FormRef, Schema, type } from '@maif/react-forms';
+import { useQuery } from '@tanstack/react-query';
 import { nanoid } from 'nanoid';
 import { RefObject, useContext, useRef, useState } from 'react';
 import { toast } from 'sonner';
 
+import { QUERY_KEYS } from '../../../../constants/queryKeys';
 import { I18nContext, ModalContext } from '../../../../contexts';
 import { GlobalContext } from '../../../../contexts/globalContext';
 import * as Services from '../../../../services';
 import { IOtoroshiApiKey, isApi, isError, ITeamSimple, ITesting, ITestingConfig, IWithTesting } from '../../../../types';
 import { ChoiceChips } from '../../../inputs';
-import { Callout, SideSheet, SideSheetActions } from '../../../utils';
+import { Callout, SideSheet, SideSheetActions, Spinner } from '../../../utils';
 
 export const withoutGeneratedKey = (testing?: ITesting): ITesting | undefined =>
   testing?.config?.otoroshiSettings
@@ -24,12 +26,52 @@ type KeyView = {
 type TestingSideSheetProps<T extends IWithTesting> = {
   entity: T;
   entityId: string;
+  configurationUrl: string;
   ownerTeam: ITeamSimple;
   save: (entity: T) => Promise<unknown>;
   onClose: () => void;
 };
 
 export const TestingSideSheet = <T extends IWithTesting>(props: TestingSideSheetProps<T>) => {
+  const { translate } = useContext(I18nContext);
+  const configurationQuery = useQuery({
+    queryKey: QUERY_KEYS.testingConfiguration(props.configurationUrl),
+    queryFn: async () => {
+      const response = await Services.getTestingConfiguration(props.configurationUrl);
+      if (isError(response)) {
+        throw new Error(response.error);
+      }
+      return response.testing;
+    },
+    gcTime: 0,
+    refetchOnWindowFocus: false,
+  });
+
+  if (configurationQuery.isSuccess) {
+    return (
+      <TestingConfigurationForm
+        {...props}
+        entity={{ ...props.entity, testing: configurationQuery.data ?? undefined }}
+      />
+    );
+  }
+
+  return (
+    <SideSheet title={translate('update.api.testing.btn.label')} size="wide" onClose={props.onClose}>
+      {configurationQuery.isLoading && <Spinner />}
+      {configurationQuery.isError && (
+        <Callout variant="danger">
+          {translate('testing.configuration.load.error')}
+          <button type="button" className="btn --secondary ms-2" onClick={() => configurationQuery.refetch()}>
+            {translate('keyring.requests.retry')}
+          </button>
+        </Callout>
+      )}
+    </SideSheet>
+  );
+};
+
+const TestingConfigurationForm = <T extends IWithTesting>(props: TestingSideSheetProps<T>) => {
   const { translate } = useContext(I18nContext);
   const { confirm } = useContext(ModalContext);
 
@@ -55,8 +97,8 @@ export const TestingSideSheet = <T extends IWithTesting>(props: TestingSideSheet
     allowSubscriberKeys: !!values.allowSubscriberKeys,
     auth: values.auth ?? 'Basic',
     name: values.name,
-    username: values.username,
-    password: values.password,
+    username: values.username ?? '',
+    password: values.password ?? '',
     config: shown?.config,
   });
 
@@ -74,11 +116,12 @@ export const TestingSideSheet = <T extends IWithTesting>(props: TestingSideSheet
 
   const persist = (updated: ITesting) =>
     props
-      .save({ ...props.entity, testing: updated })
-      .then((result) => {
-        if (result && isError(result)) return;
-        return replaced ? deleteOtoroshiKey(replaced).then(props.onClose) : props.onClose();
-      });
+      .save({
+        ...props.entity,
+        testing: { ...updated, username: updated.username ?? '', password: updated.password ?? '' },
+      })
+      .then(() => (replaced ? deleteOtoroshiKey(replaced) : undefined))
+      .then(props.onClose);
 
   const saveTesting = (updated: ITesting) => {
     if (!keyUpdate) {

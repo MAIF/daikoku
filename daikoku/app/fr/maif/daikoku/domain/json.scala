@@ -31,6 +31,45 @@ object json {
     def r = new scala.util.matching.Regex(sc.parts.mkString)
   }
 
+  def withoutPrivateApiConfiguration(value: JsValue): JsValue = value match {
+    case obj: JsObject =>
+      JsObject(obj.fields.map {
+        case ("swagger", swagger: JsObject) =>
+          "swagger" -> (swagger - "headers")
+        case ("testing", testing: JsObject) =>
+          "testing" -> Json.obj(
+            "enabled" -> (testing \ "enabled").asOpt[Boolean].getOrElse(false),
+            "url" -> (testing \ "url").asOpt[String],
+            "auth" -> (testing \ "auth").asOpt[String],
+            "name" -> (testing \ "name").asOpt[String],
+            "hasTestingKey" -> (testing \ "hasTestingKey").asOpt[Boolean]
+              .getOrElse((testing \ "username").asOpt[String].isDefined),
+            "allowSubscriberKeys" -> (testing \ "allowSubscriberKeys")
+              .asOpt[Boolean].getOrElse(false)
+          )
+        case (key, nested) =>
+          key -> withoutPrivateApiConfiguration(nested)
+      })
+    case JsArray(values) => JsArray(values.map(withoutPrivateApiConfiguration))
+    case other           => other
+  }
+
+  def preserveTestingConfiguration(payload: JsValue, existing: Option[Testing]): JsValue =
+    (payload, (payload \ "testing").asOpt[JsObject], existing) match {
+      case (obj: JsObject, Some(incoming), Some(testing))
+          if !Seq("username", "password", "config").exists(incoming.value.contains) =>
+        obj + ("testing" -> (testing.asJson.as[JsObject] ++ incoming))
+      case _ => payload
+    }
+
+  def preserveSwaggerHeadersInPayload(payload: JsValue, existing: Option[SwaggerAccess]): JsValue =
+    (payload, (payload \ "swagger").asOpt[JsObject], existing) match {
+      case (obj: JsObject, Some(incoming), Some(swagger))
+          if !incoming.value.contains("headers") =>
+        obj + ("swagger" -> (incoming + ("headers" -> Json.toJson(swagger.headers))))
+      case _ => payload
+    }
+
   // keeps the text values only, e.g. {"owner": "ops", "priority": 1} -> Map("owner" -> "ops")
   private def readTextMetadata(json: JsValue): Map[String, String] =
     (json \ "metadata")
