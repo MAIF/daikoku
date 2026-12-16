@@ -32,4 +32,5 @@ export const QUERY_KEYS = {
   apiKeyrings: (teamId: string, apiId: string) => ['keyrings', teamId, apiId],
   mySubscriptions: () => ['mySubscription'] as const,
   teamSubscriptionsWithApis: (teamId?: string) => ['team-subscriptions-with-apis', teamId] as const,
+  tenantAdminTeam: ["admin-team"]
 } as const;

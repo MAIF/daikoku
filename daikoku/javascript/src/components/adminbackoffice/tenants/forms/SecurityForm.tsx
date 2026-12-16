@@ -8,10 +8,11 @@ import { GlobalContext } from '../../../../contexts/globalContext';
 import * as Services from '../../../../services';
 import { Display, IOtoroshiSettings, isError, ISimpleOtoroshiSettings, ITeamFullGql, ITenant, ITenantFull, IValidationStep } from '../../../../types';
 import { ValidationWorkflowEditor } from '../../../backoffice/apis/ValidationWorkflowEditor';
-import { Spinner } from '../../../utils';
+import { Callout, Spinner } from '../../../utils';
 import { OtoroshiEntitiesSelector } from '../../teams/TeamList';
 import { toast } from 'sonner';
 import { DiagramFlowHorizontal, KeyRound, UserGroup } from "lucide-react";
+import { QUERY_KEYS } from '../../../../constants/queryKeys';
 
 
 export const SecurityForm = (props: {
@@ -23,25 +24,8 @@ export const SecurityForm = (props: {
   const { customGraphQLClient, tenant } = useContext(GlobalContext);
 
   const teamQuery = useQuery({
-    queryKey: ["admin-team"],
-    queryFn: () => {
-      return customGraphQLClient.request<{ teamsPagination: { teams: Array<ITeamFullGql>, total: number } }>(
-        `query getAllteams ($research: String, $limit: Int, $offset: Int) {
-          teamsPagination (research: $research, limit: $limit, offset: $offset){
-            teams {
-              _id
-              type
-            }
-            total
-          }
-        }`,
-        {
-          research: "admin-team",
-          limit: 1,
-          offset: 0
-        })
-    },
-    select: data => data.teamsPagination.teams[0]
+    queryKey: QUERY_KEYS.tenantAdminTeam,
+    queryFn: () => Services.getTenantAdminTeam(),
   })
 
   const otoroshiQuery = useQuery({
@@ -184,136 +168,166 @@ export const SecurityForm = (props: {
       },
     ];
 
-    const defaultWorkflowWithAdmin: IValidationStep[] = [...defaultWorkflow, {
-      type: 'teamAdmin',
-      id: nanoid(),
-      title: 'admin validation',
-      team: teamQuery.data!._id
-    }];
+    if (teamQuery.data && !isError(teamQuery.data)) {
 
-    return (
-      <div className="alert alert-info" role="alert">
-        <div className="d-flex justify-content-between">
-          <h5 className="alert-heading">{translate('tenant.security.account.creation.process.doc.title')}</h5>
-          <button type='button' aria-label={translate('tenant.security.account.creation.process.doc.close.aria')} className='btn-close' onClick={props.close} />
-        </div>
-        <p>
-          {translate('tenant.security.account.creation.process.doc.intro')}
-        </p>
-        <ul>
-          <li>
-            <strong>{translate('validation.workflow.form')}</strong> : {translate('tenant.security.account.creation.process.doc.step.form')}
-          </li>
-          <li>
-            <strong>{translate('validation.workflow.email')}</strong> : {translate('tenant.security.account.creation.process.doc.step.email')}
-          </li>
-          <li>
-            <strong>{translate('validation.workflow.httpRequest')}</strong> : {translate('tenant.security.account.creation.process.doc.step.http')}
-          </li>
-          <li>
-            <strong>{translate('validation.workflow.team.admin')}</strong> : {translate('tenant.security.account.creation.process.doc.step.admin')}
-          </li>
-        </ul>
-        <hr />
-        <div className="mb-0">
-          {translate('tenant.security.account.creation.process.doc.footer')}
-          <div className='d-flex flex-start gap-2'>
-            <button className="btn --tertiary" onClick={() => props.updateProcess(defaultWorkflow)}>{translate('tenant.security.account.creation.process.doc.default.workflow')}</button>
-            <button className="btn --tertiary" onClick={() => props.updateProcess(defaultWorkflowWithAdmin)}>{translate('tenant.security.account.creation.process.doc.default.workflow.admin')}</button>
+      const defaultWorkflowWithAdmin: IValidationStep[] = [...defaultWorkflow, {
+        type: 'teamAdmin',
+        id: nanoid(),
+        title: 'admin validation',
+        team: teamQuery.data._id
+      }];
+
+
+      return (
+        <div className="alert alert-info" role="alert">
+          <div className="d-flex justify-content-between">
+            <h5 className="alert-heading">{translate('tenant.security.account.creation.process.doc.title')}</h5>
+            <button type='button' aria-label={translate('tenant.security.account.creation.process.doc.close.aria')} className='btn-close' onClick={props.close} />
+          </div>
+          <p>
+            {translate('tenant.security.account.creation.process.doc.intro')}
+          </p>
+          <ul>
+            <li>
+              <strong>{translate('validation.workflow.form')}</strong> : {translate('tenant.security.account.creation.process.doc.step.form')}
+            </li>
+            <li>
+              <strong>{translate('validation.workflow.email')}</strong> : {translate('tenant.security.account.creation.process.doc.step.email')}
+            </li>
+            <li>
+              <strong>{translate('validation.workflow.httpRequest')}</strong> : {translate('tenant.security.account.creation.process.doc.step.http')}
+            </li>
+            <li>
+              <strong>{translate('validation.workflow.team.admin')}</strong> : {translate('tenant.security.account.creation.process.doc.step.admin')}
+            </li>
+          </ul>
+          <hr />
+          <div className="mb-0">
+            {translate('tenant.security.account.creation.process.doc.footer')}
+            <div className='d-flex flex-start gap-2'>
+              <button className="btn --tertiary" onClick={() => props.updateProcess(defaultWorkflow)}>{translate('tenant.security.account.creation.process.doc.default.workflow')}</button>
+              <button className="btn --tertiary" onClick={() => props.updateProcess(defaultWorkflowWithAdmin)}>{translate('tenant.security.account.creation.process.doc.default.workflow.admin')}</button>
+            </div>
           </div>
         </div>
+      )
+    } else if (teamQuery.isLoading) {
+      return <Spinner />
+    } else {
+      return <div>
+        <Callout variant='danger'>
+          {teamQuery.data?.error ?? "An error occured"}
+        </Callout>
       </div>
-    )
+    }
+
+
   }
 
   const TeamCreationProcessDocumentation = (props: { close: () => void, updateProcess: (process: IValidationStep[]) => void }) => {
-    const defaultWorkflow: IValidationStep[] = [
-      {
-        id: nanoid(32),
-        type: 'email',
-        title: 'confirmation email',
-        emails: ["${form.email}"],
-        message: ""
-      },
-    ];
+    if (teamQuery.data && !isError(teamQuery.data)) {
 
-    const defaultWorkflowWithAdmin: IValidationStep[] = [...defaultWorkflow, {
-      type: 'teamAdmin',
-      id: nanoid(),
-      title: 'admin validation',
-      team: teamQuery.data!._id
-    }];
+      const defaultWorkflow: IValidationStep[] = [
+        {
+          id: nanoid(32),
+          type: 'email',
+          title: 'confirmation email',
+          emails: ["${form.email}"],
+          message: ""
+        },
+      ];
 
-    return (
-      <div className="alert alert-info" role="alert">
-        <div className="d-flex justify-content-between">
-          <h5 className="alert-heading">{translate('tenant.security.account.creation.process.doc.title')}</h5>
-          <button type='button' aria-label={translate('tenant.security.account.creation.process.doc.close.aria')} className='btn-close' onClick={props.close} />
-        </div>
-        <p>
-          {translate('tenant.security.account.creation.process.doc.intro')}
-        </p>
-        <ul>
-          <li>
-            <strong>{translate('validation.workflow.email')}</strong> : {translate('tenant.security.account.creation.process.doc.step.email')}
-          </li>
-          <li>
-            <strong>{translate('validation.workflow.httpRequest')}</strong> : {translate('tenant.security.account.creation.process.doc.step.http')}
-          </li>
-          <li>
-            <strong>{translate('validation.workflow.team.admin')}</strong> : {translate('tenant.security.account.creation.process.doc.step.admin')}
-          </li>
-        </ul>
-        <hr />
-        <div className="mb-0">
-          {translate('tenant.security.account.creation.process.doc.footer')}
-          <div className='d-flex flex-start gap-2'>
-            <button className="btn --tertiary" onClick={() => props.updateProcess(defaultWorkflow)}>{translate('tenant.security.account.creation.process.doc.default.workflow')}</button>
-            <button className="btn --tertiary" onClick={() => props.updateProcess(defaultWorkflowWithAdmin)}>{translate('tenant.security.account.creation.process.doc.default.workflow.admin')}</button>
+      const defaultWorkflowWithAdmin: IValidationStep[] = [...defaultWorkflow, {
+        type: 'teamAdmin',
+        id: nanoid(),
+        title: 'admin validation',
+        team: teamQuery.data!._id
+      }];
+
+      return (
+        <div className="alert alert-info" role="alert">
+          <div className="d-flex justify-content-between">
+            <h5 className="alert-heading">{translate('tenant.security.account.creation.process.doc.title')}</h5>
+            <button type='button' aria-label={translate('tenant.security.account.creation.process.doc.close.aria')} className='btn-close' onClick={props.close} />
+          </div>
+          <p>
+            {translate('tenant.security.account.creation.process.doc.intro')}
+          </p>
+          <ul>
+            <li>
+              <strong>{translate('validation.workflow.email')}</strong> : {translate('tenant.security.account.creation.process.doc.step.email')}
+            </li>
+            <li>
+              <strong>{translate('validation.workflow.httpRequest')}</strong> : {translate('tenant.security.account.creation.process.doc.step.http')}
+            </li>
+            <li>
+              <strong>{translate('validation.workflow.team.admin')}</strong> : {translate('tenant.security.account.creation.process.doc.step.admin')}
+            </li>
+          </ul>
+          <hr />
+          <div className="mb-0">
+            {translate('tenant.security.account.creation.process.doc.footer')}
+            <div className='d-flex flex-start gap-2'>
+              <button className="btn --tertiary" onClick={() => props.updateProcess(defaultWorkflow)}>{translate('tenant.security.account.creation.process.doc.default.workflow')}</button>
+              <button className="btn --tertiary" onClick={() => props.updateProcess(defaultWorkflowWithAdmin)}>{translate('tenant.security.account.creation.process.doc.default.workflow.admin')}</button>
+            </div>
           </div>
         </div>
+      )
+    } else if (teamQuery.isLoading) {
+      return <Spinner />
+    } else {
+      return <div>
+        <Callout variant='danger'>
+          {teamQuery.data?.error ?? "An error occured"}
+        </Callout>
       </div>
-    )
+    }
   }
 
   const _tenant = props.tenant
   const editAccountProcess = () => {
-    openRightPanel({
-      title: translate("tenant.security.account.creation.process.panel.title"),
-      content: <ValidationWorkflowEditor
-        save={accountCreationProcess => props.updateTenant.mutateAsync({ ..._tenant, accountCreationProcess })}
-        process={props.tenant?.accountCreationProcess ?? []}
-        team={teamQuery.data!._id}
-        tenant={props.tenant as ITenant}
-        documentation={AccountCreationProcessDocumentation}
-        iconTarget={KeyRound}
-      />,
-      defaultSize: 90
-    })
+    if (teamQuery.data && !isError(teamQuery.data)) {
+      openRightPanel({
+        title: translate("tenant.security.account.creation.process.panel.title"),
+        content: <ValidationWorkflowEditor
+          save={accountCreationProcess => props.updateTenant.mutateAsync({ ..._tenant, accountCreationProcess })}
+          process={props.tenant?.accountCreationProcess}
+          team={teamQuery.data._id}
+          tenant={props.tenant as ITenant}
+          documentation={AccountCreationProcessDocumentation}
+          iconTarget={KeyRound}
+        />,
+        defaultSize: 90
+      })
+    }
   }
 
   const editTeamProcess = () => {
-    openRightPanel({
-      title: translate("tenant.security.team.creation.process.panel.title"),
-      content: <ValidationWorkflowEditor
-        save={teamCreationProcess => props.updateTenant.mutateAsync({ ..._tenant, teamCreationProcess }).then(closeRightPanel)}
-        process={props.tenant?.teamCreationProcess ?? []}
-        team={teamQuery.data!._id}
-        tenant={props.tenant as ITenant}
-        documentation={TeamCreationProcessDocumentation}
-        allowFormStep={true}
-        iconTarget={UserGroup}
-        hideFormConfiguration
-        fixedFormStep={true}
-        fixedFormSchema={{
-          name: { type: type.string },
-          contact: { type: type.string },
-          avatar: { type: type.string },
-        }}
-        hiddenSteps={['payment']}
-      />,
-      defaultSize: 90
-    })
+    console.debug(teamQuery.data)
+    if (teamQuery.data && !isError(teamQuery.data)) {
+      openRightPanel({
+        title: translate("tenant.security.team.creation.process.panel.title"),
+        content: <ValidationWorkflowEditor
+          save={teamCreationProcess => props.updateTenant.mutateAsync({ ..._tenant, teamCreationProcess }).then(closeRightPanel)}
+          process={props.tenant.teamCreationProcess}
+          team={teamQuery.data._id}
+          tenant={props.tenant as ITenant}
+          documentation={TeamCreationProcessDocumentation}
+          allowFormStep={true}
+          iconTarget={UserGroup}
+          hideFormConfiguration
+          fixedFormStep={true}
+          fixedFormSchema={{
+            name: { type: type.string },
+            contact: { type: type.string },
+            avatar: { type: type.string },
+          }}
+          hiddenSteps={['payment']}
+        />,
+        defaultSize: 90
+      })
+    }
   }
 
   const openModalForDispatchingAction = () => openFormModal({
@@ -348,54 +362,58 @@ export const SecurityForm = (props: {
     actionLabel: translate('Ok')
   })
   const openModal = (otoroshis: ISimpleOtoroshiSettings[]) => {
-    openFormModal({
-      title: translate('tenant.security.configure.default.auth.otoroshi.entities.button.label'),
-      schema: {
-        authorizedOtoroshiEntities: {
-          type: type.object,
-          array: true,
-          label: translate('Authorized entities'),
-          format: format.form,
-          schema: {
-            otoroshiSettingsId: {
-              type: type.string,
-              format: format.select,
-              label: translate('Otoroshi instance'),
-              options: otoroshis,
-              transformer: (s: IOtoroshiSettings) => ({
-                label: s.url,
-                value: s._id
-              }),
-              constraints: [
-                constraints.required(translate('constraints.required.value'))
-              ]
-            },
-            authorizedEntities: {
-              type: type.object,
-              visible: (props) => {
-                return !!props.rawValues.authorizedOtoroshiEntities[props.informations?.parent?.index || 0].value.otoroshiSettingsId
+    if (teamQuery.data && !isError(teamQuery.data)) {
+      const teamAdmin = teamQuery.data
+
+      openFormModal({
+        title: translate('tenant.security.configure.default.auth.otoroshi.entities.button.label'),
+        schema: {
+          authorizedOtoroshiEntities: {
+            type: type.object,
+            array: true,
+            label: translate('Authorized entities'),
+            format: format.form,
+            schema: {
+              otoroshiSettingsId: {
+                type: type.string,
+                format: format.select,
+                label: translate('Otoroshi instance'),
+                options: otoroshis,
+                transformer: (s: IOtoroshiSettings) => ({
+                  label: s.url,
+                  value: s._id
+                }),
+                constraints: [
+                  constraints.required(translate('constraints.required.value'))
+                ]
               },
-              deps: ['authorizedOtoroshiEntities.otoroshiSettingsId'],
-              render: (props) => OtoroshiEntitiesSelector({ ...props, translate, targetKey: "authorizedOtoroshiEntities", teamId: teamQuery.data!._id }),
-              label: translate('Authorized entities'),
-              placeholder: translate('Authorized.entities.placeholder'),
-              help: translate('authorized.entities.help'),
-              defaultValue: { routes: [], services: [], groups: [] }
-            },
+              authorizedEntities: {
+                type: type.object,
+                visible: (props) => {
+                  return !!props.rawValues.authorizedOtoroshiEntities[props.informations?.parent?.index || 0].value.otoroshiSettingsId
+                },
+                deps: ['authorizedOtoroshiEntities.otoroshiSettingsId'],
+                render: (props) => OtoroshiEntitiesSelector({ ...props, translate, targetKey: "authorizedOtoroshiEntities", teamId: teamAdmin._id }),
+                label: translate('Authorized entities'),
+                placeholder: translate('Authorized.entities.placeholder'),
+                help: translate('authorized.entities.help'),
+                defaultValue: { routes: [], services: [], groups: [] }
+              },
+            }
           }
-        }
-      },
-      onSubmit: (data) => props.updateTenant.mutateAsync({ ...props.tenant, defaultAuthorizedOtoroshiEntities: data.authorizedOtoroshiEntities })
-        .then(() => openModalForDispatchingAction()),
-      value: { authorizedOtoroshiEntities: props.tenant.defaultAuthorizedOtoroshiEntities },
-      moreAction: <button
-        className='btn --secondary'
-        onClick={() => props.updateTenant.mutateAsync({ ...props.tenant, defaultAuthorizedOtoroshiEntities: undefined })
-          .then(() => openModalForDispatchingAction())}>
-        {translate('tenant.security.clear.default.auth.otoroshi.entities.button.label')}
-      </button>,
-      actionLabel: translate('Save')
-    })
+        },
+        onSubmit: (data) => props.updateTenant.mutateAsync({ ...props.tenant, defaultAuthorizedOtoroshiEntities: data.authorizedOtoroshiEntities })
+          .then(() => openModalForDispatchingAction()),
+        value: { authorizedOtoroshiEntities: props.tenant.defaultAuthorizedOtoroshiEntities },
+        moreAction: <button
+          className='btn --secondary'
+          onClick={() => props.updateTenant.mutateAsync({ ...props.tenant, defaultAuthorizedOtoroshiEntities: undefined })
+            .then(() => openModalForDispatchingAction())}>
+          {translate('tenant.security.clear.default.auth.otoroshi.entities.button.label')}
+        </button>,
+        actionLabel: translate('Save')
+      })
+    }
   }
 
   if (otoroshiQuery.isLoading) {
@@ -418,13 +436,30 @@ export const SecurityForm = (props: {
           }}
         />
         <div>
-          {tenant.authProvider === 'Local' && <button className='btn --secondary' onClick={() => editAccountProcess()}><DiagramFlowHorizontal size={16} />{translate("tenant.security.account.creation.process.button.label")}</button>}
+          {tenant.authProvider === 'Local' && (
+            <button
+              className='btn --secondary'
+              onClick={() => editAccountProcess()}>
+              <DiagramFlowHorizontal size={16} />{translate("tenant.security.account.creation.process.button.label")}
+            </button>
+          )}
         </div>
         <div>
-          {tenant.authProvider === 'Local' && <button className='btn --secondary' onClick={() => editTeamProcess()}><DiagramFlowHorizontal size={16} />{translate("tenant.security.team.creation.process.button.label")}</button>}
+          {tenant.authProvider === 'Local' &&
+            (
+              <button
+                className='btn --secondary'
+                onClick={() => editTeamProcess()}>
+                <DiagramFlowHorizontal size={16} />{translate("tenant.security.team.creation.process.button.label")}
+              </button>
+            )}
         </div>
         <div>
-          <button onClick={() => openModal(otoroshis)} className='btn --secondary'>{translate('tenant.security.configure.default.auth.otoroshi.entities.button.label')}</button>
+          <button
+            onClick={() => openModal(otoroshis)}
+            className='btn --secondary'>
+            {translate('tenant.security.configure.default.auth.otoroshi.entities.button.label')}
+          </button>
         </div>
       </div>
     );

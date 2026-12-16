@@ -25,6 +25,10 @@ export interface ITeamSimple {
   sellsPaidPlans?: boolean;
 }
 
+export interface ITeamAdminSimple extends ITeamSimple {
+  type: 'Admin'
+}
+
 export interface ITeamFull extends ITeamSimple {
   metadata: object;
 }
