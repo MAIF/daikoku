@@ -28,6 +28,7 @@
 .daikoku-tabs {
   display: flex;
   flex-wrap: wrap;
+  margin-left: 16px;
 
   &.--tabs {
     gap: 4px;

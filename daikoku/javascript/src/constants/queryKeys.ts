@@ -1,3 +1,5 @@
+import { ApiList } from "../components/frontend/dashboard/ApiList";
+
 export const QUERY_KEYS = {
   availableEnvsByApi: (apiId: string) => ['apiPricing', 'availableEnvs', apiId] as const,
   plansByApi: () => ['apiPricing', 'plans'] as const,
@@ -32,5 +34,6 @@ export const QUERY_KEYS = {
   apiKeyrings: (teamId: string, apiId: string) => ['keyrings', teamId, apiId],
   mySubscriptions: () => ['mySubscription'] as const,
   teamSubscriptionsWithApis: (teamId?: string) => ['team-subscriptions-with-apis', teamId] as const,
-  tenantAdminTeam: ["admin-team"]
+  tenantAdminTeam: ["admin-team"] as const,
+  apiList: (onlyFavorite: boolean) => ["apis", String(onlyFavorite)]
 } as const;

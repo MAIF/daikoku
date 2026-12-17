@@ -426,6 +426,10 @@ object CommonServices {
         getFiltervalue[String](filter, "research")
       val subscribeOnly =
         getFiltervalue[Boolean](filter, "subscribedOnly")
+      val onlyFavorite =
+        getFiltervalue[Boolean](filter, "onlyFavorite")
+
+      AppLogger.warn(s"onlyFavorite $onlyFavorite")
 
       /*
        * $1 : userID
@@ -438,6 +442,7 @@ object CommonServices {
        * $8: offset
        * $$9: apiGroupId
        * $$10: categories
+       * $$11: onlyFavorite
        * */
 //TODO: Get keys and status
       val query =
@@ -484,20 +489,23 @@ object CommonServices {
           |                             ),
           |     total_apis as (select count(1) as total_count
           |                    FROM base_apis),
+          |     favorite_filtered_apis as (SELECT a.*
+          |                                FROM base_apis a LEFT JOIN me on true
+          |                                WHERE NOT $$11::boolean OR me.content -> 'starredApis' @> jsonb_build_array(a._id)),
           |     visible_apis_no_team as (select a._id, a.content
-          |                      FROM base_apis a LEFT JOIN me on true
+          |                      FROM favorite_filtered_apis a LEFT JOIN me on true
           |                      WHERE (a.content ->> 'name' ~* COALESCE(NULLIF($$3, ''), '.*')) AND
           |                            CASE WHEN array_length($$5::text[], 1) IS NULL THEN true ELSE a.content -> 'tags' ?| $$5::text[] END AND
           |                            CASE WHEN array_length($$10::text[], 1) IS NULL THEN true ELSE a.content -> 'categories' ?| $$10::text[] END AND
           |                            (NOT $$6 OR EXISTS (SELECT 1 FROM api_subscriptions s WHERE s.content ->> 'api' = a._id AND s.content ->> 'team' = ANY (SELECT t.content ->> '_id' FROM my_teams t)))),
           |     visible_apis_no_tag as (select a._id, a.content
-          |                      FROM base_apis a LEFT JOIN me on true
+          |                      FROM favorite_filtered_apis a LEFT JOIN me on true
           |                      WHERE (a.content ->> 'name' ~* COALESCE(NULLIF($$3, ''), '.*')) AND
           |                            CASE WHEN array_length($$4::text[], 1) IS NULL THEN true ELSE a.content ->> 'team' = ANY ($$4::text[]) END AND
           |                            CASE WHEN array_length($$10::text[], 1) IS NULL THEN true ELSE a.content -> 'categories' ?| $$10::text[] END AND
           |                            (NOT $$6 OR EXISTS (SELECT 1 FROM api_subscriptions s WHERE s.content ->> 'api' = a._id AND s.content ->> 'team' = ANY (SELECT t.content ->> '_id' FROM my_teams t)))),
           |     visible_apis_no_category as (select a._id, a.content
-          |                      FROM base_apis a LEFT JOIN me on true
+          |                      FROM favorite_filtered_apis a LEFT JOIN me on true
           |                      WHERE (a.content ->> 'name' ~* COALESCE(NULLIF($$3, ''), '.*')) AND
           |                            CASE WHEN array_length($$4::text[], 1) IS NULL THEN true ELSE a.content ->> 'team' = ANY ($$4::text[]) END AND
           |                            CASE WHEN array_length($$5::text[], 1) IS NULL THEN true ELSE a.content -> 'tags' ?| $$5::text[] END AND
@@ -507,7 +515,7 @@ object CommonServices {
           |                             count(1) over ()                                                          as total_filtered,
           |                             (me.content -> 'starredApis' @> jsonb_build_array(a._id))                 as is_starred,
           |                             (a.content ->> 'team' = ANY (select t.content ->> '_id' from my_teams t)) as is_my_team
-          |                      FROM base_apis a
+          |                      FROM favorite_filtered_apis a
           |                               LEFT JOIN me on true
           |                      WHERE (
           |                                (a.content ->> 'name' ~* COALESCE(NULLIF($$3, ''), '.*')) AND
@@ -540,15 +548,15 @@ object CommonServices {
           |                            FROM visible_apis_no_team va
           |                                     JOIN teams t ON t._id = va.content ->> 'team'
           |                            GROUP BY t.content ),
-          |     all_tags as (SELECT DISTINCT tag, count(DISTINCT base_apis._id) as total
+          |     all_tags as (SELECT DISTINCT tag, count(DISTINCT favorite_filtered_apis._id) as total
           |                  FROM visible_apis_no_tag va,
           |                       jsonb_array_elements_text(va.content -> 'tags') as tag
-          |                           left outer join base_apis on base_apis.content -> 'tags' ? tag
+          |                           left outer join favorite_filtered_apis on favorite_filtered_apis.content -> 'tags' ? tag
           |                  group by tag),
-          |     all_categories as (SELECT DISTINCT category, count(DISTINCT base_apis._id) as total
+          |     all_categories as (SELECT DISTINCT category, count(DISTINCT favorite_filtered_apis._id) as total
           |                       FROM visible_apis_no_category va,
           |                            jsonb_array_elements_text(va.content -> 'categories') as category
-          |                                left outer join base_apis on base_apis.content -> 'categories' ? category
+          |                                left outer join favorite_filtered_apis on favorite_filtered_apis.content -> 'categories' ? category
           |                       group by category),
           |    filtered_demands as ( SELECT apis._id as api, jsonb_agg(d.content) as demands
           |                       FROM subscription_demands d
@@ -669,7 +677,8 @@ object CommonServices {
                   java.lang.Integer.valueOf(limit),
                   java.lang.Integer.valueOf(offset),
                   apiGroupId.orNull,
-                  categories.orNull
+                  categories.orNull,
+                  java.lang.Boolean.valueOf(onlyFavorite.getOrElse(false))
                 )
               ),
             "just la query sql"

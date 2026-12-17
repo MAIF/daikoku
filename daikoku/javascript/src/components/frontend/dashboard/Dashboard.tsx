@@ -1,15 +1,15 @@
-import {useQuery} from "@tanstack/react-query"
-import {useContext, useState} from "react"
-import {useNavigate} from "react-router-dom"
+import { useQuery } from "@tanstack/react-query"
+import { useContext, useState } from "react"
+import { useNavigate } from "react-router-dom"
 
 
-import {I18nContext} from "../../../contexts"
-import {GlobalContext} from "../../../contexts/globalContext"
+import { I18nContext } from "../../../contexts"
+import { GlobalContext } from "../../../contexts/globalContext"
 import * as Services from '../../../services'
-import {isError} from "../../../types"
-import {ApiList} from "./ApiList"
-import {manage, api as API, CanIDoAction} from "../../utils/permissions"
-import {CreateApiSideSheet} from "../apiEditor/sheets/CreateApiSideSheet"
+import { isError } from "../../../types"
+import { ApiList } from "./ApiList"
+import { manage, api as API, CanIDoAction } from "../../utils/permissions"
+import { CreateApiSideSheet } from "../apiEditor/sheets/CreateApiSideSheet"
 import { Plus } from "lucide-react"
 
 type NewHomeProps = {
@@ -34,8 +34,8 @@ export type TDashboardData = {
 }
 
 export const Dashboard = (_: NewHomeProps) => {
-  const {tenant, connectedUser, unreadNotificationsCount, apiCreationPermitted} = useContext(GlobalContext)
-  const {translate} = useContext(I18nContext)
+  const { tenant, connectedUser, unreadNotificationsCount, apiCreationPermitted } = useContext(GlobalContext)
+  const { translate } = useContext(I18nContext)
   const navigate = useNavigate()
 
   const [creating, setCreating] = useState(false)
@@ -55,7 +55,7 @@ export const Dashboard = (_: NewHomeProps) => {
   const canCreateApi = !connectedUser.isGuest && creationTeams.length > 0
 
   return (
-    <main className='flex-grow-1 d-flex flex-column gap-3 main' role="main">
+    <main className='flex-grow-1 d-flex flex-column main' role="main">
       <section className="">
         <div className="organisation__header d-flex flex-row justify-content-between align-items-start">
           <h1 className="jumbotron-heading fw-bold">

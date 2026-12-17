@@ -11,18 +11,21 @@ import * as Services from '../../../services'
 import { IApiAuthoWithCount, IApiWithAuthorization, TOption } from "../../../types"
 import { isError } from "../../../types/api"
 import { DynamicTable, FetchData, FetchResult, FilterDef, type DynamicTableFeatures } from "../../inputs/DynamicTable"
-import { ActionWithTeamSelector } from "../../utils"
+import { ActionWithTeamSelector, TabItem, Tabs } from "../../utils"
 import { arrayStringToTOps } from "../../utils/function"
 import { Spinner } from "../../utils/Spinner"
 import StarsButton from "../api/StarsButton"
 import { SimpleTeamSelector } from "../api/SimpleTeamSelector"
 import { eligibleBatchTeams } from "../../utils/teams"
+import { QUERY_KEYS } from "../../../constants/queryKeys"
 
 // ─── Types ───────────────────────────────────────────────────────────────────
 
 type ApiListProps = {
   apiGroupId?: string
 }
+
+type DashboardView = 'all' | 'fav' | 'help'
 
 // ─── Component ───────────────────────────────────────────────────────────────
 
@@ -56,6 +59,8 @@ export const ApiList = (props: ApiListProps) => {
   // producers and tags are populated as a side-effect of fetchData
   const [producers, setProducers] = useState<Array<TOption>>([])
   const [tags, setTags] = useState<Array<string>>([])
+
+  const [tab, setTab] = useState<DashboardView>('all')
 
   const askForApiAccess = (apiWithAuth: IApiWithAuthorization, teams: string[]) =>
     Services.askForApiAccess(teams, apiWithAuth.api._id).then(() => {
@@ -248,7 +253,7 @@ export const ApiList = (props: ApiListProps) => {
   const fetchData: FetchData<IApiWithAuthorization> = ({ limit, offset, filters, sorting }) =>
     customGraphQLClient
       .request<{ visibleApis: IApiAuthoWithCount }>(Services.graphql.myVisibleApis, {
-        filterTable: JSON.stringify(filters),
+        filterTable: JSON.stringify([...filters, { id: 'onlyFavorite', value: tab === 'fav' }]),
         sortingTable: JSON.stringify(sorting),
         groupId: props.apiGroupId,
         limit,
@@ -311,60 +316,77 @@ export const ApiList = (props: ApiListProps) => {
 
   const myTeams = myTeamsRequest.data
 
+  const tabs: Array<TabItem<DashboardView>> = [
+    { id: 'all', label: translate('Toutes les apis') },
+    { id: 'fav', label: translate('Favoris') },
+    // { id: 'help', label: translate('Help'), count: 1 },
+  ]
+
+  const queryKey = QUERY_KEYS.apiList(tab === 'fav')
+
   return (
-    <DynamicTable<IApiWithAuthorization>
-      queryKey={['apis']}
-      columns={columns}
-      fetchData={fetchData}
-      filters={filters}
-      pageSize={pageSize}
-      getRowId={row => row.api._id}
-      getRowAriaLabel={row => row.api.name}
-      getRowSelectionAriaLabel={row => translate({
-        key: 'table.select.row.label',
-        replacements: [row.api.name],
-      })}
-      countLabelKey="API"
-      enableRowSelection={!connectedUser.isGuest}
-      persistSelectionAcrossPages
-      rowSelection={rowSelection}
-      setRowSelection={setRowSelection}
-      initialSelectedRows={selectedApis}
-      onSelectionChange={(apis) => queryClient.setQueryData(selectionQueryKey, apis)}
-      isRowSelectable={(row) =>
-        ['published', 'deprecated'].includes(row.api.state) &&
-        row.api.possibleUsagePlans.length > 0 &&
-        eligibleBatchTeams(myTeams, [row], tenant.subscriptionSecurity).length > 0
-      }
-      bulkActions={[
-        {
-          label: translate('subscription.batch.select.apis.action'),
-          resetSelectionOnSuccess: false,
-          onClick: async (selectedApis) => {
-            const teams = eligibleBatchTeams(myTeams, selectedApis, tenant.subscriptionSecurity);
-            openCustomModal({
-              title: translate('team.selection.title'),
-              content: (
-                teams.length === 0 ? (
-                  <p>{translate('subscription.batch.no.available.team')}</p>
-                ) : (
-                  <SimpleTeamSelector
-                    teams={teams.map((team) => ({ team, disabledFor: [] }))}
-                    showApiKeySelectModal={(teamId) => {
-                      const team = teams.find((candidate) => candidate._id === teamId);
-                      if (!team) return;
-                      close();
-                      navigate('/apis/subscriptions/keyrings', {
-                        state: { apis: selectedApis, team, selectionQueryKey },
-                      });
-                    }}
-                  />
-                )
-              ),
-            })
+    <>
+      <Tabs
+        idPrefix="api-editor"
+        label={"test"}
+        tabs={tabs}
+        activeTab={tab}
+        onChange={t => setTab(t)}
+      />
+      <DynamicTable<IApiWithAuthorization>
+        queryKey={queryKey}
+        columns={columns}
+        fetchData={fetchData}
+        filters={filters}
+        pageSize={pageSize}
+        getRowId={row => row.api._id}
+        getRowAriaLabel={row => row.api.name}
+        getRowSelectionAriaLabel={row => translate({
+          key: 'table.select.row.label',
+          replacements: [row.api.name],
+        })}
+        countLabelKey="API"
+        enableRowSelection={!connectedUser.isGuest}
+        persistSelectionAcrossPages
+        rowSelection={rowSelection}
+        setRowSelection={setRowSelection}
+        initialSelectedRows={selectedApis}
+        onSelectionChange={(apis) => queryClient.setQueryData(selectionQueryKey, apis)}
+        isRowSelectable={(row) =>
+          ['published', 'deprecated'].includes(row.api.state) &&
+          row.api.possibleUsagePlans.length > 0 &&
+          eligibleBatchTeams(myTeams, [row], tenant.subscriptionSecurity).length > 0
+        }
+        bulkActions={[
+          {
+            label: translate('subscription.batch.select.apis.action'),
+            resetSelectionOnSuccess: false,
+            onClick: async (selectedApis) => {
+              const teams = eligibleBatchTeams(myTeams, selectedApis, tenant.subscriptionSecurity);
+              openCustomModal({
+                title: translate('team.selection.title'),
+                content: (
+                  teams.length === 0 ? (
+                    <p>{translate('subscription.batch.no.available.team')}</p>
+                  ) : (
+                    <SimpleTeamSelector
+                      teams={teams.map((team) => ({ team, disabledFor: [] }))}
+                      showApiKeySelectModal={(teamId) => {
+                        const team = teams.find((candidate) => candidate._id === teamId);
+                        if (!team) return;
+                        close();
+                        navigate('/apis/subscriptions/keyrings', {
+                          state: { apis: selectedApis, team, selectionQueryKey },
+                        });
+                      }}
+                    />
+                  )
+                ),
+              })
+            },
           },
-        },
-      ]}
-    />
+        ]}
+      />
+    </>
   )
 }

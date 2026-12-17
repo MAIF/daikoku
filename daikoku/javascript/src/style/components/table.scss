@@ -16,7 +16,7 @@ $cell-border-color: color-mix(in srgb, variables.$level2_bg-color 95%, #000);
 
   background: variables.$level2_bg-color;
   border-radius: 10px;
-  padding: 20px;
+  padding: 16px;
 
   &.--small .table-row:not(.select-all-row) > div {
     padding-top: .375rem;
@@ -79,6 +79,7 @@ $cell-border-color: color-mix(in srgb, variables.$level2_bg-color 95%, #000);
     gap: .5rem;
     min-width: 0;
     padding-left: 1rem;
+    margin-left: 1rem;
   }
 
   .rounded-circle-deprecated {
