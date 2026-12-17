@@ -410,6 +410,7 @@ export function DynamicTable<T extends RowData>({
       return [
         {
           id: '__dynamic_table_selection__',
+          meta: { className: 'dynamic-table__selection-cell' },
           cell: ({ row }) => {
             if (hideUnselectableCheckboxes && !row.getCanSelect()) return null;
             const label = getRowSelectionAriaLabel?.(row.original) ?? translate({
@@ -422,6 +423,7 @@ export function DynamicTable<T extends RowData>({
                 checked={row.getIsSelected() || (selectAll && row.getCanSelect())}
                 disabled={!row.getCanSelect()}
                 onChange={row.getToggleSelectedHandler()}
+                variant='small'
               />
             );
           },
@@ -733,8 +735,9 @@ export function DynamicTable<T extends RowData>({
     if (!selectionEnabled) return null;
     return (
       <div className={classNames('select-all-row table-row table-header', { '--selecting': someSelected })}>
-        <label className="notification-table-header">
+        <label className="notification-table-header dynamic-table__selection-cell">
           <Checkbox
+            variant='small'
             aria-label={translate('SelectAll')}
             checked={table.getIsAllPageRowsSelected()}
             onChange={() => {
@@ -744,53 +747,54 @@ export function DynamicTable<T extends RowData>({
           />
         </label>
         {someSelected && (
-          <span>
-            {translate({
-              key: 'table.rows.selected.count.label',
-              plural: (selectAll ? totalSelectable : actionSelectedRows.length) > 1,
-              replacements: [
-                selectAll
-                  ? `${totalSelectable}`
-                  : `${actionSelectedRows.length}`,
-              ],
-            })}
-          </span>
-        )}
-        {someSelected &&
-          bulkActions.map((action, i) => (
-            <button
-              key={i}
-              className="btn --secondary --small ms-2"
-              onClick={() => handleBulkAction(action)}
-            >
-              {action.label}
-            </button>
-          ))}
-        {persistSelectionAcrossPages && someSelected && (
-          <button
-            type="button"
-            className="btn --secondary --small ms-2"
-            onClick={() => {
-              setRowSelection({});
-              setSelectAll(false);
-            }}
-          >
-            {translate('table.selection.clear.label')}
-          </button>
-        )}
-        {bulkActions.length > 0 && !persistSelectionAcrossPages && !selectAll &&
-          table.getIsAllPageRowsSelected() &&
-          table.getSelectedRowModel().rows.length < totalSelectable && (
-            <button
-              className="btn --secondary --small ms-3"
-              onClick={() => setSelectAll(true)}
-            >
+          <div className="dynamic-table__bulk-actions">
+            <span>
               {translate({
-                key: 'table.select.all.label',
-                replacements: [totalSelectable.toLocaleString()],
+                key: 'table.rows.selected.count.label',
+                plural: (selectAll ? totalSelectable : actionSelectedRows.length) > 1,
+                replacements: [
+                  selectAll
+                    ? `${totalSelectable}`
+                    : `${actionSelectedRows.length}`,
+                ],
               })}
-            </button>
-          )}
+            </span>
+            {bulkActions.map((action, i) => (
+              <button
+                key={i}
+                className="btn --secondary --small ms-2"
+                onClick={() => handleBulkAction(action)}
+              >
+                {action.label}
+              </button>
+            ))}
+            {persistSelectionAcrossPages && (
+              <button
+                type="button"
+                className="btn --secondary --small ms-2"
+                onClick={() => {
+                  setRowSelection({});
+                  setSelectAll(false);
+                }}
+              >
+                {translate('table.selection.clear.label')}
+              </button>
+            )}
+            {bulkActions.length > 0 && !persistSelectionAcrossPages && !selectAll &&
+              table.getIsAllPageRowsSelected() &&
+              table.getSelectedRowModel().rows.length < totalSelectable && (
+                <button
+                  className="btn --secondary --small ms-3"
+                  onClick={() => setSelectAll(true)}
+                >
+                  {translate({
+                    key: 'table.select.all.label',
+                    replacements: [totalSelectable.toLocaleString()],
+                  })}
+                </button>
+              )}
+          </div>
+        )}
         {!someSelected && renderColumnHeaders(true)}
       </div>
     );
@@ -847,7 +851,7 @@ export function DynamicTable<T extends RowData>({
 
   const gridTemplateColumns = visibleColumns
     .map(c => c.id === '__dynamic_table_selection__'
-      ? '2rem'
+      ? '3rem'
       : `minmax(0, ${c.columnDef.meta?.size ?? 1}fr)`)
     .join(' ');
 

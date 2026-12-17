@@ -18,8 +18,9 @@ $cell-border-color: color-mix(in srgb, variables.$level2_bg-color 95%, #000);
   border-radius: 10px;
   padding: 20px;
 
-  &.--small .table-row:not(.select-all-row) {
-    padding: .375rem 1rem;
+  &.--small .table-row:not(.select-all-row) > div {
+    padding-top: .375rem;
+    padding-bottom: .375rem;
   }
 }
 
@@ -52,9 +53,8 @@ $cell-border-color: color-mix(in srgb, variables.$level2_bg-color 95%, #000);
   }
   .select-all-row {
     background-color: variables.$level3_bg-color;
-    padding: 1rem 1rem !important;
     font-size: 1rem !important;
-    height: 3rem;
+    min-height: 3rem;
     border-radius: 10px 10px 0 0;
 
     // In selection mode the row holds the checkbox, the count label and the
@@ -63,8 +63,22 @@ $cell-border-color: color-mix(in srgb, variables.$level2_bg-color 95%, #000);
     &.--selecting {
       display: flex;
       align-items: center;
-      gap: .5rem;
+      gap: 0;
     }
+
+    > div:not(.dynamic-table__selection-cell) {
+      padding-top: .5rem;
+      padding-bottom: .5rem;
+    }
+  }
+
+  .dynamic-table__bulk-actions {
+    display: flex;
+    align-items: center;
+    flex-wrap: wrap;
+    gap: .5rem;
+    min-width: 0;
+    padding-left: 1rem;
   }
 
   .rounded-circle-deprecated {
@@ -136,10 +150,40 @@ $cell-border-color: color-mix(in srgb, variables.$level2_bg-color 95%, #000);
     display: grid;
     grid-template-columns: var(--dt-cols);
     gap: 1rem;
-    padding: .875rem 1rem;
+    padding: 0;
     align-items: center;
     font-size: 0.875rem;
     border-bottom: 1px solid color-mix(in srgb, variables.$level3_bg-color 50%, #000);
+
+    > div,
+    > label {
+      min-width: 0;
+      padding: .875rem 0;
+
+      &:first-child {
+        padding-left: 1rem;
+      }
+
+      &:last-child {
+        padding-right: 1rem;
+      }
+    }
+
+    > .dynamic-table__selection-cell {
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      align-self: stretch;
+      width: 3rem;
+      flex-shrink: 0;
+      padding-left: 1rem;
+      padding-right: 1rem;
+      margin: 0;
+      background-color: variables.$level1_bg-color;
+      border-top-left-radius: inherit;
+      border-bottom-left-radius: inherit;
+      border-right: 1px solid color-mix(in srgb, variables.$level3_bg-color 50%, #000);
+    }
 
     &:not(.select-all-row):last-of-type {
       border-radius: 0 0 10px 10px;
@@ -272,7 +316,7 @@ $cell-border-color: color-mix(in srgb, variables.$level2_bg-color 95%, #000);
 // each one shows its column title, taken from `data-label`.
 @container dynamic-table (max-width: 45rem) {
   .dynamic-table__data {
-    .table-header.table-row > div {
+    .table-header.table-row > div:not(.dynamic-table__bulk-actions) {
       display: none;
     }
 
@@ -286,7 +330,24 @@ $cell-border-color: color-mix(in srgb, variables.$level2_bg-color 95%, #000);
 
     .table-row:not(.select-all-row) {
       grid-template-columns: minmax(0, 1fr);
-      gap: .375rem;
+      gap: 0;
+
+      > div {
+        padding: .1875rem 1rem;
+
+        &:first-child {
+          padding-top: .875rem;
+        }
+
+        &:last-child {
+          padding-bottom: .875rem;
+        }
+      }
+
+      > .dynamic-table__selection-cell {
+        width: auto;
+        justify-content: flex-start;
+      }
 
       > div[data-label] {
         display: flex;
@@ -341,19 +402,19 @@ $cell-border-color: color-mix(in srgb, variables.$level2_bg-color 95%, #000);
     min-height: 38px;
   }
 
-  .daikoku-select__value-container {
+  .daikoku-select__value-container--has-value {
     height: 28px;
     margin: 4px;
     padding: 0 8px;
     border-radius: 4px;
     background-color: variables.$primary-color;
     color: variables.$neutral-color-000;
-  }
 
-  .daikoku-select__input-container {
-    margin: 0;
-    padding: 0;
-    color: variables.$neutral-color-000;
+    .daikoku-select__input-container {
+      margin: 0;
+      padding: 0;
+      color: variables.$neutral-color-000;
+    }
   }
 
   .btn-remove-option {
