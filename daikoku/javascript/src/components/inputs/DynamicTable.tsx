@@ -419,6 +419,7 @@ export function DynamicTable<T extends RowData>({
             });
             return (
               <Checkbox
+                data-table-row-selection
                 aria-label={label}
                 checked={row.getIsSelected() || (selectAll && row.getCanSelect())}
                 disabled={!row.getCanSelect()}
@@ -535,7 +536,7 @@ export function DynamicTable<T extends RowData>({
   const renderFilterToolbar = () => {
     if (!filters.length) return null;
     return (
-      <div className="d-flex flex-row gap-3 justify-content-start align-items-center flex-wrap">
+      <div data-table-filters className="d-flex flex-row gap-3 justify-content-start align-items-center flex-wrap">
         {filters.map(f => {
           if (f.type === 'multiselect') {
             const getCount = (v: string): number | undefined => {

@@ -315,6 +315,17 @@ unrecognized | [none specified](none specified) | tyrex # tyrex # 1.0.1 | <notex
 
 | License type                    | Name                                    | Installed version | Link                                                                                   |
 | :------------------------------ | :-------------------------------------- | :---------------- | :------------------------------------------------------------------------------------- |
+| MIT                             | @fastify/deepmerge                      | 3.2.4             | https://github.com/fastify/deepmerge                                                    |
+| MIT                             | @floating-ui/react-dom                  | 2.1.9             | https://github.com/floating-ui/floating-ui                                              |
+| MIT                             | @gilbarbara/deep-equal                   | 0.4.1             | https://github.com/gilbarbara/deep-equal                                                 |
+| MIT                             | @gilbarbara/hooks                        | 0.11.0            | https://github.com/gilbarbara/hooks                                                      |
+| MIT                             | @gilbarbara/types                        | 0.2.2             | https://github.com/gilbarbara/types                                                      |
+| MIT                             | is-lite                                 | 2.0.0             | https://github.com/gilbarbara/is-lite                                                    |
+| MIT                             | react-innertext                         | 1.1.5             | https://github.com/CharlesStover/react-innertext                                        |
+| MIT                             | react-joyride                           | 3.2.0             | https://github.com/gilbarbara/react-joyride                                              |
+| MIT                             | scroll                                  | 3.0.1             | https://github.com/michaelrhodes/scroll                                                 |
+| ISC                             | scrollparent                            | 2.1.0             | https://github.com/olahol/scrollparent.js                                               |
+| (MIT OR CC0-1.0)                 | type-fest                               | 4.41.0            | https://github.com/sindresorhus/type-fest                                                |
 | MIT                             | @apollo/client                          | 3.8.6             | git+https://github.com/apollographql/apollo-client.git                                 |
 | MIT                             | @dnd-kit/core                           | 6.0.8             | git+https://github.com/clauderic/dnd-kit.git                                           |
 | MIT                             | @dnd-kit/sortable                       | 7.0.2             | git+https://github.com/clauderic/dnd-kit.git                                           |

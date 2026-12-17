@@ -1,7 +1,8 @@
 import { skipToken, useQuery, useQueryClient } from "@tanstack/react-query"
 import { createColumnHelper, RowSelectionState } from "@tanstack/react-table"
 import { MessageCircleMore, MoreVertical } from "lucide-react"
-import { useContext, useMemo, useState } from "react"
+import { useContext, useEffect, useMemo, useRef, useState } from "react"
+import { Joyride, STATUS, type Step } from "react-joyride"
 import { Link, useNavigate } from "react-router-dom"
 import { toast } from "sonner"
 
@@ -61,6 +62,51 @@ export const ApiList = (props: ApiListProps) => {
   const [tags, setTags] = useState<Array<string>>([])
 
   const [tab, setTab] = useState<DashboardView>('all')
+  const [catalogTab, setCatalogTab] = useState<Exclude<DashboardView, 'help'>>('all')
+  const [tourSteps, setTourSteps] = useState<Step[]>([])
+  const catalogPanel = useRef<HTMLDivElement>(null)
+  const catalogTabs = useRef<HTMLDivElement>(null)
+  const tourRunning = tourSteps.length > 0
+
+  const endTour = () => {
+    setTourSteps([])
+    catalogPanel.current?.focus()
+  }
+
+  useEffect(() => {
+    if (!tourRunning) return
+    const onKeyDown = (event: KeyboardEvent) => {
+      if (event.key === 'Escape') endTour()
+    }
+    window.addEventListener('keydown', onKeyDown)
+    return () => window.removeEventListener('keydown', onKeyDown)
+  }, [tourRunning])
+
+  const startTour = () => {
+    const steps: Step[] = [{
+      target: () => catalogTabs.current?.querySelector<HTMLElement>('[role="tablist"]') ?? null,
+      title: translate('dashboard.tour.tabs.title'),
+      content: translate('dashboard.tour.tabs.description'),
+    }, {
+      target: () => catalogPanel.current?.querySelector<HTMLElement>('[data-table-filters]') ?? null,
+      title: translate('dashboard.help.filters.title'),
+      content: translate(connectedUser.isGuest
+        ? 'dashboard.tour.filters.guest'
+        : 'dashboard.tour.filters.signed-in'),
+    }]
+    if (!connectedUser.isGuest) {
+      steps.push({
+        target: () => catalogPanel.current?.querySelector<HTMLElement>(
+          '[data-table-row-selection]:enabled'
+        ) ?? null,
+        title: translate('dashboard.help.batch.title'),
+        content: translate('dashboard.help.batch.select'),
+        placement: 'right',
+      })
+    }
+    setTab(catalogTab)
+    setTourSteps(steps)
+  }
 
   const askForApiAccess = (apiWithAuth: IApiWithAuthorization, teams: string[]) =>
     Services.askForApiAccess(teams, apiWithAuth.api._id).then(() => {
@@ -253,7 +299,7 @@ export const ApiList = (props: ApiListProps) => {
   const fetchData: FetchData<IApiWithAuthorization> = ({ limit, offset, filters, sorting }) =>
     customGraphQLClient
       .request<{ visibleApis: IApiAuthoWithCount }>(Services.graphql.myVisibleApis, {
-        filterTable: JSON.stringify([...filters, { id: 'onlyFavorite', value: tab === 'fav' }]),
+        filterTable: JSON.stringify([...filters, { id: 'onlyFavorite', value: catalogTab === 'fav' }]),
         sortingTable: JSON.stringify(sorting),
         groupId: props.apiGroupId,
         limit,
@@ -317,76 +363,121 @@ export const ApiList = (props: ApiListProps) => {
   const myTeams = myTeamsRequest.data
 
   const tabs: Array<TabItem<DashboardView>> = [
-    { id: 'all', label: translate('Toutes les apis') },
-    { id: 'fav', label: translate('Favoris') },
-    // { id: 'help', label: translate('Help'), count: 1 },
+    { id: 'all', label: translate('dashboard.tab.all.label') },
+    { id: 'fav', label: translate('dashboard.tab.favorite.label') },
+    { id: 'help', label: translate('dashboard.tab.help.label') },
   ]
 
-  const queryKey = QUERY_KEYS.apiList(tab === 'fav')
+  const queryKey = QUERY_KEYS.apiList(catalogTab === 'fav')
 
   return (
     <>
-      <Tabs
-        idPrefix="api-editor"
-        label={"test"}
-        tabs={tabs}
-        activeTab={tab}
-        onChange={t => setTab(t)}
-      />
-      <DynamicTable<IApiWithAuthorization>
-        queryKey={queryKey}
-        columns={columns}
-        fetchData={fetchData}
-        filters={filters}
-        pageSize={pageSize}
-        getRowId={row => row.api._id}
-        getRowAriaLabel={row => row.api.name}
-        getRowSelectionAriaLabel={row => translate({
-          key: 'table.select.row.label',
-          replacements: [row.api.name],
-        })}
-        countLabelKey="API"
-        enableRowSelection={!connectedUser.isGuest}
-        persistSelectionAcrossPages
-        rowSelection={rowSelection}
-        setRowSelection={setRowSelection}
-        initialSelectedRows={selectedApis}
-        onSelectionChange={(apis) => queryClient.setQueryData(selectionQueryKey, apis)}
-        isRowSelectable={(row) =>
-          ['published', 'deprecated'].includes(row.api.state) &&
-          row.api.possibleUsagePlans.length > 0 &&
-          eligibleBatchTeams(myTeams, [row], tenant.subscriptionSecurity).length > 0
-        }
-        bulkActions={[
-          {
-            label: translate('subscription.batch.select.apis.action'),
-            resetSelectionOnSuccess: false,
-            onClick: async (selectedApis) => {
-              const teams = eligibleBatchTeams(myTeams, selectedApis, tenant.subscriptionSecurity);
-              openCustomModal({
-                title: translate('team.selection.title'),
-                content: (
-                  teams.length === 0 ? (
-                    <p>{translate('subscription.batch.no.available.team')}</p>
-                  ) : (
-                    <SimpleTeamSelector
-                      teams={teams.map((team) => ({ team, disabledFor: [] }))}
-                      showApiKeySelectModal={(teamId) => {
-                        const team = teams.find((candidate) => candidate._id === teamId);
-                        if (!team) return;
-                        close();
-                        navigate('/apis/subscriptions/keyrings', {
-                          state: { apis: selectedApis, team, selectionQueryKey },
-                        });
-                      }}
-                    />
-                  )
-                ),
-              })
+      {tourRunning && (
+        <Joyride
+          run
+          continuous
+          scrollToFirstStep
+          steps={tourSteps}
+          locale={{
+            back: translate('Back'),
+            close: translate('Close'),
+            last: translate('dashboard.tour.finish'),
+            next: translate('Next'),
+          }}
+          options={{
+            skipBeacon: true,
+            blockTargetInteraction: true,
+            closeButtonAction: 'skip',
+            dismissKeyAction: false,
+            overlayClickAction: false,
+            primaryColor: 'var(--primary-color, var(--primitive-primary-600, #29438d))',
+            zIndex: 1050,
+          }}
+          onEvent={({ status }) => {
+            if (status === STATUS.FINISHED || status === STATUS.SKIPPED) endTour()
+          }}
+        />
+      )}
+      <div ref={catalogTabs} className="api-catalog-tabs">
+        <Tabs
+          idPrefix="api-editor"
+          label={translate('dashboard.api.list.title')}
+          tabs={tabs}
+          activeTab={tab}
+          onChange={t => {
+            setTourSteps([])
+            setTab(t)
+            if (t !== 'help') setCatalogTab(t)
+          }}
+        />
+        {tab === 'help' && (
+          <button type="button" className="btn --primary" onClick={startTour}>
+            {translate('dashboard.tour.start')}
+          </button>
+        )}
+      </div>
+      <div
+        ref={catalogPanel}
+        tabIndex={-1}
+        role="tabpanel"
+        id={`api-editor-panel-${tab}`}
+        aria-labelledby={`api-editor-tab-${tab}`}
+      >
+        <DynamicTable<IApiWithAuthorization>
+          queryKey={queryKey}
+          columns={columns}
+          fetchData={fetchData}
+          filters={filters}
+          pageSize={pageSize}
+          getRowId={row => row.api._id}
+          getRowAriaLabel={row => row.api.name}
+          getRowSelectionAriaLabel={row => translate({
+            key: 'table.select.row.label',
+            replacements: [row.api.name],
+          })}
+          countLabelKey="API"
+          enableRowSelection={!connectedUser.isGuest}
+          persistSelectionAcrossPages
+          rowSelection={rowSelection}
+          setRowSelection={setRowSelection}
+          initialSelectedRows={selectedApis}
+          onSelectionChange={(apis) => queryClient.setQueryData(selectionQueryKey, apis)}
+          isRowSelectable={(row) =>
+            ['published', 'deprecated'].includes(row.api.state) &&
+            row.api.possibleUsagePlans.length > 0 &&
+            eligibleBatchTeams(myTeams, [row], tenant.subscriptionSecurity).length > 0
+          }
+          bulkActions={[
+            {
+              label: translate('subscription.batch.select.apis.action'),
+              resetSelectionOnSuccess: false,
+              onClick: async (selectedApis) => {
+                const teams = eligibleBatchTeams(myTeams, selectedApis, tenant.subscriptionSecurity);
+                openCustomModal({
+                  title: translate('team.selection.title'),
+                  content: (
+                    teams.length === 0 ? (
+                      <p>{translate('subscription.batch.no.available.team')}</p>
+                    ) : (
+                      <SimpleTeamSelector
+                        teams={teams.map((team) => ({ team, disabledFor: [] }))}
+                        showApiKeySelectModal={(teamId) => {
+                          const team = teams.find((candidate) => candidate._id === teamId);
+                          if (!team) return;
+                          close();
+                          navigate('/apis/subscriptions/keyrings', {
+                            state: { apis: selectedApis, team, selectionQueryKey },
+                          });
+                        }}
+                      />
+                    )
+                  ),
+                })
+              },
             },
-          },
-        ]}
-      />
+          ]}
+        />
+      </div>
     </>
   )
 }

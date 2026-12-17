@@ -29,6 +29,7 @@
   display: flex;
   flex-wrap: wrap;
   margin-left: 16px;
+  width: fit-content;
 
   &.--tabs {
     gap: 4px;
@@ -101,6 +102,21 @@
         outline: 2px solid variables.$primary-color;
         outline-offset: 1px;
       }
+    }
+  }
+}
+
+.api-catalog-tabs {
+  display: flex;
+  justify-content: start;
+  gap: 20px;
+
+  @media (max-width: 767px) {
+    padding-right: 0;
+
+    &__tour {
+      position: static;
+      margin: 0.5rem 0;
     }
   }
 }

@@ -46,6 +46,49 @@ test('Guest user can access to the dashboard', async ({ page }) => {
   await expect(page.locator('.dashboard-tile', { hasText: 'Demandes à valider' })).toBeHidden();
 });
 
+test('Catalog help preserves the current search', async ({ page }) => {
+  await page.goto(ACCUEIL);
+  await loginAs(DWIGHT, page);
+
+  const search = page.getByPlaceholder('Rechercher une API...');
+  await search.fill('API papier');
+  await page.getByRole('tab', { name: 'Aide' }).click();
+
+  await expect(page.getByRole('button', { name: 'Lancer la visite guidée' })).toBeVisible();
+  await expect(search).toBeVisible();
+  await expect(search).toHaveValue('API papier');
+
+  await page.getByRole('tab', { name: 'Toutes les APIs' }).click();
+  await expect(page.getByRole('button', { name: 'Lancer la visite guidée' })).toBeHidden();
+  await expect(search).toHaveValue('API papier');
+
+  await page.getByRole('tab', { name: 'Favoris' }).click();
+  await page.getByRole('tab', { name: 'Aide' }).click();
+  await expect(search).toHaveValue('API papier');
+  await page.getByRole('button', { name: 'Lancer la visite guidée' }).click();
+  await expect(page.getByRole('tab', { name: 'Favoris' })).toHaveAttribute('aria-selected', 'true');
+  await page.keyboard.press('Escape');
+});
+
+test('Catalog tour explains filters and grouped subscription', async ({ page }) => {
+  await page.goto(ACCUEIL);
+  await loginAs(DWIGHT, page);
+
+  await page.getByRole('tab', { name: 'Aide' }).click();
+  await page.getByRole('button', { name: 'Lancer la visite guidée' }).click();
+
+  await expect(page.getByRole('tab', { name: 'Toutes les APIs' })).toHaveAttribute('aria-selected', 'true');
+  const tabs = page.getByRole('alertdialog', { name: 'Toutes les APIs et favoris' });
+  await expect(tabs).toContainText('apparaissent en premier');
+  await tabs.getByRole('button', { name: 'Suivant' }).click();
+  const filters = page.getByRole('alertdialog', { name: 'Trouver une API' });
+  await filters.getByRole('button', { name: 'Suivant' }).click();
+  await expect(page.getByRole('alertdialog', { name: 'Souscrire à plusieurs APIs' })).toBeVisible();
+
+  await page.keyboard.press('Escape');
+  await expect(page.getByRole('alertdialog')).toBeHidden();
+});
+
 test('User non producer can access to the dashboard', async ({ page }) => {
   await page.goto(ACCUEIL);
   await loginAs(DWIGHT, page)
