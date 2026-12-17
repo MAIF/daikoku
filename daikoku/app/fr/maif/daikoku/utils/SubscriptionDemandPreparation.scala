@@ -7,7 +7,8 @@ import play.api.libs.json.JsObject
 object SubscriptionDemandPreparation {
   def fromBatch(
       batch: SubscriptionBatchDemand,
-      itemId: SubscriptionBatchItemId
+      itemId: SubscriptionBatchItemId,
+      tenant: Tenant
   ): Either[AppError, SubscriptionDemand] = {
     for {
       _ <- batch.validateSelection()
@@ -43,15 +44,21 @@ object SubscriptionDemandPreparation {
         keyringCustomName = target._2,
         batch = Some(SubscriptionBatchReference(batch.id, item.id))
       ),
-      item.process
+      item.process,
+      tenant
     )
   }
 
   /** Prepare a new demand only; never rebuild the steps of a progressing demand. */
   def prepare(
       demand: SubscriptionDemand,
-      process: SubscriptionProcess
+      process: SubscriptionProcess,
+      tenant: Tenant
   ): SubscriptionDemand = {
+    val steps = process.templateId
+      .flatMap(id => tenant.subscriptionProcessTemplates.find(_.id == id))
+      .map(_.steps)
+      .getOrElse(process.steps)
     val formKeysToMetadata = process.steps
       .collectFirst { case step: ValidationStep.Form => step }
       .flatMap(_.formKeysToMetadata)
@@ -61,22 +68,21 @@ object SubscriptionDemandPreparation {
     } yield JsObject(motivation.fields.collect {
       case (key, value) if keys.contains(key) => key -> value
     })
-
-    demand.copy(
-      steps = process.steps.map { step =>
-        WorkflowStep(
-          id = WorkflowStepId(IdGenerator.token),
-          state = step match {
-            case _: ValidationStep.Form => WorkflowState.Accepted
-            case _                     => WorkflowState.Waiting
-          },
-          step = step
+      demand.copy(
+        steps = steps.map { step =>
+          WorkflowStep(
+            id = WorkflowStepId(IdGenerator.token),
+            state = step match {
+              case _: ValidationStep.Form => WorkflowState.Accepted
+              case _                     => WorkflowState.Waiting
+            },
+            step = step
+          )
+        },
+        customMetadata = JsonOperationsHelper.mergeOptJson(
+          demand.customMetadata,
+          metadataFromMotivation
         )
-      },
-      customMetadata = JsonOperationsHelper.mergeOptJson(
-        demand.customMetadata,
-        metadataFromMotivation
       )
-    )
   }
 }

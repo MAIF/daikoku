@@ -1161,7 +1161,7 @@ class ApiService(
           }
         )
       materialized <- subscriptionBatchService.materializePendingItems(
-        tenant.id,
+        tenant,
         batchId
       )
       progressed <- runChildren()
@@ -3653,7 +3653,8 @@ class ApiService(
                         customReadOnly = customReadOnly,
                         adminCustomName = adminCustomName
                       ),
-                      plan.subscriptionProcess
+                      plan.subscriptionProcess,
+                      tenant
                     )
                   )
               )
