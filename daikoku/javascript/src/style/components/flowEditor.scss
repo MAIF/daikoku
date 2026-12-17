@@ -42,9 +42,9 @@
 
 .flow-editor .flow-editor__palette,
 .flow-editor__zoom {
-  padding: 0.75rem 0;
+  padding: 0.75rem;
   background: $neutral-color-000;
-  border-bottom: 1px solid $neutral-color;
+  box-shadow: 0 4px 8px 0 color-mix(in srgb, $neutral-color-900 24%, transparent);
   margin-top: 1rem;
   border-radius: 8px;
 }
