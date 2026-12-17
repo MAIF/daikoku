@@ -60,7 +60,7 @@ export const SideSheet = (props: SideSheetProps) => {
                 aria-label={translate('Back')}
                 onClick={props.onBack}
               >
-                <ArrowLeft size={20} />
+                <ArrowLeft />
               </button>
             )}
             <h2 id={titleId} className="side-sheet__title">
@@ -74,7 +74,7 @@ export const SideSheet = (props: SideSheetProps) => {
             aria-label={translate('Close')}
             onClick={requestClose}
           >
-            <X size={20} />
+            <X />
           </button>
         </header>
 

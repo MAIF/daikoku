@@ -252,11 +252,11 @@ export function SubscriptionKeyringProposal({
       )}
       <div className="d-flex justify-content-end mt-3 gap-2">
         <button type="button" className="btn --secondary" onClick={onCancel}>
-          <X size={18} className="me-2" />
+          <X className="me-2" />
           {translate('subscription.workspace.proposal.cancel')}
         </button>
         <button type="button" className="btn --primary" disabled={!canApply} onClick={apply}>
-          <Check size={18} className="me-2" />
+          <Check className="me-2" />
           {translate(`subscription.workspace.${tenant.display}.proposal.apply`)}
         </button>
       </div>

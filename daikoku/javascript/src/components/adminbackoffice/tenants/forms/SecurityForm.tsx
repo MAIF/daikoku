@@ -440,7 +440,7 @@ export const SecurityForm = (props: {
             <button
               className='btn --secondary'
               onClick={() => editAccountProcess()}>
-              <DiagramFlowHorizontal size={16} />{translate("tenant.security.account.creation.process.button.label")}
+              <DiagramFlowHorizontal />{translate("tenant.security.account.creation.process.button.label")}
             </button>
           )}
         </div>
@@ -450,7 +450,7 @@ export const SecurityForm = (props: {
               <button
                 className='btn --secondary'
                 onClick={() => editTeamProcess()}>
-                <DiagramFlowHorizontal size={16} />{translate("tenant.security.team.creation.process.button.label")}
+                <DiagramFlowHorizontal />{translate("tenant.security.team.creation.process.button.label")}
               </button>
             )}
         </div>

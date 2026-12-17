@@ -5,6 +5,7 @@ import { I18nContext } from "../../contexts";
 import { Checkbox } from "../inputs/Checkbox";
 import { clientFetchData, DynamicTable, SwitchButton } from "../inputs";
 import { Callout } from "../utils";
+import { HandMetal } from "lucide-react";
 
 const demoApiStateVariants = {
   published: "--success",
@@ -35,6 +36,15 @@ export const AtomicDesign = () => {
   });
 
   const buttonVariants = ['primary', 'secondary', 'tertiary', 'ghost'] as const;
+  const buttonExamples = [
+    { label: 'design.system.button.default', small: false, icon: false, iconOnly: false, disabled: false },
+    { label: 'design.system.button.small', small: true, icon: false, iconOnly: false, disabled: false },
+    { label: 'design.system.button.with.icon', small: false, icon: true, iconOnly: false, disabled: false },
+    { label: 'design.system.button.small.with.icon', small: true, icon: true, iconOnly: false, disabled: false },
+    { label: 'design.system.button.icon.only', small: false, icon: true, iconOnly: true, disabled: false },
+    { label: 'design.system.button.small.icon.only', small: true, icon: true, iconOnly: true, disabled: false },
+    { label: 'Disabled', small: false, icon: false, iconOnly: false, disabled: true },
+  ];
 
   // Une colonne par couleur, du plus sombre au plus clair (shades existantes dans variables.scss).
   const colorScales: Record<string, string[]> = {
@@ -86,28 +96,26 @@ export const AtomicDesign = () => {
             </div>
 
             <h1 className="mt-3">Buttons</h1>
-            <small className="">hover / focus / pressed : états interactifs (survol, tab, clic)</small>
-            <div className="d-flex gap-2 align-items-center flex-wrap">
-              {buttonVariants.map((variant) => (
-                <button key={variant} className={`btn --${variant}`}>
-                  {variant}
-                </button>
-              ))}
-            </div>
-            <div className="d-flex gap-2 align-items-center flex-wrap mt-2">
-              {buttonVariants.map((variant) => (
-                <button key={variant} className={`btn --${variant} --small`}>
-                  {variant} small
-                </button>
-              ))}
-            </div>
-            <div className="d-flex gap-2 align-items-center flex-wrap mt-2">
-              {buttonVariants.map((variant) => (
-                <button key={variant} className={`btn --${variant}`} disabled>
-                  {variant} disabled
-                </button>
-              ))}
-            </div>
+            <small>{translate('design.system.button.interactive.states')}</small>
+            {buttonExamples.map(({ label, small, icon, iconOnly, disabled }) => (
+              <div key={label} className="mt-2">
+                <strong>{translate(label)}</strong>
+                <div className="d-flex gap-2 align-items-center flex-wrap">
+                  {buttonVariants.map((variant) => (
+                    <button
+                      key={variant}
+                      type="button"
+                      className={`btn --${variant}${small ? ' --small' : ''}${iconOnly ? ' --icon-only' : ''}`}
+                      disabled={disabled}
+                      aria-label={iconOnly ? `${variant} - ${translate(label)}` : undefined}
+                    >
+                      {icon && <HandMetal aria-hidden="true" />}
+                      {!iconOnly && variant}
+                    </button>
+                  ))}
+                </div>
+              </div>
+            ))}
 
 
             <h1 className="mt-3">Pagination</h1>

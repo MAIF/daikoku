@@ -215,7 +215,7 @@ export const ApiList = (props: ApiListProps) => {
                   aria-expanded="false"
                   aria-label={translate('dashboard.more.creation.option.button.label')}
                 >
-                  <MoreVertical size={16} />
+                  <MoreVertical />
                 </button>
                 <div className="dropdown-menu dropdown-menu-end">
                   <ActionWithTeamSelector

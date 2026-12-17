@@ -159,7 +159,7 @@ function WorkspacePlanCard({
           onClick={onRemove}
           aria-label={translate({ key: 'subscription.workspace.unassign', replacements: [label] })}
         >
-          <Undo2 size={16} />
+          <Undo2 />
         </button>
       )}
     </div>
@@ -638,7 +638,7 @@ function KeyringWorkspace({ apis, team, selectionQueryKey, source }: KeyringWork
           disabled={submitting || proposalOpen || unassigned.length === 0 || hasUnavailablePlans}
           onClick={arrange}
         >
-          <WandSparkles size={18} className="me-2" aria-hidden="true" />
+          <WandSparkles className="me-2" aria-hidden="true" />
           {translate(`subscription.workspace.${tenant.display}.proposal.action`)}
         </button>
         {arrangementUndo && folders === arrangementUndo.after && (
@@ -648,7 +648,7 @@ function KeyringWorkspace({ apis, team, selectionQueryKey, source }: KeyringWork
             disabled={submitting}
             onClick={undoArrangement}
           >
-            <Undo2 size={18} className="me-2" />
+            <Undo2 className="me-2" />
             {translate('subscription.workspace.arrangement.undo')}
           </button>
         )}
@@ -773,7 +773,7 @@ function KeyringWorkspace({ apis, team, selectionQueryKey, source }: KeyringWork
                 onClick={addFolder}
                 disabled={submitting}
               >
-                <Plus size={18} className="me-2" />
+                <Plus className="me-2" />
                 {translate('subscription.workspace.create')}
               </button>
               {existingKeyrings.length > 0 && (
@@ -783,7 +783,7 @@ function KeyringWorkspace({ apis, team, selectionQueryKey, source }: KeyringWork
                   onClick={openKeyringImport}
                   disabled={submitting}
                 >
-                  <Import size={18} className="me-2" />
+                  <Import className="me-2" />
                   {translate('subscription.workspace.import.open')}
                 </button>
               )}
@@ -863,7 +863,7 @@ function KeyringWorkspace({ apis, team, selectionQueryKey, source }: KeyringWork
                                   );
                                 }}
                               >
-                                <Trash2 size={16} />
+                                <Trash2 />
                               </button>
                             </div>
                           </span>
@@ -932,7 +932,7 @@ function KeyringWorkspace({ apis, team, selectionQueryKey, source }: KeyringWork
                             );
                           }}
                         >
-                          <Trash2 size={16} />
+                          <Trash2 />
                         </button>
                       </div>
                       {folder.keyring && (

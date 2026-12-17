@@ -228,9 +228,8 @@ export const TeamApiSubscriptions = ({
                 disabled={rowPending}
                 type="button" data-bs-toggle="dropdown" aria-expanded="false"
                 id={`dropdown-${sub._id}`}>
-                {rowPending ? <Loader className="--rotate" size={24} /> : <EllipsisVertical
+                {rowPending ? <Loader className="--rotate" /> : <EllipsisVertical
                   className="cursor-pointer dropdown-menu-button"
-                  style={{ fontSize: '18px' }}
                 />}
               </button>
               <div
@@ -456,7 +455,7 @@ export const TeamApiSubscriptions = ({
             className="btn --secondary"
             onClick={() => setFilters({clientIds: [], metadata: {}, tags: []})}
           >
-            <RefreshCcw size={16} />
+            <RefreshCcw />
             <Translation i18nkey="clear filter">clear filter</Translation>
           </button>
         )}

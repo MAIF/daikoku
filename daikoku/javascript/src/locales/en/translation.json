@@ -1496,6 +1496,14 @@
   "table.selection.clear.label": "Clear selection",
   "design.system.table.selection": "API selection",
   "design.system.table.log.selection": "Log selection",
+
+  "design.system.button.default": "btn",
+  "design.system.button.small": "--small",
+  "design.system.button.with.icon": "btn with icon",
+  "design.system.button.small.with.icon": "--small with icon",
+  "design.system.button.icon.only": "--icon-only",
+  "design.system.button.small.icon.only": "--icon-only --small",
+  "design.system.button.interactive.states": "Hover over, select, and press the buttons to see their interactive states.",
   "notifications.page.table.title": "Notifications",
   "notifications.page.table.read.bulk.action.label": "Mark all as read",
   "notifications.page.table.read.action.label": "Mark as read",
@@ -1674,7 +1682,7 @@
     "p": "Tags"
   },
   "dashboard.filters.all.tags.label": "All tags",
-  "dashboard.create.api.button.label": "Create new API",
+  "dashboard.create.api.button.label": "Create an API",
   "dashboard.more.creation.option.button.label": "More creation options",
   "dashboard.create.apigroup.button.label": "Create new API Group",
   "search.team.placeholder": "Search a team",

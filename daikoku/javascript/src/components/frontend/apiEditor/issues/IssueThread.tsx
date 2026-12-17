@@ -127,13 +127,13 @@ export const IssueThread = (props: IssueThreadProps) => {
         <div className="d-flex gap-2">
           {canEdit && (
             <button type="button" className="btn --secondary --small" onClick={() => setEditing(true)}>
-              <Pencil size={14} />
+              <Pencil />
               {translate('Edit')}
             </button>
           )}
           {props.isOwner && (
             <button type="button" className="btn --secondary --small" onClick={toggleOpen}>
-              {issue.open ? <CircleCheck size={14} /> : <CircleDot size={14} />}
+              {issue.open ? <CircleCheck /> : <CircleDot />}
               {translate(issue.open ? 'issues.actions.close' : 'issues.actions.reopen')}
             </button>
           )}
@@ -215,7 +215,7 @@ const IssueComment = (props: IssueCommentProps) => {
                 aria-label={translate('Edit')}
                 onClick={props.onEdit}
               >
-                <Pencil size={14} />
+                <Pencil />
               </button>
               {props.removable && (
                 <button
@@ -224,7 +224,7 @@ const IssueComment = (props: IssueCommentProps) => {
                   aria-label={translate('Delete')}
                   onClick={props.onRemove}
                 >
-                  <Trash2 size={14} />
+                  <Trash2 />
                 </button>
               )}
             </div>

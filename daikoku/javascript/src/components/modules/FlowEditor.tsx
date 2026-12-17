@@ -269,7 +269,7 @@ export const FlowEditor = <Card extends FlowEditorCard>({
                 setSelectedType(null);
               }}
             >
-              <Trash size={18} aria-hidden="true" />
+              <Trash aria-hidden="true" />
               {translate('flow.editor.step.delete')}
             </button>}
           {definition?.canEdit !== false &&
@@ -282,7 +282,7 @@ export const FlowEditor = <Card extends FlowEditorCard>({
                 else onEdit?.(card);
               }}
             >
-              <Pencil size={18} aria-hidden="true" />
+              <Pencil aria-hidden="true" />
               {translate('flow.editor.step.edit')}
             </button>}
         </footer>
@@ -378,7 +378,7 @@ export const FlowEditor = <Card extends FlowEditorCard>({
             disabled={zoom <= minZoom}
             onClick={() => setZoom(current => Math.max(minZoom, current - zoomStep))}
           >
-            <Minus size={18} aria-hidden="true" />
+            <Minus aria-hidden="true" />
           </button>
           <output aria-live="polite">{zoom}%</output>
           <button
@@ -389,7 +389,7 @@ export const FlowEditor = <Card extends FlowEditorCard>({
             disabled={zoom >= maxZoom}
             onClick={() => setZoom(current => Math.min(maxZoom, current + zoomStep))}
           >
-            <Plus size={18} aria-hidden="true" />
+            <Plus aria-hidden="true" />
           </button>
         </div>
       </div>

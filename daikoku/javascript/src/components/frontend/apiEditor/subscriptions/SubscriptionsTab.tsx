@@ -222,7 +222,7 @@ export const SubscriptionsTab = ({ api, ownerTeam, plans }: SubscriptionsTabProp
             title={translate('Update metadata')}
             onClick={() => updateMetadata(row.original)}
           >
-            <Pencil size={16} />
+            <Pencil />
           </button>
           {api.state !== 'blocked' && (
             <button
@@ -232,7 +232,7 @@ export const SubscriptionsTab = ({ api, ownerTeam, plans }: SubscriptionsTabProp
               title={translate('refresh.secret.label')}
               onClick={() => regenerateSecret(row.original)}
             >
-              <RefreshCcw size={16} />
+              <RefreshCcw />
             </button>
           )}
           <button
@@ -242,7 +242,7 @@ export const SubscriptionsTab = ({ api, ownerTeam, plans }: SubscriptionsTabProp
             title={translate('api.delete.subscription')}
             onClick={() => deleteSubscription(row.original)}
           >
-            <Trash2 size={16} />
+            <Trash2 />
           </button>
         </div>
       ),
@@ -288,12 +288,12 @@ export const SubscriptionsTab = ({ api, ownerTeam, plans }: SubscriptionsTabProp
         toolbar={
           <div className="d-flex gap-2">
             <button type="button" className="btn --tertiary" onClick={() => setFiltersOpen(true)}>
-              <SlidersHorizontal size={16} />
+              <SlidersHorizontal />
               {translate('api.editor.subscriptions.more.filters')}
             </button>
             {hasAdvancedFilters && (
               <button type="button" className="btn --secondary" onClick={() => setAdvancedFilters(NO_ADVANCED_FILTERS)}>
-                <RefreshCcw size={16} />
+                <RefreshCcw />
                 {translate('table.filters.clear.label')}
               </button>
             )}

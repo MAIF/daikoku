@@ -133,7 +133,7 @@ export const NewsTab = (props: NewsTabProps) => {
 
           {isOwner && (
             <button type="button" className="btn --primary" onClick={() => setSheet({})}>
-              <Plus size={16} />
+              <Plus />
               {translate('news.empty.create')}
             </button>
           )}
@@ -151,7 +151,7 @@ export const NewsTab = (props: NewsTabProps) => {
 
             {isOwner && (
               <button type="button" className="btn --tertiary --small" onClick={() => setSheet({})}>
-                <Plus size={14} />
+                <Plus/>
                 {translate('news.create')}
               </button>
             )}
@@ -199,7 +199,7 @@ export const NewsTab = (props: NewsTabProps) => {
             {isOwner && (
               <div className="d-flex gap-2">
                 <button type="button" className="btn --secondary --small" onClick={() => setSheet({ post: currentPost })}>
-                  <Pencil size={14} />
+                  <Pencil />
                   {translate('Edit')}
                 </button>
                 <button
@@ -208,7 +208,7 @@ export const NewsTab = (props: NewsTabProps) => {
                   aria-label={translate('api.home.config.api.news.menu.delete')}
                   onClick={() => deletePost(currentPost)}
                 >
-                  <Trash2 size={14} />
+                  <Trash2 />
                 </button>
               </div>
             )}

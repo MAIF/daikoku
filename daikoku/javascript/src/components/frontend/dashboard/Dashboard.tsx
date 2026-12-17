@@ -10,6 +10,7 @@ import {isError} from "../../../types"
 import {ApiList} from "./ApiList"
 import {manage, api as API, CanIDoAction} from "../../utils/permissions"
 import {CreateApiSideSheet} from "../apiEditor/sheets/CreateApiSideSheet"
+import { Plus } from "lucide-react"
 
 type NewHomeProps = {
   teamId?: string
@@ -89,6 +90,7 @@ export const Dashboard = (_: NewHomeProps) => {
 
           {canCreateApi && (
             <button type="button" className='btn --primary' onClick={() => setCreating(true)}>
+              <Plus />
               {translate('dashboard.create.api.button.label')}
             </button>
           )}

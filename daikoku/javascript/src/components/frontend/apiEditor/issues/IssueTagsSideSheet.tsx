@@ -68,13 +68,13 @@ export const IssueTagsSideSheet = (props: IssueTagsSideSheetProps) => {
               aria-label={translate('Delete')}
               onClick={() => setTags(tags.filter((t) => t.id !== tag.id))}
             >
-              <Trash2 size={14} />
+              <Trash2 />
             </button>
           </div>
         ))}
 
         <button type="button" className="btn --secondary --small align-self-start" onClick={addTag}>
-          <Plus size={14} />
+          <Plus />
           {translate('issues.new_tag')}
         </button>
       </div>

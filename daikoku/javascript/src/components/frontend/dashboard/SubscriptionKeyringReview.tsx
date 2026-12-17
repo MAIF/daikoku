@@ -68,7 +68,7 @@ export function SubscriptionKeyringReview({
           </div>
         </div>
         <button type="button" className="btn --secondary" disabled={submitting} onClick={onBack}>
-          <ArrowLeft size={18} className="me-2" />
+          <ArrowLeft className="me-2" />
           {translate('subscription.workspace.review.back')}
         </button>
       </header>
@@ -153,7 +153,7 @@ export function SubscriptionKeyringReview({
           onClick={onSubmit}
           disabled={submitting || unavailable || count === 0}
         >
-          <Send size={18} className="me-2" />
+          <Send className="me-2" />
           {submitting ? translate('Loading...') : translate('subscription.batch.submit')}
         </button>
       </div>
