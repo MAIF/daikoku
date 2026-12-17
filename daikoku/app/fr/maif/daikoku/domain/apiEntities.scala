@@ -77,7 +77,7 @@ case class OtoroshiService(
 
 
 case class SubscriptionProcess(
-    templateId: Option[String] = None,
+    templateId: Option[TemplateId] = None,
     steps: Seq[ValidationStep] = Seq.empty
 ) extends CanJson[SubscriptionProcess] {
   val checksum: Option[String] = processChecksum(steps)
@@ -803,7 +803,7 @@ case class AccessibleApisWithNumberOfApis(
 
 case class AuthorizationApi(team: String, authorized: Boolean, pending: Boolean)
 
-case class SubscriptionProcessTemplate( id: String, name: String, steps: Seq[ValidationStep])
+case class SubscriptionProcessTemplate( id: TemplateId, name: String, steps: Seq[ValidationStep])
 
 sealed trait ValidationStep {
   def id: String

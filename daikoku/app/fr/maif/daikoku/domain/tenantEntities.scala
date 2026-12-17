@@ -318,7 +318,7 @@ case class Tenant(
     clientNamePattern: Option[String] = None,
     accountCreationProcess: Seq[ValidationStep] = Seq.empty,
     teamCreationProcess: Seq[ValidationStep] = Seq.empty,
-    subscriptionProcessTemplates: Option[Seq[SubscriptionProcessTemplate]] = None,
+    subscriptionProcessTemplates: Seq[SubscriptionProcessTemplate] = Seq.empty,
     defaultAuthorizedOtoroshiEntities: Option[Seq[TeamAuthorizedEntities]] =
       None
 ) extends CanJson[Tenant] {
@@ -441,7 +441,6 @@ case class Tenant(
       "subscriptionProcessTemplates" ->
         SeqSubscriptionProcessTemplatesFormat.writes(
           subscriptionProcessTemplates
-            .getOrElse(Seq.empty)
         ),
       "isPrivate" -> isPrivate,
       "teamCreationSecurity" -> teamCreationSecurity

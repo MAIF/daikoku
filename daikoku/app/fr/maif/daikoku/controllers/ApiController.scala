@@ -809,7 +809,7 @@ class ApiController(
               ("testing" -> p.testing.map(_.asSafeJson).getOrElse(Json.obj())) +
               ("subscriptionProcess" ->
                 Json.obj(
-                  "templateId" -> p.subscriptionProcess.templateId,
+                  "templateId" -> p.subscriptionProcess.templateId.map(_.value),
                   "steps" -> JsArray(p.subscriptionProcess.steps.map {
                     case process@ValidationStep.Form(_,_,_,_,_,_) => process.asJson
                     case process => Json.obj("name" -> process.name)

@@ -86,14 +86,14 @@ object json {
         case obj: JsObject =>
           for {
             steps <- (obj \ "steps").validate(using SeqValidationStepFormat)
-            templateId <- (obj \ "templateId").validateOpt[String]
+            templateId <- (obj \ "templateId").validateOpt(using TemplateIdFormat)
           } yield SubscriptionProcess(steps = steps, templateId = templateId)
         case _ =>
           JsError("subscriptionProcess is neither an array nor an object")
       }
 
     override def writes(o: SubscriptionProcess): JsValue = Json.obj(
-      "templateId" -> o.templateId,
+      "templateId" -> o.templateId.map(_.value),
       "steps" -> Json.toJson(o.steps)(using SeqValidationStepFormat),
       "checkSum" -> o.checksum
     )
@@ -300,6 +300,16 @@ object json {
       } get
 
     override def writes(o: UsagePlanId): JsValue = JsString(o.value)
+  }
+  val TemplateIdFormat = new Format[TemplateId] {
+    override def reads(json: JsValue): JsResult[TemplateId] =
+      Try {
+        JsSuccess(TemplateId(json.as[String]))
+      } recover { case e =>
+        JsError(e.getMessage)
+      } get
+
+    override def writes(o: TemplateId): JsValue = JsString(o.value)
   }
   val UserIdFormat = new Format[UserId] {
     override def reads(json: JsValue): JsResult[UserId] =
@@ -661,14 +671,14 @@ object json {
   val SubscriptionProcessTemplateFormat = new Format[SubscriptionProcessTemplate] {
     override def writes(template: SubscriptionProcessTemplate): JsValue =
       Json.obj(
-        "id" -> template.id,
+        "id" -> template.id.value,
         "name" -> template.name,
         "steps" -> SeqValidationStepFormat.writes(template.steps)
       )
 
     override def reads(json: JsValue): JsResult[SubscriptionProcessTemplate] = {
       val result = for {
-        id <- (json \ "id").validate[String]
+        id <- (json \ "id").validate(using TemplateIdFormat)
         name <- (json \ "name").validate[String]
         steps <- (json \ "steps").validate[Seq[ValidationStep]](
           using SeqValidationStepFormat
@@ -1942,7 +1952,7 @@ object json {
                 .asOpt(using SeqTeamAuthorizedEntitiesFormat),
             subscriptionProcessTemplates =
               ( json \ "subscriptionProcessTemplates")
-                .asOpt(using SeqSubscriptionProcessTemplatesFormat),
+                .asOpt(using SeqSubscriptionProcessTemplatesFormat).getOrElse(Seq.empty),
             teamCreationSecurity =
               (json \ "teamCreationSecurity").asOpt[Boolean]
           )
@@ -2029,7 +2039,7 @@ object json {
           .as[JsValue],
         "subscriptionProcessTemplates" ->
           SeqSubscriptionProcessTemplatesFormat.writes(
-          o.subscriptionProcessTemplates.getOrElse(Seq.empty)
+          o.subscriptionProcessTemplates
           ),
         "teamCreationSecurity" -> o.teamCreationSecurity
           .map(JsBoolean)
