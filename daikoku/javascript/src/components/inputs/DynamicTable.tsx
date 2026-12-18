@@ -23,7 +23,7 @@ import {
   rowPaginationFeature,
   RowSelectionState, OnChangeFn,
 } from '@tanstack/react-table';
-import { useQuery, useQueryClient } from '@tanstack/react-query';
+import { QueryKey, useQuery, useQueryClient } from '@tanstack/react-query';
 
 import { I18nContext } from '../../contexts';
 import { Spinner } from '../utils';
@@ -216,7 +216,7 @@ export type DynamicTableColumnCtx = {
 };
 
 export type DynamicTableProps<T extends RowData> = {
-  queryKey: string[];
+  queryKey: QueryKey;
   columns: ColumnDef<DynamicTableFeatures, T, any>[] | ((ctx: DynamicTableColumnCtx) => ColumnDef<DynamicTableFeatures, T, any>[]);
   fetchData: FetchData<T>;
   filters?: FilterDef[];

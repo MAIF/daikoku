@@ -35,5 +35,6 @@ export const QUERY_KEYS = {
   mySubscriptions: () => ['mySubscription'] as const,
   teamSubscriptionsWithApis: (teamId?: string) => ['team-subscriptions-with-apis', teamId] as const,
   tenantAdminTeam: ["admin-team"] as const,
-  apiList: (onlyFavorite: boolean) => ["apis", String(onlyFavorite)]
+  apiList: (onlyFavorite: boolean) => ["apis", String(onlyFavorite)],
+  myNotifications: ["notifications"] as const,
 } as const;

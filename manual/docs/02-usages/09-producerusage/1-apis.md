@@ -145,6 +145,8 @@ The subscription process in Daikoku offers flexibility, allowing users to custom
 > A header can be setup to display a quick description to the user
 
   * **Admin Validation**: This step requires an administrator from the API's owning team to validate the subscription request. When a request is submitted, all administrators in the team receive a Daikoku notification and an email containing the request details. The first administrator who validates the notification approves the step.
+    On the Notifications page, request details open in a side sheet. Pending requests offer **Accept**
+    and **Reject** actions; processed or informational notifications show a **Close** button instead.
 
   * **HTTP Request**: This step is a semi-automatic step. A HTTP POST is sent to an API with the whole context of the subscription demand.
 A JSON response is awaited with a precise format.

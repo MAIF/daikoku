@@ -4,8 +4,8 @@ import { ColumnFiltersState, createColumnHelper } from '@tanstack/react-table';
 import classNames from 'classnames';
 import { format as formatDate, formatDistanceToNow } from 'date-fns';
 import debounce from 'lodash/debounce';
-import { ArrowRight, Ban, Check, Smile } from "lucide-react";
-import { useContext, useMemo } from 'react';
+import { ArrowRight, Ban, Check, RotateCcw, RotateCw, Smile } from "lucide-react";
+import { ReactNode, useContext, useMemo, useState } from 'react';
 import { Link } from 'react-router-dom';
 
 import { toast } from "sonner";
@@ -33,10 +33,15 @@ import {
 import { BulkAction, DynamicTable, DynamicTableColumnCtx, DynamicTableFeatures, FetchData, FetchResult, FilterDef } from '../../inputs/DynamicTable';
 import { getLanguageFns } from '../../utils';
 import { FeedbackButton } from '../../utils/FeedbackButton';
-import { SimpleApiKeyCard} from "../apikeys";
+import { SimpleApiKeyCard } from "../apikeys";
 import { IApiSubscriptionGql } from '../apis';
 import { OtoroshiEntitiesSelector } from '../../adminbackoffice/teams/TeamList';
 import { teamSchema } from '../teams/TeamEdit';
+import { QUERY_KEYS } from '../../../constants/queryKeys';
+import {
+  NotificationDetailSideSheet,
+  NotificationDetailSideSheetProps,
+} from './NotificationDetailSideSheet';
 
 // ─── Types ───────────────────────────────────────────────────────────────────
 
@@ -57,8 +62,8 @@ type CustomTeamCreationData = {
   avatar: string;
   metadata: Record<string, string>;
   authorizedOtoroshiEntities:
-    | ITeamSimple['authorizedOtoroshiEntities']
-    | null;
+  | ITeamSimple['authorizedOtoroshiEntities']
+  | null;
   creationSecurity: boolean;
 };
 
@@ -219,8 +224,12 @@ const formatBatchMotivation = (motivation: string): Array<[string, string]> => {
 export const NotificationList = () => {
   const { translate, language } = useContext(I18nContext);
   const { customGraphQLClient, tenant, reloadUnreadNotificationsCount } = useContext(GlobalContext);
-  const { openSubMetadataModal, openFormModal, alert, openCustomModal } = useContext(ModalContext);
+  const { openSubMetadataModal, openFormModal } = useContext(ModalContext);
   const queryClient = useQueryClient();
+  const [notificationDetail, setNotificationDetail] = useState<Omit<
+    NotificationDetailSideSheetProps,
+    'onClose'
+  > | null>(null);
 
   // Server-side autocomplete for the API filter: instead of fetching every
   // visible API up front (blocking) we load a handful at a time as the user
@@ -285,12 +294,24 @@ export const NotificationList = () => {
     values?: CustomSubscriptionData | CustomTeamCreationData
   ) => {
     return Services.acceptNotificationOfTeam(notification, values)
-      .then(() => queryClient.invalidateQueries({ queryKey: ['notifications'] }))
+      .then(response => {
+        if (isError(response)) {
+          toast.error(response.error);
+          throw response;
+        }
+        return queryClient.invalidateQueries({ queryKey: QUERY_KEYS.myNotifications });
+      })
       .then(reloadUnreadNotificationsCount);
   };
   const reject = (notification: string, message?: string) => {
     return Services.rejectNotificationOfTeam(notification, message)
-      .then(() => queryClient.invalidateQueries({ queryKey: ['notifications'] }))
+      .then(response => {
+        if (isError(response)) {
+          toast.error(response.error);
+          throw response;
+        }
+        return queryClient.invalidateQueries({ queryKey: QUERY_KEYS.myNotifications });
+      })
       .then(reloadUnreadNotificationsCount);
   };
 
@@ -304,12 +325,10 @@ export const NotificationList = () => {
       Services.allSimpleOtoroshis(tenant._id),
     ]).then(([adminTeam, otoroshis]) => {
       if (isError(adminTeam)) {
-        toast.error(adminTeam.error);
-        return;
+        throw adminTeam;
       }
       if (isError(otoroshis)) {
-        toast.error(otoroshis.error);
-        return;
+        throw otoroshis;
       }
 
       const draftTeam: ITeamSimple = {
@@ -398,7 +417,7 @@ export const NotificationList = () => {
               apisCreationPermission: customizations.creationSecurity
             }))
             .then(response => {
-              return queryClient.invalidateQueries({ queryKey: ['notifications'] })
+              return queryClient.invalidateQueries({ queryKey: QUERY_KEYS.myNotifications })
                 .then(() => reloadUnreadNotificationsCount())
                 .then(() => isError(response) ? response.error : undefined);
             })
@@ -406,6 +425,91 @@ export const NotificationList = () => {
         },
         actionLabel: translate('Accept'),
       });
+    }).catch(error => {
+      toast.error(error instanceof Error ? error.message : isError(error) ? error.error : String(error));
+      throw error;
+    });
+  };
+
+  const acceptNotification = async (notification: NotificationGQL) => {
+    const { action } = notification;
+    if (action.__typename === 'ApiSubscription') {
+      if (!notification.team) throw new Error(translate('oops, something went wrong.'));
+      const demand = await Services.getSubscriptionDemand(notification.team._id, action.demand._id);
+      if (isError(demand)) throw demand;
+      openSubMetadataModal({
+        save: (sub) => accept(notification._id, sub).then(() => {
+          toast.success(translate({
+            key: 'notif.subscription.accepted',
+            replacements: [action.plan.customName, action.api.name, action.team.name],
+          }));
+        }),
+        api: action.api._id,
+        plan: action.plan._id,
+        team: action.team,
+        subscriptionDemand: demand,
+        creationMode: true,
+      });
+    } else if (action.__typename === 'TeamCreationAttempt') {
+      if (!action.demand || !notification.team) {
+        throw new Error(translate('oops, something went wrong.'));
+      }
+      await openTeamCreationModal(notification._id, action.demand, notification.team._id);
+    } else {
+      await accept(notification._id);
+    }
+  };
+
+  const rejectNotification = async (notification: NotificationGQL) => {
+    if (
+      notification.action.__typename === 'ApiSubscription' ||
+      notification.action.__typename === 'ApiSubscriptionBatch'
+    ) {
+      openFormModal<{ message: string }>({
+        title: translate('Message'),
+        schema: {
+          message: {
+            type: type.string, format: format.text, label: null,
+            constraints: [constraints.required()],
+          },
+        },
+        onSubmit: ({ message }) => reject(notification._id, message).catch(error => {
+          if (isError(error)) return error.error;
+          throw error;
+        }),
+        actionLabel: translate('Send'),
+      });
+    } else {
+      await reject(notification._id);
+    }
+  };
+
+  const openNotificationDetail = (notification: NotificationGQL, content: ReactNode) => {
+    setNotificationDetail({
+      content,
+      actions: notification.status.status === 'Pending' &&
+        notification.notificationType.value === 'AcceptOrReject'
+        ? (close) => (
+          <>
+            <FeedbackButton
+              className="btn --secondary"
+              error={translate('oops, something went wrong.')}
+              onPress={() => rejectNotification(notification).then(close)}
+            >
+              {translate('Reject')}
+            </FeedbackButton>
+            <FeedbackButton
+              className="btn --primary"
+              error={translate('oops, something went wrong.')}
+              disabled={notification.action.__typename === 'TeamCreationAttempt' &&
+                (!notification.action.demand || !notification.team)}
+              onPress={() => acceptNotification(notification).then(close)}
+            >
+              {translate('Accept')}
+            </FeedbackButton>
+          </>
+        )
+        : undefined,
     });
   };
 
@@ -487,10 +591,6 @@ export const NotificationList = () => {
         );
       }
       case 'ApiSubscription': {
-        const _demand = notification.action.demand;
-        const _api = notification.action.api;
-        const _plan = notification.action.plan;
-        const _team = notification.action.team;
         if (notification.status.status === 'Pending') {
           return (
             <div className='action-container'>
@@ -499,30 +599,7 @@ export const NotificationList = () => {
                   className="btn --tertiary --small --icon-only"
                   title={translate('Accept')}
                   aria-label={translate('Accept')}
-                  onPress={() =>
-                    Services.getSubscriptionDemand(notification.team!._id, _demand._id)
-                      .then(demand => {
-                        if (!isError(demand)) {
-                          openSubMetadataModal({
-                            save: (sub) => accept(notification._id, sub)
-                              .then(() => {
-                                toast.success(
-                                  translate({
-                                    key: "notif.subscription.accepted", replacements: [
-                                      _plan.customName, _api.name, _team.name
-                                    ]
-                                  })
-                                )
-                              }),
-                            api: _api._id,
-                            plan: _api._id,
-                            team: _api,
-                            subscriptionDemand: demand,
-                            creationMode: true,
-                          })
-                        }
-                      })
-                  }
+                  onPress={() => acceptNotification(notification)}
                 >
                   <Check />
                 </FeedbackButton>
@@ -530,19 +607,7 @@ export const NotificationList = () => {
                   className="btn --tertiary --small --icon-only"
                   title={translate('Reject')}
                   aria-label={translate('Reject')}
-                  onClick={() => {
-                    openFormModal<{ message: string }>({
-                      title: translate('Message'),
-                      schema: {
-                        message: {
-                          type: type.string, format: format.text, label: null,
-                          constraints: [constraints.required()],
-                        },
-                      },
-                      onSubmit: ({ message }) => reject(notification._id, message),
-                      actionLabel: translate('Send')
-                    })
-                  }}
+                  onClick={() => rejectNotification(notification)}
                 >
                   <Ban />
                 </button>
@@ -570,19 +635,7 @@ export const NotificationList = () => {
                   className="btn --tertiary --small --icon-only"
                   title={translate('Reject')}
                   aria-label={translate('Reject')}
-                  onClick={() => {
-                    openFormModal<{ message: string }>({
-                      title: translate('Message'),
-                      schema: {
-                        message: {
-                          type: type.string, format: format.text, label: null,
-                          constraints: [constraints.required()],
-                        },
-                      },
-                      onSubmit: ({ message }) => reject(notification._id, message),
-                      actionLabel: translate('Send')
-                    })
-                  }}
+                  onClick={() => rejectNotification(notification)}
                 >
                   <Ban />
                 </button>
@@ -758,13 +811,7 @@ export const NotificationList = () => {
                     aria-label={translate('Accept')}
                     disabled={notification.action.__typename === 'TeamCreationAttempt' &&
                       (!notification.action.demand || !notification.team)}
-                    onPress={() => notification.action.__typename === 'TeamCreationAttempt'
-                      ? openTeamCreationModal(
-                        notification._id,
-                        notification.action.demand!,
-                        notification.team!._id
-                      ).catch(error => { toast.error(error instanceof Error ? error.message : String(error)); })
-                      : accept(notification._id)}
+                    onPress={() => acceptNotification(notification)}
                   >
                     <Check />
                   </FeedbackButton>
@@ -829,56 +876,34 @@ export const NotificationList = () => {
             <a href='#' title={translate('notifications.page.subscription.demand.detail.button.label')}
               aria-label={translate('notifications.page.subscription.demand.detail.button.label')}
               className='underline'
-              onClick={() => openCustomModal({
-                title: translate('notifications.page.subscription.demand.detail.modal.title'),
-                content: (
+              onClick={(event) => {
+                event.preventDefault();
+                openNotificationDetail(notification, (
                   <div>
-                    {[['API', _api.name], ['Plan/Env', _plan.customName], ['Message', _motivation], ['Equipe', _team.name], ['demandeur', notification.sender.name], ['Date', notification.date]].map(([label, val]) => (
-                      <div key={label as string} className="notification-subscription-demand-summary">
+                    {[
+                      [translate('API'), _api.name],
+                      [translate('Plan'), _plan.customName],
+                      [translate('Message'), _motivation],
+                      [translate('Team'), _team.name],
+                      [translate('notifications.page.table.header.label.sender'), notification.sender.name],
+                      [translate('notifications.page.table.header.label.date'), day(notification.date)],
+                    ].map(([label, val]) => (
+                      <div key={label} className="notification-subscription-demand-summary">
                         <span className='label'>{label}</span>
                         <span>{val}</span>
                       </div>
                     ))}
-                    <div className="accordion" id="accordionExample">
-                      <div className="accordion-item">
-                        <h2 className="accordion-header">
-                          <button className="accordion-button collapsed" type="button"
-                            data-bs-toggle="collapse" data-bs-target="#collapseOne"
-                            aria-expanded="false" aria-controls="collapseOne">
-                            [{translate('notifications.page.subscription.demand.detail.modal.raw.button.label')}]
-                          </button>
-                        </h2>
-                        <div id="collapseOne" className="accordion-collapse collapse" data-bs-parent="#accordionExample">
-                          <div className="accordion-body">
-                            <pre>{JSON.stringify(_demand.motivation, null, 4)}</pre>
-                          </div>
-                        </div>
+                    {Object.entries(_demand.motivation ?? {}).map(([key, value]) => (
+                      <div key={key} className="notification-subscription-demand-summary">
+                        <span className="label">{key}</span>
+                        <span style={{ whiteSpace: 'pre-wrap', overflowWrap: 'anywhere' }}>
+                          {typeof value === 'string' ? value : JSON.stringify(value, null, 2)}
+                        </span>
                       </div>
-                    </div>
+                    ))}
                   </div>
-                ),
-                actions: (close) => notification.status.status === 'Pending' ? (
-                  <>
-                    <button className='btn --secondary' onClick={close}>{translate('Reject')}</button>
-                    <button className='btn --primary'
-                      onClick={() => Services.getSubscriptionDemand(notification.team!._id, _demand._id)
-                        .then(demand => {
-                          if (!isError(demand)) {
-                            openSubMetadataModal({
-                              save: (sub) => accept(notification._id, sub),
-                              api: _api._id, plan: _plan._id, team: _team,
-                              subscriptionDemand: demand, creationMode: true,
-                            });
-                          }
-                        })}>
-                      {translate('Accept')}
-                    </button>
-                  </>
-                ) : (
-                  <button className="btn --primary">{translate('Close')}</button>
-                ),
-                noClose: true,
-              })}>
+                ));
+              }}>
               <span className='ms-2'>[{translate('notifications.page.subscription.demand.detail.modal.raw.button.label')}]</span>
             </a>
           </>
@@ -899,9 +924,7 @@ export const NotificationList = () => {
               aria-label={translate('notifications.page.subscription.demand.detail.button.label')}
               onClick={(event) => {
                 event.preventDefault();
-                openCustomModal({
-                title: translate('notifications.page.subscription.demand.detail.modal.title'),
-                content: (
+                openNotificationDetail(notification, (
                   <div>
                     {[
                       [translate('API'), api.name],
@@ -923,9 +946,7 @@ export const NotificationList = () => {
                       )) : translate('notif.api.subscription.batch.no-motivation')}
                     </div>
                   </div>
-                ),
-                actions: close => <button type="button" className="btn --primary" onClick={close}>{translate('Close')}</button>,
-                });
+                ));
               }}>
               [{translate('notifications.page.subscription.demand.detail.modal.raw.button.label')}]
             </a>
@@ -941,10 +962,10 @@ export const NotificationList = () => {
             <a href='#' className='underline'
               aria-label={translate('notifications.page.subscription.demand.reject.detail.button.label')}
               title={translate('notifications.page.subscription.demand.reject.detail.button.label')}
-              onClick={() => alert({
-                title: translate('notifications.page.subscription.demand.reject.detail.modal.title'),
-                message: <div><i>{_message}</i></div>,
-              })}>
+              onClick={(event) => {
+                event.preventDefault();
+                openNotificationDetail(notification, <div><i>{_message}</i></div>);
+              }}>
               <span className='ms-2'>[{translate('notifications.page.subscription.demand.reject.detail.button.label')}]</span>
             </a>
           </>
@@ -961,10 +982,10 @@ export const NotificationList = () => {
             <a href='#' className='underline'
               aria-label={translate('notifications.page.subscription.demand.reject.detail.button.label')}
               title={translate('notifications.page.subscription.demand.reject.detail.button.label')}
-              onClick={() => alert({
-                title: translate('notifications.page.subscription.deletion.detail.modal.title'),
-                message: <div>{translate('subscription.display.credentials.clientId')} : <i>{clientId}</i></div>,
-              })}>
+              onClick={(event) => {
+                event.preventDefault();
+                openNotificationDetail(notification, <div>{translate('subscription.display.credentials.clientId')} : <i>{clientId}</i></div>);
+              }}>
               <span className='ms-2'>[{translate('notifications.page.subscription.demand.reject.detail.button.label')}]</span>
             </a>
           </>
@@ -979,10 +1000,10 @@ export const NotificationList = () => {
             <a href='#' className='underline'
               aria-label={translate('notifications.page.subscription.demand.reject.detail.button.label')}
               title={translate('notifications.page.subscription.demand.reject.detail.button.label')}
-              onClick={() => alert({
-                title: translate('notifications.page.subscription.deletion.detail.modal.title'),
-                message: <div>{translate('subscription.display.credentials.clientId')} : <i>{clientId}</i></div>,
-              })}>
+              onClick={(event) => {
+                event.preventDefault();
+                openNotificationDetail(notification, <div>{translate('subscription.display.credentials.clientId')} : <i>{clientId}</i></div>);
+              }}>
               <span className='ms-2'>[{translate('notifications.page.subscription.demand.reject.detail.button.label')}]</span>
             </a>
           </>
@@ -1002,12 +1023,12 @@ export const NotificationList = () => {
             <a href='#' className='underline'
               aria-label={translate('notifications.page.subscription.demand.reject.detail.button.label')}
               title={translate('notifications.page.subscription.demand.reject.detail.button.label')}
-              onClick={() => alert({
-                title: translate('notifications.page.subscription.deletion.detail.modal.title'),
-                message: <SimpleApiKeyCard //@ts-ignore
+              onClick={(event) => {
+                event.preventDefault();
+                openNotificationDetail(notification, <SimpleApiKeyCard //@ts-ignore
                   api={__api} plan={__plan} apiTeam={__team as ITeamSimple} //@ts-ignore
-                  subscription={__subscription} />,
-              })}>
+                  subscription={__subscription} />);
+              }}>
               <span className='ms-2'>[{translate('notifications.page.subscription.demand.reject.detail.button.label')}]</span>
             </a>
           </>
@@ -1024,12 +1045,12 @@ export const NotificationList = () => {
             <a href='#' className='underline'
               aria-label={translate('notifications.page.subscription.demand.reject.detail.button.label')}
               title={translate('notifications.page.subscription.demand.reject.detail.button.label')}
-              onClick={() => alert({
-                title: translate('notifications.page.subscription.deletion.detail.modal.title'),
-                message: <SimpleApiKeyCard //@ts-ignore
+              onClick={(event) => {
+                event.preventDefault();
+                openNotificationDetail(notification, <SimpleApiKeyCard //@ts-ignore
                   api={__api} plan={__plan} apiTeam={__team as ITeamSimple} //@ts-ignore
-                  subscription={__subscription} />,
-              })}>
+                  subscription={__subscription} />);
+              }}>
               <span className='ms-2'>[{translate('notifications.page.subscription.demand.reject.detail.button.label')}]</span>
             </a>
           </>
@@ -1089,15 +1110,15 @@ export const NotificationList = () => {
               <a href='#' className='underline'
                 aria-label={translate('notifications.page.account.creation.attempt.detail.button.label')}
                 title={translate('notifications.page.account.creation.attempt.detail.button.label')}
-                onClick={() => alert({
-                  title: translate('notifications.page.account.creation.attempt.detail.modal.title'),
-                  message: (
+                onClick={(event) => {
+                  event.preventDefault();
+                  openNotificationDetail(notification, (
                     <div>
                       {!!formattedValue && <em>{formattedValue}</em>}
                       <pre>{JSON.stringify(value, null, 2)}</pre>
                     </div>
-                  ),
-                })}>
+                  ));
+                }}>
                 <span className='ms-2'>[{translate('notifications.page.account.creation.attempt.detail.button.label')}]</span>
               </a>
             )}
@@ -1119,17 +1140,17 @@ export const NotificationList = () => {
             {description}
             {value && (
               <a href='#' className='underline'
-                 aria-label={translate('notifications.page.team.creation.attempt.detail.button.label')}
-                 title={translate('notifications.page.team.creation.attempt.detail.button.label')}
-                 onClick={() => alert({
-                   title: translate('notifications.page.team.creation.attempt.detail.modal.title'),
-                   message: (
-                     <div>
-                       {!!formattedValue && <em>{formattedValue}</em>}
-                       <pre>{JSON.stringify(value, null, 2)}</pre>
-                     </div>
-                   ),
-                 })}>
+                aria-label={translate('notifications.page.team.creation.attempt.detail.button.label')}
+                title={translate('notifications.page.team.creation.attempt.detail.button.label')}
+                onClick={(event) => {
+                  event.preventDefault();
+                  openNotificationDetail(notification, (
+                    <div>
+                      {!!formattedValue && <em>{formattedValue}</em>}
+                      <pre>{JSON.stringify(value, null, 2)}</pre>
+                    </div>
+                  ));
+                }}>
                 <span className='ms-2'>[{translate('notifications.page.team.creation.attempt.detail.button.label')}]</span>
               </a>
             )}
@@ -1321,6 +1342,12 @@ export const NotificationList = () => {
 
   const filters: FilterDef[] = [
     {
+      id: 'unreadOnly',
+      type: 'boolean',
+      onLabel: translate('notifications.page.filters.unread.notifications.label'),
+      offLabel: translate('notifications.page.filters.all.notifications.label'),
+    },
+    {
       id: 'team',
       type: 'multiselect',
       labelKey: 'notifications.page.filters.team.label',
@@ -1347,13 +1374,7 @@ export const NotificationList = () => {
         value: v.type,
       })),
       countKey: 'type',
-    },
-    {
-      id: 'unreadOnly',
-      type: 'boolean',
-      onLabel: translate('notifications.page.filters.unread.notifications.label'),
-      offLabel: translate('notifications.page.filters.all.notifications.label'),
-    },
+    }
   ];
 
   // ─── Bulk actions ─────────────────────────────────────────────────────────
@@ -1393,12 +1414,18 @@ export const NotificationList = () => {
 
   return (
     <>
-      <h1 className="jumbotron-heading" id='notif-label'>
-        {translate('notifications.page.table.title')}
-      </h1>
+      <div className="d-flex justify-content-between align-items-center">
+        <h1 className="jumbotron-heading" id='notif-label'>
+          {translate('notifications.page.table.title')}
+        </h1>
+        <button className="btn --secondary" onClick={() => queryClient.invalidateQueries({ queryKey: QUERY_KEYS.myNotifications})}>
+          <RotateCw />
+          {translate("notifications.page.table.refresh.button.label")}
+        </button>
+      </div>
       <DynamicTable<NotificationGQL>
         ariaLabel={translate("notifications.page.list.aria-label")}
-        queryKey={['notifications']}
+        queryKey={QUERY_KEYS.myNotifications}
         columns={buildColumns}
         fetchData={fetchData}
         filters={filters}
@@ -1414,6 +1441,12 @@ export const NotificationList = () => {
         getRowAriaLabel={getRowAriaLabel}
         countLabelKey="notifications.page.total.label"
       />
+      {notificationDetail && (
+        <NotificationDetailSideSheet
+          {...notificationDetail}
+          onClose={() => setNotificationDetail(null)}
+        />
+      )}
     </>
   );
 };
