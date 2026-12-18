@@ -1,8 +1,8 @@
 import { skipToken, useQuery, useQueryClient } from "@tanstack/react-query"
 import { createColumnHelper, RowSelectionState } from "@tanstack/react-table"
-import { MessageCircleMore, MoreVertical } from "lucide-react"
+import { HelpCircle, MessageCircleMore, MoreVertical, X } from "lucide-react"
 import { useContext, useEffect, useMemo, useRef, useState } from "react"
-import { Joyride, STATUS, type Step } from "react-joyride"
+import { Joyride, STATUS, type Step, type TooltipRenderProps } from "react-joyride"
 import { Link, useNavigate } from "react-router-dom"
 import { toast } from "sonner"
 
@@ -19,6 +19,7 @@ import StarsButton from "../api/StarsButton"
 import { SimpleTeamSelector } from "../api/SimpleTeamSelector"
 import { eligibleBatchTeams } from "../../utils/teams"
 import { QUERY_KEYS } from "../../../constants/queryKeys"
+import { Checkbox } from "../../inputs/Checkbox"
 
 // ─── Types ───────────────────────────────────────────────────────────────────
 
@@ -27,6 +28,76 @@ type ApiListProps = {
 }
 
 type DashboardView = 'all' | 'fav' | 'help'
+
+const DASHBOARD_TOUR_DISMISSED_KEY = 'dashboard-tour-dismissed'
+
+const DashboardTourTooltip = ({
+  backProps, closeProps, index, isLastStep, primaryProps, size, step, tooltipProps,
+}: TooltipRenderProps) => {
+  const { translate } = useContext(I18nContext)
+  const [dismissOnFinish, setDismissOnFinish] = useState(false)
+
+  return (
+    <div
+      className="react-joyride__tooltip dashboard-tour"
+      style={step.styles.tooltip}
+      {...tooltipProps}
+      aria-labelledby="dashboard-tour-title"
+      aria-describedby="dashboard-tour-content"
+    >
+      <div style={step.styles.tooltipContainer}>
+        <h4 id="dashboard-tour-title" className="dashboard-tour__title">{step.title}</h4>
+        <div id="dashboard-tour-content" className="dashboard-tour__content" style={step.styles.tooltipContent}>{step.content}</div>
+      </div>
+      {isLastStep && (
+        <label className="dashboard-tour__dismiss">
+          <Checkbox
+            variant="small"
+            checked={dismissOnFinish}
+            onChange={event => setDismissOnFinish(event.target.checked)}
+          />
+          {translate('dashboard.tour.dismiss')}
+        </label>
+      )}
+      <div className="dashboard-tour__footer">
+        <div
+          className="dashboard-tour__steps"
+          role="img"
+          aria-label={translate({
+            key: 'dashboard.tour.progress',
+            replacements: [String(index + 1), String(size)],
+          })}
+        >
+          {Array.from({ length: size }, (_, stepIndex) => (
+            <span
+              key={stepIndex}
+              className={`dashboard-tour__step${stepIndex === index ? ' --active' : ''}`}
+            />
+          ))}
+        </div>
+        {index > 0 && <button type="button" className="btn --secondary" {...backProps} />}
+        <button
+          type="button"
+          className="btn --primary"
+          {...primaryProps}
+          onClick={event => {
+            if (isLastStep && dismissOnFinish) {
+              localStorage.setItem(DASHBOARD_TOUR_DISMISSED_KEY, 'true')
+            }
+            primaryProps.onClick(event)
+          }}
+        />
+      </div>
+      <button
+        type="button"
+        style={{ ...step.styles.buttonClose, width: 'auto', height: 'auto' }}
+        {...closeProps}
+      >
+        <X size={14} aria-hidden="true" />
+      </button>
+    </div>
+  )
+}
 
 // ─── Component ───────────────────────────────────────────────────────────────
 
@@ -64,12 +135,16 @@ export const ApiList = (props: ApiListProps) => {
   const [tab, setTab] = useState<DashboardView>('all')
   const [catalogTab, setCatalogTab] = useState<Exclude<DashboardView, 'help'>>('all')
   const [tourSteps, setTourSteps] = useState<Step[]>([])
+  const [tourDismissed, setTourDismissed] = useState(
+    () => localStorage.getItem(DASHBOARD_TOUR_DISMISSED_KEY) === 'true'
+  )
   const catalogPanel = useRef<HTMLDivElement>(null)
   const catalogTabs = useRef<HTMLDivElement>(null)
   const tourRunning = tourSteps.length > 0
 
   const endTour = () => {
     setTourSteps([])
+    setTourDismissed(localStorage.getItem(DASHBOARD_TOUR_DISMISSED_KEY) === 'true')
     catalogPanel.current?.focus()
   }
 
@@ -378,6 +453,7 @@ export const ApiList = (props: ApiListProps) => {
           continuous
           scrollToFirstStep
           steps={tourSteps}
+          tooltipComponent={DashboardTourTooltip}
           locale={{
             back: translate('Back'),
             close: translate('Close'),
@@ -410,11 +486,6 @@ export const ApiList = (props: ApiListProps) => {
             if (t !== 'help') setCatalogTab(t)
           }}
         />
-        {tab === 'help' && (
-          <button type="button" className="btn --primary" onClick={startTour}>
-            {translate('dashboard.tour.start')}
-          </button>
-        )}
       </div>
       <div
         ref={catalogPanel}
@@ -478,6 +549,16 @@ export const ApiList = (props: ApiListProps) => {
           ]}
         />
       </div>
+      {!tourDismissed && (
+        <button
+          type="button"
+          className="btn --icon-only btn-help"
+          aria-label={translate('dashboard.tour.start')}
+          onClick={startTour}
+        >
+          <HelpCircle />
+        </button>
+      )}
     </>
   )
 }

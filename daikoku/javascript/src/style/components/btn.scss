@@ -370,3 +370,23 @@ $btn-disabled: variables.$neutral-color-600; // disabled (texte/bordure/fond gri
     right: 0;
   }
 }
+
+.btn.btn-help {
+  width: 56px;
+  height: 56px;
+  border-radius: 16px;
+  padding: 16px;
+
+  color: variables.$primary-color;
+  background-color: variables.$primary-color-050;
+  
+  position: absolute;
+  right: 24px;
+  bottom: 24px;
+  z-index: 100;
+  
+  &:hover {
+    background-color: variables.$primary-color-400;
+    color: variables.$primary-color-050;
+  }
+}
