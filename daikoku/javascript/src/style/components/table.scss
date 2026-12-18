@@ -18,9 +18,33 @@ $cell-border-color: color-mix(in srgb, variables.$level2_bg-color 95%, #000);
   border-radius: 10px;
   padding: 16px;
 
-  &.--small .table-row:not(.select-all-row) > div {
+  &.--small .table-row:not(.select-all-row)>div {
     padding-top: .375rem;
     padding-bottom: .375rem;
+  }
+}
+
+.table-header__counter {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: .5rem;
+  padding: 8px;
+  border-radius: 8px;
+  background-color: transparent;
+  min-height: 44px;
+  height: 44px;
+
+  &.--highlighted {
+    background-color: variables.$neutral-color-050;
+  }
+
+  .dynamic-table__bulk-actions {
+    display: flex;
+    align-items: center;
+    flex-wrap: wrap;
+    gap: .5rem;
+    min-width: 0;
   }
 }
 
@@ -42,7 +66,7 @@ $cell-border-color: color-mix(in srgb, variables.$level2_bg-color 95%, #000);
   position: relative;
   z-index: 1;
 
-  .table-header.table-row > div {
+  .table-header.table-row>div {
     overflow: hidden;
     text-overflow: ellipsis;
     white-space: nowrap;
@@ -51,35 +75,17 @@ $cell-border-color: color-mix(in srgb, variables.$level2_bg-color 95%, #000);
   .line-through {
     text-decoration: line-through
   }
+
   .select-all-row {
     background-color: variables.$level3_bg-color;
     font-size: 1rem !important;
     min-height: 3rem;
     border-radius: 10px 10px 0 0;
 
-    // In selection mode the row holds the checkbox, the count label and the
-    // bulk-action buttons instead of column headers: lay them out as a free
-    // flex row rather than squeezing them into the column grid tracks.
-    &.--selecting {
-      display: flex;
-      align-items: center;
-      gap: 0;
-    }
-
-    > div:not(.dynamic-table__selection-cell) {
+    >div:not(.dynamic-table__selection-cell) {
       padding-top: .5rem;
       padding-bottom: .5rem;
     }
-  }
-
-  .dynamic-table__bulk-actions {
-    display: flex;
-    align-items: center;
-    flex-wrap: wrap;
-    gap: .5rem;
-    min-width: 0;
-    padding-left: 1rem;
-    margin-left: 1rem;
   }
 
   .rounded-circle-deprecated {
@@ -109,6 +115,7 @@ $cell-border-color: color-mix(in srgb, variables.$level2_bg-color 95%, #000);
   .table-header {
     background-color: variables.$level1_bg-color;
     font-weight: bold;
+
   }
 
   // Sortable column header: a borderless button so the whole label stays
@@ -156,8 +163,8 @@ $cell-border-color: color-mix(in srgb, variables.$level2_bg-color 95%, #000);
     font-size: 0.875rem;
     border-bottom: 1px solid color-mix(in srgb, variables.$level3_bg-color 50%, #000);
 
-    > div,
-    > label {
+    >div,
+    >label {
       min-width: 0;
       padding: .875rem 0;
 
@@ -170,7 +177,7 @@ $cell-border-color: color-mix(in srgb, variables.$level2_bg-color 95%, #000);
       }
     }
 
-    > .dynamic-table__selection-cell {
+    >.dynamic-table__selection-cell {
       display: flex;
       align-items: center;
       justify-content: center;
@@ -317,7 +324,7 @@ $cell-border-color: color-mix(in srgb, variables.$level2_bg-color 95%, #000);
 // each one shows its column title, taken from `data-label`.
 @container dynamic-table (max-width: 45rem) {
   .dynamic-table__data {
-    .table-header.table-row > div:not(.dynamic-table__bulk-actions) {
+    .table-header.table-row>div {
       display: none;
     }
 
@@ -325,7 +332,7 @@ $cell-border-color: color-mix(in srgb, variables.$level2_bg-color 95%, #000);
       display: none;
     }
 
-    .table-total > div:empty {
+    .table-total>div:empty {
       display: none;
     }
 
@@ -333,7 +340,7 @@ $cell-border-color: color-mix(in srgb, variables.$level2_bg-color 95%, #000);
       grid-template-columns: minmax(0, 1fr);
       gap: 0;
 
-      > div {
+      >div {
         padding: .1875rem 1rem;
 
         &:first-child {
@@ -345,12 +352,12 @@ $cell-border-color: color-mix(in srgb, variables.$level2_bg-color 95%, #000);
         }
       }
 
-      > .dynamic-table__selection-cell {
+      >.dynamic-table__selection-cell {
         width: auto;
         justify-content: flex-start;
       }
 
-      > div[data-label] {
+      >div[data-label] {
         display: flex;
         justify-content: flex-start;
         align-items: baseline;
@@ -368,7 +375,7 @@ $cell-border-color: color-mix(in srgb, variables.$level2_bg-color 95%, #000);
 }
 
 @container dynamic-table (max-width: 24rem) {
-  .dynamic-table__data .table-row:not(.select-all-row) > div[data-label] {
+  .dynamic-table__data .table-row:not(.select-all-row)>div[data-label] {
     flex-direction: column;
     gap: 0;
 

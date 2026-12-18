@@ -366,7 +366,6 @@ export const ApiList = (props: ApiListProps) => {
   const tabs: Array<TabItem<DashboardView>> = [
     { id: 'all', label: translate('dashboard.tab.all.label') },
     { id: 'fav', label: translate('dashboard.tab.favorite.label') },
-    { id: 'help', label: translate('dashboard.tab.help.label') },
   ]
 
   const queryKey = QUERY_KEYS.apiList(catalogTab === 'fav')
