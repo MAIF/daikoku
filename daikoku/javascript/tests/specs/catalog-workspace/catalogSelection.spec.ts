@@ -268,7 +268,7 @@ test('restores off-page APIs after a failed submission and clears selection only
       await page
         .getByRole('button', { name: 'Quitter et perdre le brouillon', exact: true })
         .click();
-      await expect(page.getByText('2 lignes sélectionnées', { exact: true })).toBeVisible();
+      await expect(page.getByText('2 APIs sélectionnées (sur 21 affichées)', { exact: true })).toBeVisible();
       await expect(
         page.getByRole('checkbox', {
           name: "Sélectionner l'API Selection API 0",

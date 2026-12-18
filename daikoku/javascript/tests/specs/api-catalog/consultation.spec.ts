@@ -448,7 +448,7 @@ test('Voir ses notifications', async ({ page }) => {
   await page.getByRole('checkbox', { name: 'tout sélectionner' }).check();
 
   await page.getByRole('button', { name: 'Sélectionner les 56 éléments' }).click();
-  await expect(page.getByText('56 lignes sélectionnées')).toBeVisible();
+  await expect(page.getByText('56 notifications sélectionnées')).toBeVisible();
   await page.getByRole('button', { name: 'Marquer tout comme lu' }).click();
   await expect(page.getByText('2 notifications')).toBeVisible();
   await expect(page.getByRole('list', {name: 'notifications'}).getByRole('listitem')).toHaveCount(2)
@@ -511,7 +511,7 @@ test('Notification Count différencie les notifications à valider et a consulte
       'ApiSubscriptionDemand',
     ])
   );
-  await expect(page.getByText('3 notifications (sur 6)')).toBeVisible();
+  await expect(page.getByText('3 notifications trouvées (sur 6)')).toBeVisible();
   await page.getByRole('button', { name: 'À traiter' }).click();
   await page.getByRole('button', { name: 'Clear selection' }).click();
   await expect(page.getByText('6 notifications')).toBeVisible();

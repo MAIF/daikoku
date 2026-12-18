@@ -323,7 +323,7 @@ for (const reuseExistingKeyring of [false, true]) {
     await expect(firstPageCheckbox).toBeVisible();
     const firstApiLabel = await firstPageCheckbox.getAttribute('aria-label');
     await firstPageCheckbox.check();
-    await expect(page.getByText('1 ligne sélectionnée', { exact: true })).toBeVisible();
+    await expect(page.getByText('1 API sélectionnée (sur 25 affichées)', { exact: true })).toBeVisible();
     const firstApiIndex = Number(firstApiLabel?.match(/Batch UI API-(\d+)/)?.[1]);
 
     await page.getByRole('button', { name: 'Page 2' }).click();
@@ -331,11 +331,11 @@ for (const reuseExistingKeyring of [false, true]) {
       .getByRole('checkbox', { name: /Sélectionner l'API Batch UI API-/ })
       .first();
     await expect(secondPageCheckbox).toBeVisible();
-    await expect(page.getByText('1 ligne sélectionnée', { exact: true })).toBeVisible();
+    await expect(page.getByText('1 API sélectionnée (sur 25 affichées)', { exact: true })).toBeVisible();
     const secondApiLabel = await secondPageCheckbox.getAttribute('aria-label');
     expect(secondApiLabel).not.toBe(firstApiLabel);
     await secondPageCheckbox.check();
-    await expect(page.getByText('2 lignes sélectionnées', { exact: true })).toBeVisible();
+    await expect(page.getByText('2 APIs sélectionnées (sur 25 affichées)', { exact: true })).toBeVisible();
     const secondApiIndex = Number(secondApiLabel?.match(/Batch UI API-(\d+)/)?.[1]);
 
     await page.getByRole('button', { name: 'Souscrire aux APIs sélectionnées' }).click();
