@@ -148,7 +148,7 @@ export interface ISubscriptionDemandGQL {
     name: string;
   };
   date: number;
-  motivation?: string;
+  motivation?: Record<string, unknown> | null;
 }
 
 export interface IAccountCreationGQL {

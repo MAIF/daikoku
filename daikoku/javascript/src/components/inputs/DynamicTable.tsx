@@ -23,7 +23,7 @@ import {
   rowPaginationFeature,
   RowSelectionState, OnChangeFn,
 } from '@tanstack/react-table';
-import { useQuery, useQueryClient } from '@tanstack/react-query';
+import { QueryKey, useQuery, useQueryClient } from '@tanstack/react-query';
 
 import { I18nContext } from '../../contexts';
 import { Spinner } from '../utils';
@@ -216,7 +216,7 @@ export type DynamicTableColumnCtx = {
 };
 
 export type DynamicTableProps<T extends RowData> = {
-  queryKey: string[];
+  queryKey: QueryKey;
   columns: ColumnDef<DynamicTableFeatures, T, any>[] | ((ctx: DynamicTableColumnCtx) => ColumnDef<DynamicTableFeatures, T, any>[]);
   fetchData: FetchData<T>;
   filters?: FilterDef[];
@@ -236,7 +236,8 @@ export type DynamicTableProps<T extends RowData> = {
   highlightedRowId?: string;
   /** Extra CSS class added to the `<div>` wrapping the rows (`.dynamic-table__data` is always applied). */
   dataClassName?: string;
-  /** Translation key for the item noun (used with plural support). Shown as "{n} {label}" or "{filtered} {label} (sur {total})". */
+  /** Translation key for the item noun, with plural support and `.found`, `.selected`
+   * and `.displayed` variants for filtered and selected counter summaries. */
   countLabelKey?: string;
   tableClassName?: string;
   /** Cells of a closing total row, by column id. The caller computes it over all
@@ -293,7 +294,7 @@ export function DynamicTable<T extends RowData>({
   isRowSelectable,
   persistSelectionAcrossPages = false,
 }: DynamicTableProps<T>) {
-  const { translate } = useContext(I18nContext);
+  const { translate, language } = useContext(I18nContext);
   const queryClient = useQueryClient();
 
   const [searchParams] = useSearchParams();
@@ -347,6 +348,8 @@ export function DynamicTable<T extends RowData>({
     // A filter change resets the result set, so go back to the first page to
     // avoid landing on a now out-of-range (empty) page.
     setPage(0);
+    setRowSelection({});
+    setSelectAll(false);
     if (persistFiltersInUrl) {
       window.history.replaceState(null, '', `?filter=${JSON.stringify(columnFilters)}`);
     }
@@ -410,6 +413,7 @@ export function DynamicTable<T extends RowData>({
       return [
         {
           id: '__dynamic_table_selection__',
+          meta: { className: 'dynamic-table__selection-cell' },
           cell: ({ row }) => {
             if (hideUnselectableCheckboxes && !row.getCanSelect()) return null;
             const label = getRowSelectionAriaLabel?.(row.original) ?? translate({
@@ -418,10 +422,12 @@ export function DynamicTable<T extends RowData>({
             });
             return (
               <Checkbox
+                data-table-row-selection
                 aria-label={label}
                 checked={row.getIsSelected() || (selectAll && row.getCanSelect())}
                 disabled={!row.getCanSelect()}
                 onChange={row.getToggleSelectedHandler()}
+                variant='small'
               />
             );
           },
@@ -514,9 +520,31 @@ export function DynamicTable<T extends RowData>({
   const actionSelectedRows = persistSelectionAcrossPages
     ? selectedRows
     : table.getSelectedRowModel().rows.map(row => row.original);
-  const someSelected = persistSelectionAcrossPages
+  const someSelected = selectionEnabled && (selectAll || (persistSelectionAcrossPages
     ? selectedRows.length > 0
-    : table.getIsSomeRowsSelected() || table.getIsAllRowsSelected();
+    : table.getIsSomeRowsSelected() || table.getIsAllRowsSelected()));
+  const selectedCount = selectAll ? totalSelectable : actionSelectedRows.length;
+  const isFiltered = hasActiveFilters || totalFiltered < total;
+  const counterCount = someSelected ? selectedCount : totalFiltered;
+  const counterLabelKey = countLabelKey ?? 'table.rows.count.label';
+  const counterLabel = translate({
+    key: someSelected
+      ? `${counterLabelKey}.selected`
+      : isFiltered ? `${counterLabelKey}.found` : counterLabelKey,
+    plural: counterCount > 1,
+  });
+  const counterSuffix = someSelected
+    ? translate({
+      key: `${counterLabelKey}.displayed`,
+      plural: totalFiltered > 1,
+      replacements: [totalFiltered.toLocaleString(language)],
+    })
+    : isFiltered
+      ? translate({
+        key: 'table.count.total.label',
+        replacements: [total.toLocaleString(language)],
+      })
+      : '';
 
   const handleBulkAction = async (action: BulkAction<T>) => {
     const ctx: BulkActionContext = {
@@ -533,7 +561,7 @@ export function DynamicTable<T extends RowData>({
   const renderFilterToolbar = () => {
     if (!filters.length) return null;
     return (
-      <div className="d-flex flex-row gap-3 justify-content-start align-items-center flex-wrap">
+      <div data-table-filters className="d-flex flex-row gap-3 justify-content-start align-items-center flex-wrap">
         {filters.map(f => {
           if (f.type === 'multiselect') {
             const getCount = (v: string): number | undefined => {
@@ -731,70 +759,53 @@ export function DynamicTable<T extends RowData>({
 
   const renderSelectionHeader = () => {
     if (!selectionEnabled) return null;
+    const allLineSelected = table.getIsAllPageRowsSelected();
+    const someLineSelected = table.getIsSomeRowsSelected() && !allLineSelected;
     return (
-      <div className={classNames('select-all-row table-row table-header', { '--selecting': someSelected })}>
-        <label className="notification-table-header">
+      <div className="select-all-row table-row table-header">
+        <label className="notification-table-header dynamic-table__selection-cell">
           <Checkbox
+            variant='small'
+            state={someLineSelected ? "partial" : "default"}
             aria-label={translate('SelectAll')}
-            checked={table.getIsAllPageRowsSelected()}
+            checked={someLineSelected || allLineSelected}
             onChange={() => {
               if (selectAll) setSelectAll(false);
               handleToggleAllPageRowsSelected();
             }}
           />
         </label>
-        {someSelected && (
-          <span>
-            {translate({
-              key: 'table.rows.selected.count.label',
-              plural: (selectAll ? totalSelectable : actionSelectedRows.length) > 1,
-              replacements: [
-                selectAll
-                  ? `${totalSelectable}`
-                  : `${actionSelectedRows.length}`,
-              ],
-            })}
-          </span>
-        )}
-        {someSelected &&
-          bulkActions.map((action, i) => (
-            <button
-              key={i}
-              className="btn --secondary --small ms-2"
-              onClick={() => handleBulkAction(action)}
-            >
-              {action.label}
-            </button>
-          ))}
-        {persistSelectionAcrossPages && someSelected && (
-          <button
-            type="button"
-            className="btn --secondary --small ms-2"
-            onClick={() => {
-              setRowSelection({});
-              setSelectAll(false);
-            }}
-          >
-            {translate('table.selection.clear.label')}
-          </button>
-        )}
-        {bulkActions.length > 0 && !persistSelectionAcrossPages && !selectAll &&
-          table.getIsAllPageRowsSelected() &&
-          table.getSelectedRowModel().rows.length < totalSelectable && (
-            <button
-              className="btn --secondary --small ms-3"
-              onClick={() => setSelectAll(true)}
-            >
-              {translate({
-                key: 'table.select.all.label',
-                replacements: [totalSelectable.toLocaleString()],
-              })}
-            </button>
-          )}
-        {!someSelected && renderColumnHeaders(true)}
+        {renderColumnHeaders(true)}
       </div>
     );
   };
+
+  const renderBulkActions = () => (
+    <div className="dynamic-table__bulk-actions">
+      {bulkActions.map((action, i) => (
+        <button
+          key={i}
+          className="btn --secondary --small"
+          onClick={() => handleBulkAction(action)}
+        >
+          {action.label}
+        </button>
+      ))}
+      {bulkActions.length > 0 && !persistSelectionAcrossPages && !selectAll &&
+        table.getIsAllPageRowsSelected() &&
+        table.getSelectedRowModel().rows.length < totalSelectable && (
+          <button
+            className="btn --secondary --small"
+            onClick={() => setSelectAll(true)}
+          >
+            {translate({
+              key: 'table.select.all.label',
+              replacements: [totalSelectable.toLocaleString(language)],
+            })}
+          </button>
+        )}
+    </div>
+  );
 
   // Toggle "select all" custom : contrairement au handler par défaut de
   // TanStack, on évalue isRowSelectable ligne par ligne en tenant compte des
@@ -847,7 +858,7 @@ export function DynamicTable<T extends RowData>({
 
   const gridTemplateColumns = visibleColumns
     .map(c => c.id === '__dynamic_table_selection__'
-      ? '2rem'
+      ? '3rem'
       : `minmax(0, ${c.columnDef.meta?.size ?? 1}fr)`)
     .join(' ');
 
@@ -866,7 +877,7 @@ export function DynamicTable<T extends RowData>({
   const showsRows = !!dataQuery.data && !showsEmptyState;
 
   return (
-    <div className={classNames('flex-grow-1 dynamic-table', tableClassName)}>
+    <div className={classNames('flex-grow-1 dynamic-table gap-2', tableClassName)}>
       <div className="table-header">
         {(toolbar) && (
           <div className="d-flex flex-row justify-content-end align-items-center">
@@ -874,14 +885,15 @@ export function DynamicTable<T extends RowData>({
           </div>
         )}
         {renderFilterToolbar()}
-        {dataQuery.data && countLabelKey && (
-          <div className="mt-2">
+        {dataQuery.data && (countLabelKey || someSelected) && (
+          <div className={classNames('mt-2 table-header__counter', {
+            '--highlighted': someSelected || isFiltered,
+          })}>
             <span className="small">
-              <span className="fw-bold">{totalFiltered}</span>
-              {totalFiltered < total
-                ? ` ${translate({ key: countLabelKey, plural: totalFiltered > 1 })} (sur ${total})`
-                : ` ${translate({ key: countLabelKey, plural: totalFiltered > 1 })}`}
+              <span className="fw-bold">{counterCount.toLocaleString(language)}</span>
+              {` ${counterLabel}${counterSuffix ? ` ${counterSuffix}` : ''}`}
             </span>
+            {someSelected && renderBulkActions()}
           </div>
         )}
       </div>

@@ -179,13 +179,13 @@ const ReportEntityRow = (props: {
     changes.length > 0 ? (
       <button
         type="button"
-        className="btn btn-sm btn-outline-secondary catalog-report__toggle"
+        className="btn --small --secondary catalog-report__toggle"
         title={toggleLabel}
         aria-label={toggleLabel}
         aria-expanded={open}
         onClick={() => setOpen(!open)}
       >
-        {open ? <ChevronDown size={16} /> : <ChevronRight size={16} />}
+        {open ? <ChevronDown /> : <ChevronRight />}
       </button>
     ) : null;
 
@@ -372,12 +372,12 @@ const RunRow = (props: {
         <td className="text-end">
           <button
             type="button"
-            className="btn btn-sm btn-outline-secondary"
+            className="btn --small --secondary"
             title={translate('remote-catalog.report.open')}
             aria-label={translate('remote-catalog.report.open')}
             onClick={() => props.onShowReport(props.run)}
           >
-            <FileText size={14} />
+            <FileText />
           </button>
         </td>
       </tr>

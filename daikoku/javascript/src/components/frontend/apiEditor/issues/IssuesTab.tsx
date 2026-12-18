@@ -155,7 +155,7 @@ export const IssuesTab = (props: IssuesTabProps) => {
 
           {!connectedUser.isGuest && (
             <button type="button" className="btn --primary" onClick={() => setSheet('issue')}>
-              <Plus size={16} />
+              <Plus />
               {translate('issues.empty.create')}
             </button>
           )}
@@ -174,7 +174,7 @@ export const IssuesTab = (props: IssuesTabProps) => {
 
           {!connectedUser.isGuest && (
             <button type="button" className="btn --tertiary --small" onClick={() => setSheet('issue')}>
-              <Plus size={14} />
+              <Plus />
               {translate('issues.create')}
             </button>
           )}
@@ -243,7 +243,7 @@ export const IssuesTab = (props: IssuesTabProps) => {
         {isOwner && (
           <div className="api-doc__sidebar-actions">
             <button type="button" className="btn --tertiary --small" onClick={() => setSheet('tags')}>
-              <Tag size={14} />
+              <Tag />
               {translate('issues.tags')}
             </button>
           </div>

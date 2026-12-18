@@ -149,7 +149,7 @@ export const SubscriptionBillingStates = ({ team }: { team: ITeamSimple }) => {
               aria-label={translate('billing.invoices')}
               onClick={() => openInvoices(state)}
             >
-              <ExternalLink size={16} />
+              <ExternalLink />
             </button>
           </div>
         );

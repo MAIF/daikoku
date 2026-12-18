@@ -29,7 +29,7 @@ const BucketTest = (props: { tenantId: string; settings: IBucketSettings }) => {
         disabled={test.isPending}
         onClick={() => test.mutate()}
       >
-        {test.isPending && <Loader className="--rotate" size={16} />}
+        {test.isPending && <Loader className="--rotate" />}
         {translate('tenant.settings.bucket.test.button.label')}
       </button>
 

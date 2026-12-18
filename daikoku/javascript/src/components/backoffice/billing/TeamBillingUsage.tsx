@@ -121,7 +121,7 @@ export const TeamBillingUsage = () => {
               aria-label={translate('billing.table.invoices')}
               onClick={() => openInvoices(row)}
             >
-              <ExternalLink size={16} />
+              <ExternalLink />
             </button>
           </div>
         );

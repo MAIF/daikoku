@@ -24,6 +24,118 @@ class GraphQLControllerSpec()
     with IntegrationPatience {
 
   "with graphql query a user" can {
+    "filter visible apis by favorites before pagination and facet aggregation" in {
+      Await.result(waitForDaikokuSetup(), 5.second)
+      val publicTenant = tenant.copy(isPrivate = false)
+      val favorite = defaultApi.api.copy(
+        id = ApiId("favorite-api"),
+        name = "Favorite API",
+        state = ApiState.Published,
+        visibility = ApiVisibility.Public,
+        tags = Set("shared", "favorite-tag"),
+        categories = Set("shared-category", "favorite-category")
+      )
+      val otherFavorite = favorite.copy(
+        id = ApiId("other-favorite-api"),
+        name = "Other favorite API",
+        tags = Set("other-tag"),
+        categories = Set("other-category")
+      )
+      val notFavorite = favorite.copy(
+        id = ApiId("not-favorite-api"),
+        name = "Not favorite API",
+        tags = Set("shared", "unstarred-tag"),
+        categories = Set("shared-category", "unstarred-category")
+      )
+      val hiddenFavorite = favorite.copy(
+        id = ApiId("hidden-favorite-api"),
+        name = "Hidden favorite API",
+        team = teamConsumerId,
+        visibility = ApiVisibility.Private
+      )
+      val favoriteUser = userAdmin.copy(
+        starredApis = Set(favorite.id, otherFavorite.id, hiddenFavorite.id)
+      )
+      setupEnvBlocking(
+        tenants = Seq(publicTenant),
+        users = Seq(favoriteUser),
+        teams = Seq(
+          teamOwner.copy(
+            users = Set(UserWithPermission(favoriteUser.id, Administrator))
+          )
+        ),
+        apis = Seq(favorite, otherFavorite, notFavorite, hiddenFavorite),
+        usagePlans = defaultApi.plans
+      )
+      val session = loginWithBlocking(favoriteUser, publicTenant)
+      val query =
+        """query ($filterTable: JsArray, $limit: Int, $offset: Int) {
+          |  visibleApis(filterTable: $filterTable, limit: $limit, offset: $offset) {
+          |    apis { api { _id } }
+          |    total
+          |    totalFiltered
+          |    tags { value total }
+          |    categories { value total }
+          |  }
+          |}""".stripMargin
+      def request(filters: JsArray, limit: Int = 10, offset: Int = 0) =
+        Json.obj(
+          "query" -> query,
+          "variables" -> Json.obj(
+            "filterTable" -> Json.stringify(filters),
+            "limit" -> limit,
+            "offset" -> offset
+          )
+        )
+      def visible(filters: JsArray, limit: Int = 10, offset: Int = 0): JsValue = {
+        val response = httpJsonCallBlocking(
+          path = "/api/search",
+          method = "POST",
+          body = Some(request(filters, limit, offset))
+        )(using publicTenant, session)
+        response.status mustBe 200
+        (response.json \ "errors").toOption mustBe None
+        (response.json \ "data" \ "visibleApis").get
+      }
+      def ids(result: JsValue): Set[String] =
+        (result \ "apis").as[Seq[JsValue]]
+          .map(api => (api \ "api" \ "_id").as[String])
+          .toSet
+
+      val favoriteFilter = Json.obj("id" -> "onlyFavorite", "value" -> true)
+      val allIds = Set(favorite.id.value, otherFavorite.id.value, notFavorite.id.value)
+      ids(visible(Json.arr())) mustBe allIds
+      ids(visible(Json.arr(Json.obj("id" -> "onlyFavorite", "value" -> false)))) mustBe allIds
+
+      val favorites = visible(Json.arr(favoriteFilter))
+      ids(favorites) mustBe Set(favorite.id.value, otherFavorite.id.value)
+      (favorites \ "total").as[Int] mustBe 3
+      (favorites \ "totalFiltered").as[Int] mustBe 2
+      val tags = (favorites \ "tags").as[Seq[JsValue]]
+        .map(tag => (tag \ "value").as[String] -> (tag \ "total").as[Int]).toMap
+      val categories = (favorites \ "categories").as[Seq[JsValue]]
+        .map(category => (category \ "value").as[String] -> (category \ "total").as[Int]).toMap
+      tags mustBe Map("shared" -> 1, "favorite-tag" -> 1, "other-tag" -> 1)
+      categories mustBe Map("shared-category" -> 1, "favorite-category" -> 1, "other-category" -> 1)
+
+      val firstPage = visible(Json.arr(favoriteFilter), limit = 1)
+      val secondPage = visible(Json.arr(favoriteFilter), limit = 1, offset = 1)
+      ids(firstPage).size mustBe 1
+      ids(secondPage).size mustBe 1
+      (ids(firstPage) ++ ids(secondPage)) mustBe ids(favorites)
+      (firstPage \ "totalFiltered").as[Int] mustBe 2
+      ids(visible(Json.arr(favoriteFilter, Json.obj("id" -> "research", "value" -> "^Favorite")))) mustBe Set(favorite.id.value)
+
+      val guest = httpJsonCallWithoutSessionBlocking(
+        path = "/api/search",
+        method = "POST",
+        body = Some(request(Json.arr(favoriteFilter)))
+      )(using publicTenant)
+      guest.status mustBe 200
+      (guest.json \ "errors").toOption mustBe None
+      ids((guest.json \ "data" \ "visibleApis").get) mustBe Set.empty[String]
+    }
+
     "not expose private Swagger headers" in {
       Await.result(waitForDaikokuSetup(), 5.second)
       val privateHeaders = Map("Authorization" -> "Bearer private-token")

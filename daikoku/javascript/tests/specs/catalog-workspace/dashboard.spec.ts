@@ -46,6 +46,110 @@ test('Guest user can access to the dashboard', async ({ page }) => {
   await expect(page.locator('.dashboard-tile', { hasText: 'Demandes à valider' })).toBeHidden();
 });
 
+test('Catalog tour has two steps for guests', async ({ page }) => {
+  await page.goto(ACCUEIL);
+  await page.getByRole('button', { name: 'Lancer la visite guidée' }).click();
+  const dialog = page.getByRole('alertdialog');
+  await expect(dialog.getByRole('img', { name: 'Étape 1 sur 2' })).toBeVisible();
+  await expect(dialog.locator('.dashboard-tour__step')).toHaveCount(2);
+  await expect(dialog.getByRole('checkbox')).toHaveCount(0);
+  await dialog.getByRole('button', { name: 'Suivant' }).click();
+  await expect(dialog.getByRole('img', { name: 'Étape 2 sur 2' })).toBeVisible();
+  await expect(dialog.getByRole('checkbox', { name: "J'ai compris, ne plus afficher ce guide." })).toBeVisible();
+  await dialog.getByRole('button', { name: 'Terminer' }).click();
+  await expect(dialog).toBeHidden();
+});
+
+test('Catalog help preserves the current search', async ({ page }) => {
+  await page.goto(ACCUEIL);
+  await loginAs(DWIGHT, page);
+
+  const search = page.getByPlaceholder('Rechercher une API...');
+  await search.fill('API papier');
+  await page.getByRole('button', { name: 'Lancer la visite guidée' }).click();
+  await expect(search).toHaveValue('API papier');
+  await page.keyboard.press('Escape');
+  await expect(page.getByRole('alertdialog')).toBeHidden();
+  await expect(page.getByRole('button', { name: 'Lancer la visite guidée' })).toBeVisible();
+  await expect(search).toHaveValue('API papier');
+
+  await page.getByRole('tab', { name: 'Favoris' }).click();
+  await expect(search).toHaveValue('API papier');
+  await page.getByRole('button', { name: 'Lancer la visite guidée' }).click();
+  await expect(page.getByRole('tab', { name: 'Toutes les APIs' })).toHaveAttribute('aria-selected', 'true');
+  await page.keyboard.press('Escape');
+});
+
+test('Catalog tour started from favorites finishes on all APIs', async ({ page }) => {
+  await page.goto(ACCUEIL);
+  await loginAs(DWIGHT, page);
+  await page.setViewportSize({ width: 375, height: 812 });
+
+  await page.getByRole('tab', { name: 'Favoris' }).click();
+  await page.getByRole('button', { name: 'Lancer la visite guidée' }).click();
+
+  await expect(page.getByRole('tab', { name: 'Toutes les APIs' })).toHaveAttribute('aria-selected', 'true');
+  const tabs = page.getByRole('alertdialog', { name: 'Toutes les APIs et favoris' });
+  await expect(tabs).toContainText('apparaissent en premier');
+  await expect(tabs.getByRole('heading')).toHaveCSS('font-size', '16px');
+  await expect(tabs.getByRole('heading')).toHaveCSS('font-weight', '700');
+  await expect(tabs.getByRole('img', { name: 'Étape 1 sur 3' })).toBeVisible();
+  await expect(tabs.locator('.dashboard-tour__step')).toHaveCount(3);
+  await expect(tabs.locator('.dashboard-tour__step.--active')).toHaveCSS('width', '12px');
+  await expect(tabs.locator('.dashboard-tour__step.--active')).toHaveCSS('height', '4px');
+  await expect(tabs.locator('.dashboard-tour__step:not(.--active)').first()).toHaveCSS('width', '4px');
+  await expect(tabs.getByRole('checkbox')).toHaveCount(0);
+  await tabs.getByRole('button', { name: 'Suivant' }).click();
+  const filters = page.getByRole('alertdialog', { name: 'Trouver une API' });
+  await expect(filters.getByRole('img', { name: 'Étape 2 sur 3' })).toBeVisible();
+  await filters.getByRole('button', { name: 'Suivant' }).click();
+  const subscriptions = page.getByRole('alertdialog', { name: 'Souscrire à plusieurs APIs' });
+  await expect(subscriptions).toBeVisible();
+  await expect.poll(() => subscriptions.evaluate(el => el.scrollWidth <= el.clientWidth)).toBe(true);
+  await expect(subscriptions.getByRole('img', { name: 'Étape 3 sur 3' })).toBeVisible();
+  const dismiss = subscriptions.getByRole('checkbox', { name: "J'ai compris, ne plus afficher ce guide." });
+  await dismiss.check();
+  await dismiss.uncheck();
+
+  await subscriptions.getByRole('button', { name: 'Terminer' }).click();
+  await expect(page.getByRole('alertdialog')).toBeHidden();
+  await expect(page.getByRole('tab', { name: 'Toutes les APIs' })).toHaveAttribute('aria-selected', 'true');
+  await page.reload();
+  await expect(page.getByRole('button', { name: 'Lancer la visite guidée' })).toBeVisible();
+});
+
+test('Catalog tour dismissal is saved on finish and hides the help button after reload', async ({ page }) => {
+  await page.goto(ACCUEIL);
+  await loginAs(DWIGHT, page);
+
+  const start = page.getByRole('button', { name: 'Lancer la visite guidée' });
+  const dialog = page.getByRole('alertdialog');
+  const reachLastStep = async () => {
+    await start.click();
+    await dialog.getByRole('button', { name: 'Suivant' }).click();
+    await expect(dialog.getByRole('img', { name: 'Étape 2 sur 3' })).toBeVisible();
+    await dialog.getByRole('button', { name: 'Suivant' }).click();
+    await expect(dialog.getByRole('img', { name: 'Étape 3 sur 3' })).toBeVisible();
+  };
+
+  await reachLastStep();
+  await dialog.getByRole('checkbox', { name: "J'ai compris, ne plus afficher ce guide." }).check();
+  await page.keyboard.press('Escape');
+  await expect(dialog).toBeHidden();
+  await expect(start).toBeVisible();
+  await expect.poll(() => page.evaluate(() => localStorage.getItem('dashboard-tour-dismissed'))).toBeNull();
+
+  await reachLastStep();
+  await dialog.getByRole('checkbox', { name: "J'ai compris, ne plus afficher ce guide." }).check();
+  await dialog.getByRole('button', { name: 'Terminer' }).click();
+  await expect(dialog).toBeHidden();
+  await expect(start).toBeHidden();
+  await expect.poll(() => page.evaluate(() => localStorage.getItem('dashboard-tour-dismissed'))).toBe('true');
+  await page.reload();
+  await expect(page.getByRole('tab', { name: 'Toutes les APIs' })).toBeVisible();
+  await expect(start).toBeHidden();
+});
+
 test('User non producer can access to the dashboard', async ({ page }) => {
   await page.goto(ACCUEIL);
   await loginAs(DWIGHT, page)
@@ -219,7 +323,7 @@ for (const reuseExistingKeyring of [false, true]) {
     await expect(firstPageCheckbox).toBeVisible();
     const firstApiLabel = await firstPageCheckbox.getAttribute('aria-label');
     await firstPageCheckbox.check();
-    await expect(page.getByText('1 ligne sélectionnée', { exact: true })).toBeVisible();
+    await expect(page.getByText('1 API sélectionnée (sur 25 affichées)', { exact: true })).toBeVisible();
     const firstApiIndex = Number(firstApiLabel?.match(/Batch UI API-(\d+)/)?.[1]);
 
     await page.getByRole('button', { name: 'Page 2' }).click();
@@ -227,11 +331,11 @@ for (const reuseExistingKeyring of [false, true]) {
       .getByRole('checkbox', { name: /Sélectionner l'API Batch UI API-/ })
       .first();
     await expect(secondPageCheckbox).toBeVisible();
-    await expect(page.getByText('1 ligne sélectionnée', { exact: true })).toBeVisible();
+    await expect(page.getByText('1 API sélectionnée (sur 25 affichées)', { exact: true })).toBeVisible();
     const secondApiLabel = await secondPageCheckbox.getAttribute('aria-label');
     expect(secondApiLabel).not.toBe(firstApiLabel);
     await secondPageCheckbox.check();
-    await expect(page.getByText('2 lignes sélectionnées', { exact: true })).toBeVisible();
+    await expect(page.getByText('2 APIs sélectionnées (sur 25 affichées)', { exact: true })).toBeVisible();
     const secondApiIndex = Number(secondApiLabel?.match(/Batch UI API-(\d+)/)?.[1]);
 
     await page.getByRole('button', { name: 'Souscrire aux APIs sélectionnées' }).click();

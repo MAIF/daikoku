@@ -209,7 +209,7 @@ const SortableDocItem = (props: SortableDocItemProps) => {
         aria-label={translate({ key: 'doc.tree.edit', replacements: [props.item.title] })}
         onClick={props.onEdit}
       >
-        <Pencil size={14} />
+        <Pencil />
       </button>
 
       <button
@@ -218,7 +218,7 @@ const SortableDocItem = (props: SortableDocItemProps) => {
         aria-label={translate({ key: 'doc.tree.delete', replacements: [props.item.title] })}
         onClick={props.onDelete}
       >
-        <Trash2 size={14} />
+        <Trash2 />
       </button>
     </li>
   );

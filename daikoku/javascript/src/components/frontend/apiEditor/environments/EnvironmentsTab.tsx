@@ -376,7 +376,7 @@ export const EnvironmentsTab = (props: EnvironmentsTabProps) => {
           aria-label={label}
           onClick={() => openLoginOrRegisterModal({ tenant })}
         >
-          <KeyRound size={16} />
+          <KeyRound />
         </button>
       );
     }
@@ -393,7 +393,7 @@ export const EnvironmentsTab = (props: EnvironmentsTabProps) => {
         <span className="d-inline-flex cursor-forbidden">
           <SubscriptionHelp help={subscriptionHelp}>
             <button type="button" className="btn --tertiary --small --icon-only" aria-label={label} disabled>
-              <KeyRound size={16} />
+              <KeyRound />
             </button>
           </SubscriptionHelp>
         </span>
@@ -415,7 +415,7 @@ export const EnvironmentsTab = (props: EnvironmentsTabProps) => {
         aria-label={label}
         onClick={() => setSheet({ kind: 'request', plans: [plan] })}
       >
-        <KeyRound size={16} />
+        <KeyRound />
       </button>
     );
   };
@@ -435,12 +435,12 @@ export const EnvironmentsTab = (props: EnvironmentsTabProps) => {
           aria-haspopup="menu"
           aria-label={translate(byEnvironment ? 'environment.actions.aria.label' : 'plan.actions.aria.label')}
         >
-          <EllipsisVertical size={16} />
+          <EllipsisVertical />
         </button>
         <ul className="dropdown-menu" role="menu" aria-labelledby={buttonId}>
           <li role="none">
             <button role="menuitem" className="dropdown-item d-flex gap-2 align-items-center" onClick={() => editEnvironment(usagePlan, false)}>
-              <Pencil size={16} />
+              <Pencil />
               {translate('Edit')}
             </button>
           </li>
@@ -450,7 +450,7 @@ export const EnvironmentsTab = (props: EnvironmentsTabProps) => {
               className="dropdown-item d-flex gap-2 align-items-center"
               onClick={() => editEnvironment(usagePlan, false, 'process')}
             >
-              <Workflow size={16} />
+              <Workflow />
               {translate('pricing.edit.process.btn.label')}
             </button>
           </li>
@@ -474,7 +474,7 @@ export const EnvironmentsTab = (props: EnvironmentsTabProps) => {
                       )
                     }
                   >
-                    <CopyPlus size={16} />
+                    <CopyPlus />
                     {translate(byEnvironment ? 'pricing.clone.env.btn.label' : 'Duplicate plan')}
                   </button>
                 </li>
@@ -486,7 +486,7 @@ export const EnvironmentsTab = (props: EnvironmentsTabProps) => {
                     className="dropdown-item d-flex gap-2 align-items-center"
                     onClick={() => exportEntity('usage-plan', plan._id)}
                   >
-                    <Download size={16} />
+                    <Download />
                     {translate('remote-catalog.exportEntity.button')}
                   </button>
                 </li>
@@ -497,7 +497,7 @@ export const EnvironmentsTab = (props: EnvironmentsTabProps) => {
                   className="dropdown-item d-flex gap-2 align-items-center danger"
                   onClick={() => deleteEnvironment(plan)}
                 >
-                  <Trash2 size={16} />
+                  <Trash2 />
                   {translate(byEnvironment ? 'pricing.delete.env.btn.label' : 'Delete plan')}
                 </button>
               </li>
@@ -600,7 +600,7 @@ export const EnvironmentsTab = (props: EnvironmentsTabProps) => {
         toolbar={
           isOwner && (
             <button type="button" className="btn --primary" onClick={createEnvironment}>
-              <Plus size={16} />
+              <Plus />
               {translate(
                 byEnvironment
                   ? 'api.pricings.creation.environment.button.label'

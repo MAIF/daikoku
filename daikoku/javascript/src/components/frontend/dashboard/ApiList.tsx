@@ -1,7 +1,8 @@
 import { skipToken, useQuery, useQueryClient } from "@tanstack/react-query"
 import { createColumnHelper, RowSelectionState } from "@tanstack/react-table"
-import { MessageCircleMore, MoreVertical } from "lucide-react"
-import { useContext, useMemo, useState } from "react"
+import { HelpCircle, MessageCircleMore, MoreVertical, X } from "lucide-react"
+import { useContext, useEffect, useMemo, useRef, useState } from "react"
+import { Joyride, STATUS, type Step, type TooltipRenderProps } from "react-joyride"
 import { Link, useNavigate } from "react-router-dom"
 import { toast } from "sonner"
 
@@ -11,17 +12,91 @@ import * as Services from '../../../services'
 import { IApiAuthoWithCount, IApiWithAuthorization, TOption } from "../../../types"
 import { isError } from "../../../types/api"
 import { DynamicTable, FetchData, FetchResult, FilterDef, type DynamicTableFeatures } from "../../inputs/DynamicTable"
-import { ActionWithTeamSelector } from "../../utils"
+import { ActionWithTeamSelector, TabItem, Tabs } from "../../utils"
 import { arrayStringToTOps } from "../../utils/function"
 import { Spinner } from "../../utils/Spinner"
 import StarsButton from "../api/StarsButton"
 import { SimpleTeamSelector } from "../api/SimpleTeamSelector"
 import { eligibleBatchTeams } from "../../utils/teams"
+import { QUERY_KEYS } from "../../../constants/queryKeys"
+import { Checkbox } from "../../inputs/Checkbox"
 
 // ─── Types ───────────────────────────────────────────────────────────────────
 
 type ApiListProps = {
   apiGroupId?: string
+}
+
+type DashboardView = 'all' | 'fav' | 'help'
+
+const DASHBOARD_TOUR_DISMISSED_KEY = 'dashboard-tour-dismissed'
+
+const DashboardTourTooltip = ({
+  backProps, closeProps, index, isLastStep, primaryProps, size, step, tooltipProps,
+}: TooltipRenderProps) => {
+  const { translate } = useContext(I18nContext)
+  const [dismissOnFinish, setDismissOnFinish] = useState(false)
+
+  return (
+    <div
+      className="react-joyride__tooltip dashboard-tour"
+      style={step.styles.tooltip}
+      {...tooltipProps}
+      aria-labelledby="dashboard-tour-title"
+      aria-describedby="dashboard-tour-content"
+    >
+      <div style={step.styles.tooltipContainer}>
+        <h4 id="dashboard-tour-title" className="dashboard-tour__title">{step.title}</h4>
+        <div id="dashboard-tour-content" className="dashboard-tour__content" style={step.styles.tooltipContent}>{step.content}</div>
+      </div>
+      {isLastStep && (
+        <label className="dashboard-tour__dismiss">
+          <Checkbox
+            variant="small"
+            checked={dismissOnFinish}
+            onChange={event => setDismissOnFinish(event.target.checked)}
+          />
+          {translate('dashboard.tour.dismiss')}
+        </label>
+      )}
+      <div className="dashboard-tour__footer">
+        <div
+          className="dashboard-tour__steps"
+          role="img"
+          aria-label={translate({
+            key: 'dashboard.tour.progress',
+            replacements: [String(index + 1), String(size)],
+          })}
+        >
+          {Array.from({ length: size }, (_, stepIndex) => (
+            <span
+              key={stepIndex}
+              className={`dashboard-tour__step${stepIndex === index ? ' --active' : ''}`}
+            />
+          ))}
+        </div>
+        {index > 0 && <button type="button" className="btn --secondary" {...backProps} />}
+        <button
+          type="button"
+          className="btn --primary"
+          {...primaryProps}
+          onClick={event => {
+            if (isLastStep && dismissOnFinish) {
+              localStorage.setItem(DASHBOARD_TOUR_DISMISSED_KEY, 'true')
+            }
+            primaryProps.onClick(event)
+          }}
+        />
+      </div>
+      <button
+        type="button"
+        style={{ ...step.styles.buttonClose, width: 'auto', height: 'auto' }}
+        {...closeProps}
+      >
+        <X size={14} aria-hidden="true" />
+      </button>
+    </div>
+  )
 }
 
 // ─── Component ───────────────────────────────────────────────────────────────
@@ -56,6 +131,58 @@ export const ApiList = (props: ApiListProps) => {
   // producers and tags are populated as a side-effect of fetchData
   const [producers, setProducers] = useState<Array<TOption>>([])
   const [tags, setTags] = useState<Array<string>>([])
+
+  const [tab, setTab] = useState<DashboardView>('all')
+  const [catalogTab, setCatalogTab] = useState<Exclude<DashboardView, 'help'>>('all')
+  const [tourSteps, setTourSteps] = useState<Step[]>([])
+  const [tourDismissed, setTourDismissed] = useState(
+    () => localStorage.getItem(DASHBOARD_TOUR_DISMISSED_KEY) === 'true'
+  )
+  const catalogPanel = useRef<HTMLDivElement>(null)
+  const catalogTabs = useRef<HTMLDivElement>(null)
+  const tourRunning = tourSteps.length > 0
+
+  const endTour = () => {
+    setTourSteps([])
+    setTourDismissed(localStorage.getItem(DASHBOARD_TOUR_DISMISSED_KEY) === 'true')
+    catalogPanel.current?.focus()
+  }
+
+  useEffect(() => {
+    if (!tourRunning) return
+    const onKeyDown = (event: KeyboardEvent) => {
+      if (event.key === 'Escape') endTour()
+    }
+    window.addEventListener('keydown', onKeyDown)
+    return () => window.removeEventListener('keydown', onKeyDown)
+  }, [tourRunning])
+
+  const startTour = () => {
+    const steps: Step[] = [{
+      target: () => catalogTabs.current?.querySelector<HTMLElement>('[role="tablist"]') ?? null,
+      title: translate('dashboard.tour.tabs.title'),
+      content: translate('dashboard.tour.tabs.description'),
+    }, {
+      target: () => catalogPanel.current?.querySelector<HTMLElement>('[data-table-filters]') ?? null,
+      title: translate('dashboard.help.filters.title'),
+      content: translate(connectedUser.isGuest
+        ? 'dashboard.tour.filters.guest'
+        : 'dashboard.tour.filters.signed-in'),
+    }]
+    if (!connectedUser.isGuest) {
+      steps.push({
+        target: () => catalogPanel.current?.querySelector<HTMLElement>(
+          '[data-table-row-selection]:enabled'
+        ) ?? null,
+        title: translate('dashboard.help.batch.title'),
+        content: translate('dashboard.help.batch.select'),
+        placement: 'right',
+      })
+    }
+    setCatalogTab('all')
+    setTab('all')
+    setTourSteps(steps)
+  }
 
   const askForApiAccess = (apiWithAuth: IApiWithAuthorization, teams: string[]) =>
     Services.askForApiAccess(teams, apiWithAuth.api._id).then(() => {
@@ -210,12 +337,12 @@ export const ApiList = (props: ApiListProps) => {
               <div className="dropdown d-flex justify-content-end">
                 <button
                   type="button"
-                  className="btn --secondary --icon-only"
+                  className="btn --tertiary --icon-only"
                   data-bs-toggle="dropdown"
                   aria-expanded="false"
                   aria-label={translate('dashboard.more.creation.option.button.label')}
                 >
-                  <MoreVertical size={16} />
+                  <MoreVertical />
                 </button>
                 <div className="dropdown-menu dropdown-menu-end">
                   <ActionWithTeamSelector
@@ -248,7 +375,7 @@ export const ApiList = (props: ApiListProps) => {
   const fetchData: FetchData<IApiWithAuthorization> = ({ limit, offset, filters, sorting }) =>
     customGraphQLClient
       .request<{ visibleApis: IApiAuthoWithCount }>(Services.graphql.myVisibleApis, {
-        filterTable: JSON.stringify(filters),
+        filterTable: JSON.stringify([...filters, { id: 'onlyFavorite', value: catalogTab === 'fav' }]),
         sortingTable: JSON.stringify(sorting),
         groupId: props.apiGroupId,
         limit,
@@ -311,60 +438,127 @@ export const ApiList = (props: ApiListProps) => {
 
   const myTeams = myTeamsRequest.data
 
+  const tabs: Array<TabItem<DashboardView>> = [
+    { id: 'all', label: translate('dashboard.tab.all.label') },
+    { id: 'fav', label: translate('dashboard.tab.favorite.label') },
+  ]
+
+  const queryKey = QUERY_KEYS.apiList(catalogTab === 'fav')
+
   return (
-    <DynamicTable<IApiWithAuthorization>
-      queryKey={['apis']}
-      columns={columns}
-      fetchData={fetchData}
-      filters={filters}
-      pageSize={pageSize}
-      getRowId={row => row.api._id}
-      getRowAriaLabel={row => row.api.name}
-      getRowSelectionAriaLabel={row => translate({
-        key: 'table.select.row.label',
-        replacements: [row.api.name],
-      })}
-      countLabelKey="API"
-      enableRowSelection={!connectedUser.isGuest}
-      persistSelectionAcrossPages
-      rowSelection={rowSelection}
-      setRowSelection={setRowSelection}
-      initialSelectedRows={selectedApis}
-      onSelectionChange={(apis) => queryClient.setQueryData(selectionQueryKey, apis)}
-      isRowSelectable={(row) =>
-        ['published', 'deprecated'].includes(row.api.state) &&
-        row.api.possibleUsagePlans.length > 0 &&
-        eligibleBatchTeams(myTeams, [row], tenant.subscriptionSecurity).length > 0
-      }
-      bulkActions={[
-        {
-          label: translate('subscription.batch.select.apis.action'),
-          resetSelectionOnSuccess: false,
-          onClick: async (selectedApis) => {
-            const teams = eligibleBatchTeams(myTeams, selectedApis, tenant.subscriptionSecurity);
-            openCustomModal({
-              title: translate('team.selection.title'),
-              content: (
-                teams.length === 0 ? (
-                  <p>{translate('subscription.batch.no.available.team')}</p>
-                ) : (
-                  <SimpleTeamSelector
-                    teams={teams.map((team) => ({ team, disabledFor: [] }))}
-                    showApiKeySelectModal={(teamId) => {
-                      const team = teams.find((candidate) => candidate._id === teamId);
-                      if (!team) return;
-                      close();
-                      navigate('/apis/subscriptions/keyrings', {
-                        state: { apis: selectedApis, team, selectionQueryKey },
-                      });
-                    }}
-                  />
-                )
-              ),
-            })
-          },
-        },
-      ]}
-    />
+    <>
+      {tourRunning && (
+        <Joyride
+          run
+          continuous
+          scrollToFirstStep
+          steps={tourSteps}
+          tooltipComponent={DashboardTourTooltip}
+          locale={{
+            back: translate('Back'),
+            close: translate('Close'),
+            last: translate('dashboard.tour.finish'),
+            next: translate('Next'),
+          }}
+          options={{
+            skipBeacon: true,
+            blockTargetInteraction: true,
+            closeButtonAction: 'skip',
+            dismissKeyAction: false,
+            overlayClickAction: false,
+            primaryColor: 'var(--primary-color, var(--primitive-primary-600, #29438d))',
+            zIndex: 1050,
+          }}
+          onEvent={({ status }) => {
+            if (status === STATUS.FINISHED || status === STATUS.SKIPPED) endTour()
+          }}
+        />
+      )}
+      <div ref={catalogTabs} className="api-catalog-tabs">
+        <Tabs
+          idPrefix="api-editor"
+          label={translate('dashboard.api.list.title')}
+          tabs={tabs}
+          activeTab={tab}
+          onChange={t => {
+            setTourSteps([])
+            setTab(t)
+            if (t !== 'help') setCatalogTab(t)
+          }}
+        />
+      </div>
+      <div
+        ref={catalogPanel}
+        tabIndex={-1}
+        role="tabpanel"
+        id={`api-editor-panel-${tab}`}
+        aria-labelledby={`api-editor-tab-${tab}`}
+      >
+        <DynamicTable<IApiWithAuthorization>
+          queryKey={queryKey}
+          columns={columns}
+          fetchData={fetchData}
+          filters={filters}
+          pageSize={pageSize}
+          getRowId={row => row.api._id}
+          getRowAriaLabel={row => row.api.name}
+          getRowSelectionAriaLabel={row => translate({
+            key: 'table.select.row.label',
+            replacements: [row.api.name],
+          })}
+          countLabelKey="API"
+          enableRowSelection={!connectedUser.isGuest}
+          persistSelectionAcrossPages
+          rowSelection={rowSelection}
+          setRowSelection={setRowSelection}
+          initialSelectedRows={selectedApis}
+          onSelectionChange={(apis) => queryClient.setQueryData(selectionQueryKey, apis)}
+          isRowSelectable={(row) =>
+            ['published', 'deprecated'].includes(row.api.state) &&
+            row.api.possibleUsagePlans.length > 0 &&
+            eligibleBatchTeams(myTeams, [row], tenant.subscriptionSecurity).length > 0
+          }
+          bulkActions={[
+            {
+              label: translate('subscription.batch.select.apis.action'),
+              resetSelectionOnSuccess: false,
+              onClick: async (selectedApis) => {
+                const teams = eligibleBatchTeams(myTeams, selectedApis, tenant.subscriptionSecurity);
+                openCustomModal({
+                  title: translate('team.selection.title'),
+                  content: (
+                    teams.length === 0 ? (
+                      <p>{translate('subscription.batch.no.available.team')}</p>
+                    ) : (
+                      <SimpleTeamSelector
+                        teams={teams.map((team) => ({ team, disabledFor: [] }))}
+                        showApiKeySelectModal={(teamId) => {
+                          const team = teams.find((candidate) => candidate._id === teamId);
+                          if (!team) return;
+                          close();
+                          navigate('/apis/subscriptions/keyrings', {
+                            state: { apis: selectedApis, team, selectionQueryKey },
+                          });
+                        }}
+                      />
+                    )
+                  ),
+                })
+              },
+            },
+          ]}
+        />
+      </div>
+      {!tourDismissed && (
+        <button
+          type="button"
+          className="btn --icon-only btn-help"
+          aria-label={translate('dashboard.tour.start')}
+          onClick={startTour}
+        >
+          <HelpCircle />
+        </button>
+      )}
+    </>
   )
 }

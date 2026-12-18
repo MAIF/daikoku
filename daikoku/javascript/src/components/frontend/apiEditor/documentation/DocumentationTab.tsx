@@ -222,13 +222,13 @@ export const DocumentationTab = (props: DocumentationTabProps) => {
           {isOwner && (
             <div className="d-flex justify-content-center gap-2">
               <button type="button" className="btn --primary" onClick={openNewPage}>
-                <Plus size={16} />
+                <Plus />
                 {translate('doc.empty.create')}
               </button>
 
               {props.canImport && (
                 <button type="button" className="btn --secondary" onClick={importPages}>
-                  <Download size={16} />
+                  <Download />
                   {translate('doc.import')}
                 </button>
               )}
@@ -253,7 +253,7 @@ export const DocumentationTab = (props: DocumentationTabProps) => {
                 aria-pressed={managing}
                 onClick={() => setManaging(!managing)}
               >
-                {managing ? <Check size={14} /> : <Settings2 size={14} />}
+                {managing ? <Check /> : <Settings2 />}
                 {translate(managing ? 'doc.tree.manage.done' : 'doc.tree.manage')}
               </button>
             )}
@@ -272,13 +272,13 @@ export const DocumentationTab = (props: DocumentationTabProps) => {
           {managing && (
             <div className="api-doc__sidebar-actions">
               <button type="button" className="btn --secondary --small" onClick={openNewPage}>
-                <Plus size={14} />
+                <Plus />
                 {translate('doc.tree.add')}
               </button>
 
               {props.canImport && (
                 <button type="button" className="btn --tertiary --small" onClick={importPages}>
-                  <Download size={14} />
+                  <Download />
                   {translate('doc.import')}
                 </button>
               )}
@@ -292,7 +292,7 @@ export const DocumentationTab = (props: DocumentationTabProps) => {
 
             {isOwner && (
               <button type="button" className="btn --secondary --small" onClick={() => openPage(currentPage.id)}>
-                <Pencil size={14} />
+                <Pencil />
                 {translate('doc.page.edit')}
               </button>
             )}

@@ -33,6 +33,7 @@ import {
   IUser,
   IUserSimple,
   OAuthSettings,
+  ITeamAdminSimple,
 } from '../types';
 import {
   IApi,
@@ -91,6 +92,9 @@ const fromRestPlan = (plan: RestUsagePlan): IUsagePlan => ({
 
 const readPlan = (plan: RestUsagePlan | ResponseError): IUsagePlan | ResponseError =>
   isError(plan) ? plan : fromRestPlan(plan);
+
+export const getTenantAdminTeam = (): PromiseWithError<ITeamAdminSimple> =>
+  customFetch("/api/teams/admin")
 
 export const me = (): PromiseWithError<IUser> => customFetch('/api/me');
 export const getUserContext = (): PromiseWithError<IStateContext> => customFetch('/api/me/context');

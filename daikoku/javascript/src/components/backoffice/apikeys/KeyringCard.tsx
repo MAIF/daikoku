@@ -757,9 +757,9 @@ export const KeyringCard = ({ api, keyring, currentTeam, pendingCount = 0 }: Key
                     id={`dropdown-${sub._id}`}
                   >
                     {rowPending ? (
-                      <Loader className="--rotate" size={24} />
+                      <Loader className="--rotate" />
                     ) : (
-                      <EllipsisVertical style={{ fontSize: '18px' }} />
+                      <EllipsisVertical />
                     )}
                   </button>
                   <div

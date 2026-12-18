@@ -430,12 +430,12 @@ test('Selection de plans limitée', async ({ page, context }) => {
 
   await page.getByRole('listitem', { name: 'preprod' }).getByRole('checkbox').check();
   await page.getByRole('listitem', { name: 'prod', exact: true }).getByRole('checkbox').check();
-  await expect(page.getByText('2 lignes sélectionnées')).toBeVisible();
+  await expect(page.getByText('2 Plans sélectionnés (sur 3 affichés)')).toBeVisible();
 
   await page.getByRole('button', { name: 'Close toast' }).click();
 
   await page.getByRole('listitem', { name: 'dev' }).getByRole('checkbox').check();
-  await expect(page.getByText('3 lignes sélectionnées')).toBeVisible();
+  await expect(page.getByText('3 Plans sélectionnés (sur 3 affichés)')).toBeVisible();
 
 });
 

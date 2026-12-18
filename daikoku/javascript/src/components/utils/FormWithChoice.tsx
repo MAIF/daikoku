@@ -75,8 +75,8 @@ export const Collapse = (props: PropsWithChildren<CollapseProps>) => {
           type="button"
           className={classNames('mrf-btn', 'mrf-btn_sm', 'mrf-ml_5', { ['mrf-collapse_error']: props.errored })}
           onClick={toggle}>
-          {!!collapsed && <Eye size={16} />}
-          {!collapsed && <EyeOff size={16} />}
+          {!!collapsed && <Eye />}
+          {!collapsed && <EyeOff />}
         </button>
       </div>
       <div className={classNames('mrf-ml_10', {

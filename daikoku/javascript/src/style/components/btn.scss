@@ -165,6 +165,11 @@ $btn-disabled: variables.$neutral-color-600; // disabled (texte/bordure/fond gri
   cursor: pointer;
   transition: background-color .15s ease, border-color .15s ease, color .15s ease, box-shadow .15s ease;
 
+  svg {
+    width: 16px;
+    height: 16px;
+  }
+
   &.--icon-only {
     padding: 8px;
   }
@@ -173,6 +178,11 @@ $btn-disabled: variables.$neutral-color-600; // disabled (texte/bordure/fond gri
     padding: 4px 12px;
     font-size: 12px;
     line-height: 16px;
+
+    svg {
+      width: 14px;
+      height: 14px;
+    }
 
     &.--icon-only {
       padding: 4px;
@@ -197,7 +207,8 @@ $btn-disabled: variables.$neutral-color-600; // disabled (texte/bordure/fond gri
       color: variables.$neutral-color-900
     }
 
-    &:active, &.active {
+    &:active,
+    &.active {
       cursor: grabbing;
 
       .drag-icon {
@@ -357,5 +368,25 @@ $btn-disabled: variables.$neutral-color-600; // disabled (texte/bordure/fond gri
     white-space: nowrap;
     text-wrap: nowrap;
     right: 0;
+  }
+}
+
+.btn.btn-help {
+  width: 56px;
+  height: 56px;
+  border-radius: 16px;
+  padding: 16px;
+
+  color: variables.$primary-color;
+  background-color: variables.$primary-color-050;
+  
+  position: absolute;
+  right: 24px;
+  bottom: 24px;
+  z-index: 100;
+  
+  &:hover {
+    background-color: variables.$primary-color-400;
+    color: variables.$primary-color-050;
   }
 }

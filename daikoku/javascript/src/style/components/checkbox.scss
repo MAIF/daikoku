@@ -12,17 +12,18 @@
     width: 100%;
     height: 100%;
     margin: 0;
-    border: 1px solid variables.$primary-color-400;
+    border: 2px solid variables.$neutral-color-900;
     border-radius: 4px;
     background: variables.$form-bg-color;
     cursor: pointer;
 
     &:checked {
-      border-color: variables.$primary-color;
+      border-color: variables.$neutral-color-900;
+      background-color: variables.$neutral-color-900;
     }
 
     &:focus-visible {
-      outline: 2px solid variables.$primary-color;
+      outline: 2px solid variables.$neutral-color-900;
       outline-offset: 3px;
     }
 
@@ -44,8 +45,17 @@
   svg {
     position: absolute;
     inset: 2px;
-    color: variables.$primary-color;
+    color: variables.$neutral-color-000;
     visibility: hidden;
     pointer-events: none;
+  }
+
+  &.--small {
+    width: 18px;
+    height: 18px;
+
+    svg {
+      inset: 2px;
+    }
   }
 }

@@ -1,5 +1,12 @@
 # Subscribe to an API
 
+## Catalog guide
+
+Use the **?** button in the API catalog to open its guided tour. The small indicators in the
+footer show your current step. On the final step, select **I understand, don't show this guide
+again.** and click **Finish** to hide the guide button. This preference is saved only in your
+browser's local storage, not in your account.
+
 ## Choose a plan
 First of all, you need to choose an API to subscribe. In the information page of the API, select the `Plans` tab.
 Here are presented the different pricing plans of the API (if team decides to present multiple plans).

@@ -21,13 +21,16 @@ test.beforeEach(async ({ page }) => {
   await page.route('**/api/search', async (route) => {
     const { query, variables } = route.request().postDataJSON();
     if (query.includes('visibleApis')) {
+      const filters = JSON.parse(variables.filterTable);
+      const research = filters.find((filter: { id: string }) => filter.id === 'research')?.value ?? '';
+      const filtered = apis.filter(({ api }) => api.name.includes(research));
       await route.fulfill({
         json: {
           data: {
             visibleApis: {
-              apis: apis.slice(variables.offset, variables.offset + variables.limit),
+              apis: filtered.slice(variables.offset, variables.offset + variables.limit),
               total: apis.length,
-              totalFiltered: apis.length,
+              totalFiltered: filtered.length,
               producers: [],
               tags: [],
             },
@@ -64,6 +67,10 @@ test('toggles all selectable catalog rows and completes a partial selection', as
 
   await selectAll.click();
   await expect(selectAll).toBeChecked();
+  await expect(page.locator('.table-header__counter .small')).toHaveText(
+    '19 APIs sélectionnées (sur 21 affichées)'
+  );
+  await expect(page.locator('.table-header__counter')).toHaveClass(/--highlighted/);
   await expect(rows.and(page.locator(':checked'))).toHaveCount(19);
   await expect(disabled).not.toBeChecked();
 
@@ -77,6 +84,9 @@ test('toggles all selectable catalog rows and completes a partial selection', as
   await expect(selectAll).toBeChecked();
 
   await page.getByRole('button', { name: 'Page 2', exact: true }).click();
+  await expect(page.locator('.table-header__counter .small')).toHaveText(
+    '19 APIs sélectionnées (sur 21 affichées)'
+  );
   const offPage = page.getByRole('checkbox', {
     name: "Sélectionner l'API Selection API 20",
     exact: true,
@@ -258,7 +268,7 @@ test('restores off-page APIs after a failed submission and clears selection only
       await page
         .getByRole('button', { name: 'Quitter et perdre le brouillon', exact: true })
         .click();
-      await expect(page.getByText('2 lignes sélectionnées', { exact: true })).toBeVisible();
+      await expect(page.getByText('2 APIs sélectionnées (sur 21 affichées)', { exact: true })).toBeVisible();
       await expect(
         page.getByRole('checkbox', {
           name: "Sélectionner l'API Selection API 0",

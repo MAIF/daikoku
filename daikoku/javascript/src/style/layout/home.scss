@@ -138,3 +138,52 @@ $tile_border_color: color-mix(in srgb, $tile_background_color 80%, #000);
     font-size: 20px;
   }
 }
+
+.dashboard-tour {
+
+  border-radius: 8px !important;
+
+  &__title {
+    margin: 0;
+    font-size: 16px;
+    font-weight: 700;
+    text-align: start;
+  }
+  
+  &__content {
+    text-align: justify;
+  }
+
+  &__dismiss {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    margin-bottom: 12px;
+    cursor: pointer;
+  }
+
+  &__footer {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+  }
+
+  &__steps {
+    display: flex;
+    flex-shrink: 0;
+    align-items: center;
+    gap: 4px;
+    margin-right: auto;
+  }
+
+  &__step {
+    width: 4px;
+    height: 4px;
+    background-color: variables.$neutral-color-300;
+
+    &.--active {
+      width: 12px;
+      background-color: variables.$primary-color;
+    }
+  }
+}
