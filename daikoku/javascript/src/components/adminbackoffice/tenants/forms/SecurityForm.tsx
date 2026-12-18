@@ -112,7 +112,7 @@ export const SecurityForm = (props: {
       },
     ];
 
-    if (teamQuery.data) {
+    if (teamQuery.data && !isError(teamQuery.data)) {
       templates.push({
         id: 'default-account-creation-admin',
         name: translate('tenant.security.account.creation.process.doc.default.workflow.admin'),
@@ -126,7 +126,7 @@ export const SecurityForm = (props: {
     }
 
     return templates;
-  }, [teamQuery.data?._id, translate]);
+  }, [teamQuery.data, translate]);
 
   const schema: Schema = {
     isPrivate: {
