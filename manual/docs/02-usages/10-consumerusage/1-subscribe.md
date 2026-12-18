@@ -3,7 +3,8 @@
 ## Find APIs in the catalog
 
 Open **Help** and select **Start guided tour** to learn about favorites and catalog filters.
-The catalog remains visible in the Help tab. If you are signed in and the results include an
+The catalog remains visible in the Help tab. Starting the tour switches to **All APIs**, even
+when launched from **Favorites**. If you are signed in and the results include an
 eligible API, the tour also points out the checkboxes used to select APIs for a grouped
 subscription. The tour does not change your filters or selection, and you can close it at any time.
 

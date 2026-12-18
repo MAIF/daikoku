@@ -104,7 +104,8 @@ export const ApiList = (props: ApiListProps) => {
         placement: 'right',
       })
     }
-    setTab(catalogTab)
+    setCatalogTab('all')
+    setTab('all')
     setTourSteps(steps)
   }
 
@@ -261,7 +262,7 @@ export const ApiList = (props: ApiListProps) => {
               <div className="dropdown d-flex justify-content-end">
                 <button
                   type="button"
-                  className="btn --secondary --icon-only"
+                  className="btn --tertiary --icon-only"
                   data-bs-toggle="dropdown"
                   aria-expanded="false"
                   aria-label={translate('dashboard.more.creation.option.button.label')}

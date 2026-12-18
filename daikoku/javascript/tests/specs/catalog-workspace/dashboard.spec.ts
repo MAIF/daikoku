@@ -66,14 +66,15 @@ test('Catalog help preserves the current search', async ({ page }) => {
   await page.getByRole('tab', { name: 'Aide' }).click();
   await expect(search).toHaveValue('API papier');
   await page.getByRole('button', { name: 'Lancer la visite guidée' }).click();
-  await expect(page.getByRole('tab', { name: 'Favoris' })).toHaveAttribute('aria-selected', 'true');
+  await expect(page.getByRole('tab', { name: 'Toutes les APIs' })).toHaveAttribute('aria-selected', 'true');
   await page.keyboard.press('Escape');
 });
 
-test('Catalog tour explains filters and grouped subscription', async ({ page }) => {
+test('Catalog tour started from favorites finishes on all APIs', async ({ page }) => {
   await page.goto(ACCUEIL);
   await loginAs(DWIGHT, page);
 
+  await page.getByRole('tab', { name: 'Favoris' }).click();
   await page.getByRole('tab', { name: 'Aide' }).click();
   await page.getByRole('button', { name: 'Lancer la visite guidée' }).click();
 
@@ -83,10 +84,12 @@ test('Catalog tour explains filters and grouped subscription', async ({ page }) 
   await tabs.getByRole('button', { name: 'Suivant' }).click();
   const filters = page.getByRole('alertdialog', { name: 'Trouver une API' });
   await filters.getByRole('button', { name: 'Suivant' }).click();
-  await expect(page.getByRole('alertdialog', { name: 'Souscrire à plusieurs APIs' })).toBeVisible();
+  const subscriptions = page.getByRole('alertdialog', { name: 'Souscrire à plusieurs APIs' });
+  await expect(subscriptions).toBeVisible();
 
-  await page.keyboard.press('Escape');
+  await subscriptions.getByRole('button', { name: 'Terminer' }).click();
   await expect(page.getByRole('alertdialog')).toBeHidden();
+  await expect(page.getByRole('tab', { name: 'Toutes les APIs' })).toHaveAttribute('aria-selected', 'true');
 });
 
 test('User non producer can access to the dashboard', async ({ page }) => {
