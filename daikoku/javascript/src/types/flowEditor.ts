@@ -1,4 +1,5 @@
-import type { ComponentType, ReactNode } from 'react';
+import React, { ComponentType, ReactNode } from 'react';
+import {IProcessTemplate, IValidationStep} from "./api";
 export type FlowEditorCard = { id: string; type: string };
 
 export type CardContentProps<Data> = {
@@ -41,4 +42,10 @@ export type FlowEditorProps<Card extends FlowEditorCard> = {
   end: ReactNode;
   canInsertAt?: (type: Card['type'], index: number) => boolean;
   canMoveTo?: (card: Card, destination: number) => boolean;
+  templates?: Array<{
+    id: string;
+    name: string;
+    steps: Card[];
+  }>;
+  onSelectTemplate?: (templateId: string, steps: Array<Card>) => void
 };

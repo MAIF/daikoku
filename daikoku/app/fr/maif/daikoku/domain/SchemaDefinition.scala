@@ -1245,6 +1245,11 @@ object SchemaDefinition {
             resolve = _.value.subscriptionProcess.checksum
           ),
           Field(
+            "subscriptionProcessTemplateId",
+            OptionType(StringType),
+            resolve = _.value.subscriptionProcess.templateId
+          ),
+          Field(
             "subscriptionBatchProcessChecksum",
             OptionType(StringType),
             resolve = _.value.subscriptionProcess.batchChecksum

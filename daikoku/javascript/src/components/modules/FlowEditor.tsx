@@ -20,7 +20,9 @@ export const FlowEditor = <Card extends FlowEditorCard>({
   start,
   end,
   canInsertAt,
-  canMoveTo
+  canMoveTo,
+  templates,
+  onSelectTemplate
 }: FlowEditorProps<Card>) => {
   const { translate } = useContext(I18nContext);
 
@@ -297,10 +299,24 @@ export const FlowEditor = <Card extends FlowEditorCard>({
       aria-label={translate('flow.editor.aria.label')}
     >
       <div
-        className="flow-editor__palette position-sticky top-0 z-2 rounded-3"
+        className="flow-editor__palette position-sticky top-0 z-2"
         role="group"
         aria-label={labels.palette}
       >
+        <div className="d-flex flex-wrap align-items-center gap-2 mb-2 small">
+        {templates?.map(template => (
+          <button
+            key={template.id}
+            type="button"
+            className="btn --secondary"
+            onClick={() => {
+              onSelectTemplate ? onSelectTemplate(template.id, template.steps):onChange(template.steps)
+            }}
+          >
+            {template.name}
+          </button>
+        ))}
+        </div>
         <div className="flow-editor__palette-help d-flex flex-wrap align-items-center gap-2 mb-2 small">
           {labels.hint}
         </div>

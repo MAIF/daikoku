@@ -36,7 +36,7 @@ class SubscriptionDemandPreparationSpec extends PlaySpec {
     id = SubscriptionBatchItemId("item"),
     api = demand.api,
     plan = demand.plan,
-    process = SubscriptionProcess(Seq(form, admin)),
+    process = SubscriptionProcess(steps = Seq(form, admin)),
     keyringChoice = SubscriptionBatchKeyringChoice.Existing(KeyringId("existing"))
   )
   private val batch = SubscriptionBatchDemand(
@@ -123,7 +123,7 @@ class SubscriptionDemandPreparationSpec extends PlaySpec {
 
   "SubscriptionDemandPreparation" should {
     "preserve step order and accept only the already collected form" in {
-      val process = SubscriptionProcess(Seq(form, admin, email))
+      val process = SubscriptionProcess(steps = Seq(form, admin, email))
       val prepared = SubscriptionDemandPreparation.prepare(demand, process)
       prepared.steps.map(_.step) mustBe process.steps
       prepared.steps.map(_.state) mustBe Seq(
@@ -138,7 +138,7 @@ class SubscriptionDemandPreparationSpec extends PlaySpec {
 
     "copy only configured form answers into metadata with the existing merge precedence" in {
       val prepared = SubscriptionDemandPreparation.prepare(
-        demand, SubscriptionProcess(Seq(form, admin))
+        demand, SubscriptionProcess(steps = Seq(form, admin))
       )
       prepared.customMetadata mustBe Some(Json.obj("existing" -> "kept", "reason" -> "access"))
       prepared.copy(steps = demand.steps, customMetadata = demand.customMetadata) mustBe demand
@@ -146,13 +146,13 @@ class SubscriptionDemandPreparationSpec extends PlaySpec {
 
     "keep metadata unchanged without form mapping or without answers" in {
       SubscriptionDemandPreparation.prepare(
-        demand, SubscriptionProcess(Seq(form.copy(formKeysToMetadata = None), admin))
+        demand, SubscriptionProcess(steps = Seq(form.copy(formKeysToMetadata = None), admin))
       ).customMetadata mustBe demand.customMetadata
       SubscriptionDemandPreparation.prepare(
-        demand.copy(motivation = None), SubscriptionProcess(Seq(form, admin))
+        demand.copy(motivation = None), SubscriptionProcess(steps = Seq(form, admin))
       ).customMetadata mustBe demand.customMetadata
       SubscriptionDemandPreparation.prepare(
-        demand, SubscriptionProcess(Seq(admin))
+        demand, SubscriptionProcess(steps = Seq(admin))
       ).customMetadata mustBe demand.customMetadata
     }
 

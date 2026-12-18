@@ -1497,7 +1497,7 @@ class OtoroshiSyncSpec()
         autoRotation = Some(false),
         aggregationApiKeysSecurity = Some(true),
         subscriptionProcess = SubscriptionProcess(
-          Seq(
+          steps = Seq(
             HttpRequest(
               id = "request",
               title = "request",

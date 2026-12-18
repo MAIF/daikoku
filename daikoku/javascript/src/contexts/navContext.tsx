@@ -455,8 +455,14 @@ export const useTenantBackOffice = (maybeTenant?: ITenant) => {
                 action: () => navigateTo('settings/resource-loader'),
                 className: { active: subTab === 'resource-loader' },
               },
+              subscriptionsProcessTemplates: {
+                label: translate('subscriptionsProcessTemplates.title'),
+                action: () => navigateTo('settings/subscriptions-process-templates'),
+                className: { active: subTab === 'subscriptions-process-templates' },
+              },
             },
           },
+
           otoroshi: {
             label: translate({ key: 'Otoroshi instance', plural: true }),
             action: () => navigateTo('otoroshis'),

@@ -17,7 +17,7 @@ test('email and HTTP cards open their own editing forms', async ({
     const dialog = page.getByRole('dialog', {name: 'process'});
     await expect(dialog.getByText('Courriels', { exact: true })).toBeVisible();
     await expect(dialog.getByText('Corps du courriel', { exact: true })).toBeVisible();
-    await dialog.getByRole('textbox').first().fill('updated@example.org');
+    await dialog.locator('input[value="reviewer@example.org"]').fill('updated@example.org');
     await dialog.getByRole('button', { name: 'Mettre à jour', exact: true }).click();
     await expect(editor).toContainText('updated@example.org');
   });

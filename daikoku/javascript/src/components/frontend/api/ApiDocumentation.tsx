@@ -16,7 +16,7 @@ import { GlobalContext } from '../../../contexts/globalContext';
 import { AssetChooserByModal, MimeTypeFilter } from '../../../contexts/modals/AssetsChooserModal';
 import * as Services from '../../../services';
 import { converter } from '../../../services/showdown';
-import { IApi, ICmsPageGQL, IDocPage, IDocumentation, IDocumentationPages, isApi, isError, isUsagePlan, ITeamSimple, IUsagePlan, IWithDocumentation, ResponseError } from '../../../types';
+import { IApi, ICmsPageGQL, IDocPage, IDocumentation, IDocumentationPages, isApi, isError, ITeamSimple, IUsagePlan, IVisibleUsagePlan, IWithDocumentation, ResponseError } from '../../../types';
 import { AssetButton, longLoremIpsum, loremIpsum, TeamApiDocumentation } from '../../backoffice/apis/TeamApiDocumentation';
 import { api as API, BeautifulTitle, Can, manage, Spinner } from '../../utils';
 import { CmsViewer } from '../CmsViewer';
@@ -31,7 +31,7 @@ type ApiDocumentationProps<T extends IWithDocumentation> = {
   entity: T,
   api: IApi,
   refreshEntity: () => void,
-  savePages: (pages: IDocumentationPages) => void
+  savePages: (pages: IDocumentationPages) => Promise<unknown>
 }
 
 type ApiDocumentationCartidgeProps = {
@@ -328,13 +328,25 @@ export const ApiDocumentation = <T extends IWithDocumentation>(props: ApiDocumen
 
   const saveNewPage = (page: IDocPage) => {
     Services.createDocPage(props.ownerTeam._id, page)
-      .then(() => props.savePages([{
-        id: page._id,
-        title: page.title,
-        children: []
-      }]))
-      .then(props.refreshEntity)
-      .then(closeRightPanel)
+      .then((response) => {
+        if (isError(response)) {
+          toast.error(response.error);
+          return;
+        }
+        return props.savePages([{
+          id: page._id,
+          title: page.title,
+          children: []
+        }]).then((result) => {
+          if (result && isError(result)) {
+            toast.error(result.error);
+            return;
+          }
+          props.refreshEntity();
+          closeRightPanel();
+        });
+      })
+      .catch((error: unknown) => toast.error(error instanceof Error ? error.message : String(error)));
   }
 
   const fetchNewPageAndUpdate = () => {
@@ -406,8 +418,8 @@ export const ApiDocumentation = <T extends IWithDocumentation>(props: ApiDocumen
           team={props.ownerTeam}
           api={props.api}
           //todo: passer le callback en props c'est plus simple
-          onSave={documentation => isUsagePlan(props.entity) ?
-            Services.updatePlan(props.ownerTeam._id, props.api._id, props.api.currentVersion, { ...props.entity, documentation }) :
+          onSave={documentation => !isApi(props.entity) ?
+            Services.updatePlanFields(props.ownerTeam._id, props.api._id, props.api.currentVersion, props.entity._id, { documentation }) :
             Services.saveTeamApiWithId(
               props.ownerTeam!._id,
               { ...props.api, documentation },
@@ -641,7 +653,7 @@ type EnvironmentsDocumentationProps = {
 export const EnvironmentsDocumentation = (props: EnvironmentsDocumentationProps) => {
   const { translate } = useContext(I18nContext);
 
-  const [selectedEnvironment, setSelectedEnvironment] = useState<IUsagePlan>()
+  const [selectedEnvironment, setSelectedEnvironment] = useState<IVisibleUsagePlan>()
 
   const queryClient = useQueryClient();
   const environmentsQuery = useQuery({
@@ -657,21 +669,22 @@ export const EnvironmentsDocumentation = (props: EnvironmentsDocumentationProps)
       }),
   })
 
-  const saveEnvironmentDocumentation = (pages: IDocumentationPages) => {
+  const saveEnvironmentDocumentation = (pages: IDocumentationPages): Promise<ResponseError | IUsagePlan> => {
     if (selectedEnvironment && selectedEnvironment.documentation) {
-      return Services.updatePlan(props.ownerTeam._id, props.api._id, props.api.currentVersion,
-        { ...selectedEnvironment, documentation: { ...selectedEnvironment.documentation, pages } })
+      return Services.updatePlanFields(props.ownerTeam._id, props.api._id, props.api.currentVersion,
+        selectedEnvironment._id, { documentation: { ...selectedEnvironment.documentation, pages } })
     } else if (selectedEnvironment) {
       return Services.fetchNewApiDoc()
-        .then(documentation => Services.updatePlan(props.ownerTeam._id, props.api._id, props.api.currentVersion,
-          { ...selectedEnvironment, documentation: { ...documentation, pages } }))
+        .then(documentation => Services.updatePlanFields(props.ownerTeam._id, props.api._id, props.api.currentVersion,
+          selectedEnvironment._id, { documentation: { ...documentation, pages } }))
     }
+    return Promise.resolve({ error: translate('api.editor.environment.none') });
   }
 
   if (!selectedEnvironment && environmentsQuery.isLoading) {
     return <Spinner />
   } else if (selectedEnvironment && environmentsQuery.data) {
-    const environments: IUsagePlan[] = environmentsQuery.data
+    const environments: IVisibleUsagePlan[] = environmentsQuery.data
 
     return (
       <div className='d-flex flex-column p-3'>

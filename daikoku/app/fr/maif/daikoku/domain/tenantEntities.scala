@@ -3,7 +3,7 @@ package fr.maif.daikoku.domain
 import cats.implicits.catsSyntaxOptionId
 import fr.maif.daikoku.audit.KafkaConfig
 import fr.maif.daikoku.audit.{ElasticAnalyticsConfig, Webhook}
-import fr.maif.daikoku.domain.json.SeqValidationStepFormat
+import fr.maif.daikoku.domain.json.{SeqSubscriptionProcessTemplatesFormat, SeqValidationStepFormat}
 import fr.maif.daikoku.env.Env
 import fr.maif.daikoku.login.AuthProvider
 import fr.maif.daikoku.utils.StringImplicits.BetterString
@@ -318,6 +318,7 @@ case class Tenant(
     clientNamePattern: Option[String] = None,
     accountCreationProcess: Seq[ValidationStep] = Seq.empty,
     teamCreationProcess: Seq[ValidationStep] = Seq.empty,
+    subscriptionProcessTemplates: Option[Seq[SubscriptionProcessTemplate]] = None,
     defaultAuthorizedOtoroshiEntities: Option[Seq[TeamAuthorizedEntities]] =
       None
 ) extends CanJson[Tenant] {
@@ -437,6 +438,11 @@ case class Tenant(
       "teamCreationProcess" -> SeqValidationStepFormat.writes(
         teamCreationProcess
       ),
+      "subscriptionProcessTemplates" ->
+        SeqSubscriptionProcessTemplatesFormat.writes(
+          subscriptionProcessTemplates
+            .getOrElse(Seq.empty)
+        ),
       "isPrivate" -> isPrivate,
       "teamCreationSecurity" -> teamCreationSecurity
         .map(JsBoolean)

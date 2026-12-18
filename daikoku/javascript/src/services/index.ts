@@ -1,3 +1,5 @@
+import isEqual from 'lodash/isEqual';
+
 import { TDashboardData } from '../components/frontend/dashboard/Dashboard';
 import { SearchResult } from '../components/utils/sidebar/panels/SearchPanel';
 import {
@@ -53,9 +55,14 @@ import {
   ITestingConfig,
   ITesting,
   IUsagePlan,
+  isError,
   ResponseDone,
   ResponseError,
+  IVisibleUsagePlan,
+  RestUsagePlan,
 } from '../types/api';
+import {useQuery} from "@tanstack/react-query";
+import {QUERY_KEYS} from "../constants/queryKeys";
 
 const HEADERS = {
   Accept: 'application/json',
@@ -77,7 +84,16 @@ const customFetch = (
     return r.json();
   });
 
-export const getTenantAdminTeam = (): PromiseWithError<ITeamAdminSimple> => 
+const fromRestPlan = (plan: RestUsagePlan): IUsagePlan => ({
+  ...plan,
+  subscriptionProcess: plan.subscriptionProcess.steps,
+  subscriptionProcessTemplateId: plan.subscriptionProcess.templateId,
+});
+
+const readPlan = (plan: RestUsagePlan | ResponseError): IUsagePlan | ResponseError =>
+  isError(plan) ? plan : fromRestPlan(plan);
+
+export const getTenantAdminTeam = (): PromiseWithError<ITeamAdminSimple> =>
   customFetch("/api/teams/admin")
 
 export const me = (): PromiseWithError<IUser> => customFetch('/api/me');
@@ -97,11 +113,11 @@ export const getVisiblePlan = (
   version: string,
   planId: string
 ): PromiseWithError<IUsagePlan> =>
-  customFetch(`/api/me/visible-apis/${apiId}/${version}/plans/${planId}`);
+  customFetch(`/api/me/visible-apis/${apiId}/${version}/plans/${planId}`).then(readPlan);
 export const getVisiblePlans = (
   apiId: string,
   version: string
-): PromiseWithError<Array<IUsagePlan>> =>
+): PromiseWithError<Array<IVisibleUsagePlan>> =>
   customFetch(`/api/me/visible-apis/${apiId}/${version}/plans`);
 export const getSwaggerHeaders = (
   url: string
@@ -348,8 +364,8 @@ export const planOfApi = (
   apiId: string,
   version: string,
   planId: string
-): Promise<ResponseError | IUsagePlan> =>
-  customFetch(`/api/teams/${teamId}/apis/${apiId}/${version}/plans/${planId}`);
+): PromiseWithError<IUsagePlan> =>
+  customFetch(`/api/teams/${teamId}/apis/${apiId}/${version}/plans/${planId}`).then(readPlan);
 
 export const teamApiGroup = (teamId: string, apiGroupId: string) =>
   customFetch(`/api/teams/${teamId}/apigroups/${apiGroupId}`);
@@ -635,7 +651,8 @@ export const fetchNewApiGroup = () => customFetch('/api/entities/apigroup');
 export const fetchNewUser = () => customFetch('/api/entities/user');
 export const fetchNewOtoroshi = () => customFetch('/api/entities/otoroshi');
 export const fetchNewIssue = () => customFetch('/api/entities/issue');
-export const fetchNewPlan = (): Promise<IUsagePlanGQL> => customFetch('/api/entities/plan');
+export const fetchNewPlan = (): PromiseWithError<IUsagePlan> =>
+  customFetch('/api/entities/plan').then(readPlan);
 
 export const checkIfApiNameIsUnique = (name: string, id?: string) =>
   customFetch('/api/apis/_names', {
@@ -1032,6 +1049,11 @@ export const sendEmails = (
 export const tenantAdmins = (tenantId: string): Promise<ResponseError | ITenantAdministration> =>
   customFetch(`/api/tenants/${tenantId}/admins`);
 
+export const tenantSubscriptionsProcessTemplates = () =>
+  customFetch(`/api/tenants/admins`, {
+    method: 'GET'
+    });
+
 export const addableAdminsForTenant = (tenantId: any) =>
   customFetch(`/api/tenants/${tenantId}/addable-admins`);
 
@@ -1253,8 +1275,10 @@ export const getAllPlanOfApi = (
   teamId: string,
   apiId: string,
   version: string
-): Promise<ResponseError | Array<IUsagePlan>> =>
-  customFetch(`/api/teams/${teamId}/apis/${apiId}/${version}/plans`);
+): PromiseWithError<Array<IUsagePlan>> =>
+  customFetch(`/api/teams/${teamId}/apis/${apiId}/${version}/plans`).then(
+    (plans: ResponseError | Array<RestUsagePlan>) => isError(plans) ? plans : plans.map(fromRestPlan)
+  );
 
 export const getRootApi = (apiId: string): PromiseWithError<IApi> =>
   customFetch(`/api/apis/${apiId}/_root`);
@@ -1674,6 +1698,7 @@ export const graphql = {
               type
             }
           }
+          subscriptionProcessTemplateId
           subscriptionProcessChecksum
           subscriptionBatchProcessChecksum
           visibility
@@ -2800,7 +2825,11 @@ export const setupPayment = (
   customFetch(`/api/teams/${teamId}/apis/${apiId}/${version}/plan/${plan._id}/_payment`, {
     method: 'PUT',
     body: JSON.stringify(plan),
-  });
+  }).then(readPlan);
+
+export const toRestPlan = (plan: IUsagePlan) => {
+  return {...plan, subscriptionProcess : { steps: plan.subscriptionProcess, templateId: plan.subscriptionProcessTemplateId ?? null}}
+}
 
 export const createPlan = (
   teamId: string,
@@ -2810,8 +2839,8 @@ export const createPlan = (
 ): PromiseWithError<IUsagePlan> =>
   customFetch(`/api/teams/${teamId}/apis/${apiId}/${version}/plan`, {
     method: 'POST',
-    body: JSON.stringify(plan),
-  });
+    body: JSON.stringify(toRestPlan(plan)),
+  }).then(readPlan);
 
 export const updatePlan = (
   teamId: string,
@@ -2821,7 +2850,30 @@ export const updatePlan = (
 ): PromiseWithError<IUsagePlan> =>
   customFetch(`/api/teams/${teamId}/apis/${apiId}/${version}/plan/${plan._id}`, {
     method: 'PUT',
-    body: JSON.stringify(plan),
+    body: JSON.stringify(toRestPlan(plan)),
+  }).then(readPlan);
+
+export const updatePlanFields = (
+  teamId: string,
+  apiId: string,
+  version: string,
+  planId: string,
+  changes: Partial<Pick<IUsagePlan, 'swagger' | 'testing' | 'documentation'>>
+): PromiseWithError<IUsagePlan> =>
+  planOfApi(teamId, apiId, version, planId).then((plan) =>
+    isError(plan) ? plan : updatePlan(teamId, apiId, version, { ...plan, ...changes })
+  );
+
+export const updateVisiblePlan = (
+  teamId: string,
+  apiId: string,
+  version: string,
+  original: IVisibleUsagePlan,
+  modified: IVisibleUsagePlan
+): PromiseWithError<IUsagePlan> =>
+  updatePlanFields(teamId, apiId, version, modified._id, {
+    ...(!isEqual(modified.swagger, original.swagger) && { swagger: modified.swagger }),
+    ...(!isEqual(modified.testing, original.testing) && { testing: modified.testing }),
   });
 
 export const deletePlan = (

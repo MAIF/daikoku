@@ -42,15 +42,15 @@ class SubscriptionUtilSpec extends PlaySpec {
 
     "accept a single nonempty process" in {
       SubscriptionUtil.areBatchProcessesCompatible(
-        Seq(SubscriptionProcess(Seq(form, admin, email, http)))
+        Seq(SubscriptionProcess(steps = Seq(form, admin, email, http)))
       ) mustBe true
     }
 
     "accept matching processes with empty processes in any position" in {
       val processes = Seq(
         SubscriptionProcess(),
-        SubscriptionProcess(Seq(form, admin, email, http)),
-        SubscriptionProcess(Seq(
+        SubscriptionProcess(steps = Seq(form, admin, email, http)),
+        SubscriptionProcess(steps = Seq(
           form,
           admin.copy(team = TeamId("producer-b")),
           email,
@@ -65,9 +65,9 @@ class SubscriptionUtilSpec extends PlaySpec {
 
     "reject different nonempty processes even with an empty process between them" in {
       val processes = Seq(
-        SubscriptionProcess(Seq(form, admin, email, http)),
+        SubscriptionProcess(steps = Seq(form, admin, email, http)),
         SubscriptionProcess(),
-        SubscriptionProcess(Seq(
+        SubscriptionProcess(steps = Seq(
           form,
           admin,
           email,
@@ -82,8 +82,8 @@ class SubscriptionUtilSpec extends PlaySpec {
 
     "reject different forms even when the approver teams differ" in {
       SubscriptionUtil.areBatchProcessesCompatible(Seq(
-        SubscriptionProcess(Seq(form, admin)),
-        SubscriptionProcess(Seq(
+        SubscriptionProcess(steps = Seq(form, admin)),
+        SubscriptionProcess(steps = Seq(
           form.copy(schema = Some(
             Json.obj("reason" -> Json.obj("type" -> "number"))
           )),
@@ -197,8 +197,8 @@ class SubscriptionUtilSpec extends PlaySpec {
   "SubscriptionProcess" should {
 
     "expose both signatures without changing classic compatibility" in {
-      val first = SubscriptionProcess(Seq(form, admin))
-      val second = SubscriptionProcess(Seq(
+      val first = SubscriptionProcess(steps = Seq(form, admin))
+      val second = SubscriptionProcess(steps = Seq(
         form,
         admin.copy(team = TeamId("producer-b"))
       ))

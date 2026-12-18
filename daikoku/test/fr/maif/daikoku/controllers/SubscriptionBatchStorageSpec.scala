@@ -242,7 +242,7 @@ class SubscriptionBatchStorageSpec
       val store = env.dataStore
       val initial = newBatch()
       val process = SubscriptionProcess(
-        Seq(ValidationStep.TeamAdmin("producer", TeamId("producer")))
+        steps = Seq(ValidationStep.TeamAdmin("producer", TeamId("producer")))
       )
       val firstItem = initial.items.head.copy(process = process)
       val parent = initial.copy(items =
@@ -387,7 +387,7 @@ class SubscriptionBatchStorageSpec
       val initial = newBatch()
       val first = initial.items.head.copy(
         process = SubscriptionProcess(
-          Seq(
+          steps = Seq(
             ValidationStep.TeamAdmin("admin", TeamId("producer"))
           )
         )
@@ -595,7 +595,7 @@ class SubscriptionBatchStorageSpec
       )
       callback.start()
       val process = SubscriptionProcess(
-        Seq(
+        steps = Seq(
           ValidationStep.TeamAdmin("producer", TeamId("producer")),
           ValidationStep.HttpRequest(
             "plan-validation",
@@ -755,7 +755,7 @@ class SubscriptionBatchStorageSpec
         initial.items.map(
           _.copy(process =
             SubscriptionProcess(
-              Seq(ValidationStep.TeamAdmin("producer", TeamId("producer")))
+              steps = Seq(ValidationStep.TeamAdmin("producer", TeamId("producer")))
             )
           )
         )
@@ -1358,7 +1358,7 @@ class SubscriptionBatchStorageSpec
       val store = env.dataStore
       val initial = newBatch()
       val process = SubscriptionProcess(
-        Seq(
+        steps = Seq(
           ValidationStep.TeamAdmin("admin", TeamId("producer"))
         )
       )
@@ -1541,7 +1541,7 @@ class SubscriptionBatchStorageSpec
       val initial = newBatch()
       val failed = initial.items.head.copy(
         process = SubscriptionProcess(
-          Seq(
+          steps = Seq(
             ValidationStep.HttpRequest(
               "uncertain",
               "Uncertain callback",
@@ -1772,7 +1772,7 @@ class SubscriptionBatchStorageSpec
         initial.items.map(
           _.copy(
             process = SubscriptionProcess(
-              Seq(
+              steps = Seq(
                 ValidationStep.Email(
                   "email",
                   Seq("approver@example.test"),
@@ -1886,7 +1886,7 @@ class SubscriptionBatchStorageSpec
       )
       callback.start()
       val process = SubscriptionProcess(
-        Seq(
+        steps = Seq(
           ValidationStep.Form("form", "Motivation"),
           ValidationStep.TeamAdmin("admin", TeamId("producer")),
           ValidationStep.HttpRequest(
@@ -2039,7 +2039,7 @@ class SubscriptionBatchStorageSpec
       val service = daikokuComponents.subscriptionBatchService
       val initial = newBatch()
       val process = SubscriptionProcess(
-        Seq(
+        steps = Seq(
           ValidationStep.TeamAdmin("admin", TeamId("producer")),
           ValidationStep.TeamAdmin("second-admin", TeamId("producer"))
         )
@@ -3257,7 +3257,7 @@ class SubscriptionBatchStorageSpec
       val initial = newBatch()
       val first = initial.items.head.copy(
         process = SubscriptionProcess(
-          Seq(
+          steps = Seq(
             ValidationStep.TeamAdmin("admin", TeamId("producer")),
             ValidationStep.Email("email", Seq.empty, None, "Email")
           )
@@ -3390,7 +3390,7 @@ class SubscriptionBatchStorageSpec
       val initial = newBatch()
       val first = initial.items.head.copy(
         process = SubscriptionProcess(
-          Seq(ValidationStep.TeamAdmin("admin", TeamId("producer")))
+          steps = Seq(ValidationStep.TeamAdmin("admin", TeamId("producer")))
         )
       )
       val second = first.copy(
@@ -3540,7 +3540,7 @@ class SubscriptionBatchStorageSpec
       val initial = newBatch()
       val item = initial.items.head.copy(
         process = SubscriptionProcess(
-          Seq(
+          steps = Seq(
             ValidationStep.TeamAdmin(
               "admin",
               TeamId("producer")
@@ -4438,7 +4438,7 @@ class SubscriptionBatchStorageSpec
             plan = UsagePlanId(creation.id.value),
             keyringChoice = SubscriptionBatchKeyringChoice.New(creation.id),
             process = SubscriptionProcess(
-              Seq(ValidationStep.Email("email", Seq.empty, None, "Email"))
+              steps = Seq(ValidationStep.Email("email", Seq.empty, None, "Email"))
             )
           )
         ),
@@ -4721,7 +4721,7 @@ class SubscriptionBatchStorageSpec
       val first = initial.items.head.copy(
         keyringChoice = SubscriptionBatchKeyringChoice.New(creation.id),
         process = SubscriptionProcess(
-          Seq(
+          steps = Seq(
             ValidationStep.Form(
               id = "form",
               title = "Motivation",

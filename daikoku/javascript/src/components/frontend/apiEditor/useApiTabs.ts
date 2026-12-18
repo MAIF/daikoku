@@ -20,7 +20,7 @@ export type ApiTab =
 type ApiTabsParams = {
   api: IApi;
   ownerTeam: ITeamSimple;
-  plans: Array<IUsagePlan>;
+  plans: Array<Pick<IUsagePlan, 'documentation' | 'swagger' | 'testing'>>;
   myTeams: Array<ITeamSimple>;
   myKeyCount: number;
 };

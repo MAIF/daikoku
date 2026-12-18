@@ -291,7 +291,7 @@ class SubscriptionBatchDemandSpec extends PlaySpec {
           item.copy(
             id = SubscriptionBatchItemId(state.name),
             state = state,
-            process = SubscriptionProcess(Seq(
+            process = SubscriptionProcess(steps = Seq(
               ValidationStep.TeamAdmin("admin", TeamId("producer"))
             )),
             demand = Some(DemandId("child")),

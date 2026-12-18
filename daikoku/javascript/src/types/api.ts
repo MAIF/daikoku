@@ -181,6 +181,17 @@ export interface ISwagger {
   specificationType: SpecificationType;
 }
 
+export type IProcessTemplate =
+  {
+     id: string;
+     name: string;
+     steps : Array<IValidationStep>
+  }
+export type ISubscriptionProcess =
+  {
+    templateId?: string | null;
+    steps : Array<IValidationStep>;
+  }
 export type IValidationStep =
   | {
     type: 'email';
@@ -224,6 +235,7 @@ export interface IBaseUsagePlan {
   customDescription?: string;
   customName: string;
   subscriptionProcess: Array<IValidationStep>;
+  subscriptionProcessTemplateId?: string | null;
   currency?: ICurrency;
   otoroshiTarget?: IOtoroshiTarget;
 }
@@ -268,6 +280,17 @@ export interface IUsagePlan extends IBaseUsagePlan, IWithSwagger, IWithTesting, 
   subscriptionProcessChecksum: string;
   visibility: UsagePlanVisibility;
 }
+
+export type IVisibleUsagePlan = Omit<IUsagePlan, 'subscriptionProcess'> & {
+  subscriptionProcess: {
+    templateId?: string | null;
+    steps: Array<IValidationStep | { name: string }>;
+  } | null;
+};
+
+export type RestUsagePlan = Omit<IUsagePlan,"subscriptionProcess"> & {
+  subscriptionProcess: ISubscriptionProcess;
+};
 
 export interface IAuthorizedEntities {
   groups: Array<string>;
@@ -672,7 +695,6 @@ export interface IUsagePlanGQL
   otoroshiTarget?: IOtoroshiTarget;
   paymentSettings?: IPaymentSettings;
   rotation: boolean;
-  subscriptionProcess: Array<IValidationStep>;
   subscriptionProcessChecksum: string;
   subscriptionBatchProcessChecksum?: string | null;
   visibility: UsagePlanVisibility;
