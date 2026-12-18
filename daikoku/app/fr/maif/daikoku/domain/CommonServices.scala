@@ -429,8 +429,6 @@ object CommonServices {
       val onlyFavorite =
         getFiltervalue[Boolean](filter, "onlyFavorite")
 
-      AppLogger.warn(s"onlyFavorite $onlyFavorite")
-
       /*
        * $1 : userID
        * $2: tenant
