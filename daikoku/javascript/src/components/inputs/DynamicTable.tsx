@@ -734,13 +734,16 @@ export function DynamicTable<T extends RowData>({
 
   const renderSelectionHeader = () => {
     if (!selectionEnabled) return null;
+    const allLineSelected = table.getIsAllPageRowsSelected();
+    const someLineSelected = table.getIsSomeRowsSelected() && !allLineSelected;
     return (
       <div className={classNames('select-all-row table-row table-header', { '--selecting': someSelected })}>
         <label className="notification-table-header dynamic-table__selection-cell">
           <Checkbox
             variant='small'
+            state={someLineSelected? "partial" : "default"}
             aria-label={translate('SelectAll')}
-            checked={table.getIsAllPageRowsSelected()}
+            checked={someLineSelected || allLineSelected}
             onChange={() => {
               if (selectAll) setSelectAll(false);
               handleToggleAllPageRowsSelected();
