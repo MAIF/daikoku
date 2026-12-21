@@ -225,15 +225,15 @@ type ValidationWorkflowEditorProps = {
   team: string;
   tenant: ITenant;
   allowFormStep?: boolean;
-  documentation?: React.ComponentType<{ close: () => void; updateProcess: (process: IValidationStep[]) => void }>;
+  documentation?: React.ComponentType<{ close: () => void}>;
+  onSelectTemplate?: (id: string | null, steps: IValidationStep[]) => void;
+  lockCardActions?: boolean;
   templates?: IProcessTemplate[];
   iconTarget?: LucideIcon;
   fixedFormStep?: boolean;
   fixedFormSchema?: Schema;
   hideFormConfiguration?: boolean;
   hiddenSteps?: Array<IValidationStep['type']>
-  onSelectTemplate?: (templateId: string) => void;
-  onProcessModified?: () => void;
 };
 type IValidationStepEmail = IValidationStep & { type: 'email' };
 type IValidationStepForm = IValidationStep & { type: 'form' };
@@ -288,15 +288,12 @@ export const ValidationWorkflowEditor = ({ iconTarget: IconTarget = KeyRound, ..
       ...props.process.slice(formIndex + 1),
     ];
   });
+
+  useEffect(() => {
+  props.onChange?.(draft);
+}, [draft, props.onChange]);
+
   const [showDocumentation, setShowDocumentation] = useState(false);
-
-  useEffect(() => {
-    if (draft !== props.process) props.onProcessModified?.();
-  }, []);
-
-  useEffect(() => {
-    props.onChange?.(draft);
-  }, [draft]);
 
   const editProcess = (name: IValidationStep['type'], index: number) => {
     //todo: use the index !!
@@ -349,7 +346,6 @@ export const ValidationWorkflowEditor = ({ iconTarget: IconTarget = KeyRound, ..
             },
           },
           onSubmit: (data: Omit<IValidationStepEmail, 'id' | 'type'> & EmailOption) => {
-            props.onProcessModified?.();
             if (data.option === 'oneOf') {
               const step: IValidationStepEmail = {
                 type: 'email',
@@ -399,7 +395,6 @@ export const ValidationWorkflowEditor = ({ iconTarget: IconTarget = KeyRound, ..
           },
           formatter: '[[motivation]]',
         };
-        props.onProcessModified?.();
         setDraft(current => insertArrayIndex(step, current, index))
         return close();
       }
@@ -410,7 +405,6 @@ export const ValidationWorkflowEditor = ({ iconTarget: IconTarget = KeyRound, ..
           id: nanoid(32),
           title: 'Admin',
         };
-        props.onProcessModified?.();
         if (props.allowFormStep === false || draft.some(e => e.type === 'form')) {
           setDraft(current => insertArrayIndex(step, current, index))
         } else {
@@ -474,7 +468,6 @@ export const ValidationWorkflowEditor = ({ iconTarget: IconTarget = KeyRound, ..
           },
           value: step,
           onSubmit: (data: IValidationStepHttpRequest) => {
-            props.onProcessModified?.();
             setDraft(current => insertArrayIndex(data, current, index));
           },
           actionLabel: translate('Create'),
@@ -508,7 +501,6 @@ export const ValidationWorkflowEditor = ({ iconTarget: IconTarget = KeyRound, ..
         },
       },
       onSubmit: (data: IValidationStepEmail) => {
-        props.onProcessModified?.();
         setDraft(current => current.map((p) => {
           if (p.id === data.id) {
             return data;
@@ -555,7 +547,6 @@ export const ValidationWorkflowEditor = ({ iconTarget: IconTarget = KeyRound, ..
         },
       },
       onSubmit: (data: IValidationStepHttpRequest) => {
-        props.onProcessModified?.();
         setDraft(current => current.map((p) => {
           if (p.id === data.id) {
             return data;
@@ -574,7 +565,6 @@ export const ValidationWorkflowEditor = ({ iconTarget: IconTarget = KeyRound, ..
       <MotivationForm
         value={item}
         saveMotivation={changes => {
-          props.onProcessModified?.();
           setDraft(current =>
             current.map(step => step.id === item.id ? { ...item, ...changes } : step)
           );
@@ -691,11 +681,9 @@ export const ValidationWorkflowEditor = ({ iconTarget: IconTarget = KeyRound, ..
           {translate(`tenant.security.account.creation.process.doc.${showDocumentation ? 'close' : 'open'}.aria`)}
         </button>
       )}
-      {!draft.length && <p>{translate('api.pricings.no.step.explanation')}</p>}
       <FlowEditor<IValidationStep>
         value={draft}
         onChange={steps => {
-          props.onProcessModified?.();
           setDraft(steps);
         }}
         onAdd={editProcess}
@@ -718,18 +706,12 @@ export const ValidationWorkflowEditor = ({ iconTarget: IconTarget = KeyRound, ..
         canInsertAt={canInsertStepAt}
         canMoveTo={canMoveStepTo}
         templates={props.templates}
-        onSelectTemplate={(templateId, steps) => {
-          setDraft(normalizeProcess(steps));
-          props.onSelectTemplate?.(templateId);
-        }}
+        onSelectTemplate={props.onSelectTemplate}
+        lockCardActions={props.lockCardActions}
       />
       {showDocumentation && Documentation && (
         <Documentation
           close={() => setShowDocumentation(false)}
-          updateProcess={steps => {
-            props.onProcessModified?.();
-            setDraft(normalizeProcess(steps));
-          }}
         />
       )}
       {save && hasStepsToSave && (

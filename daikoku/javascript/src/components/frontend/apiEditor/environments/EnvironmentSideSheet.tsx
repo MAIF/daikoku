@@ -10,11 +10,12 @@ import { QUERY_KEYS } from '../../../../constants/queryKeys';
 import { I18nContext, ModalContext } from '../../../../contexts';
 import { GlobalContext } from '../../../../contexts/globalContext';
 import * as Services from '../../../../services';
-import {IApi, isError, ISubscriptionProcess, ITeamSimple, IUsagePlan, IValidationStep} from '../../../../types';
+import {IApi, isError, ITeamSimple, IUsagePlan, IValidationStep} from '../../../../types';
 import { ValidationWorkflowEditor } from '../../../backoffice/apis/ValidationWorkflowEditor';
 import { ChoiceChips } from '../../../inputs';
 import { Callout, SideSheet, SideSheetActions, Spinner, tabPanelId, Tabs } from '../../../utils';
 import { billingSchema, generalSchema, otoroshiSchema, quotasSchema } from './planSchemas';
+import {useSubscriptionProcess} from "./useSubscriptionProcess";
 
 export type EnvironmentSheetTab = 'settings' | 'general' | 'process';
 
@@ -65,8 +66,28 @@ export const EnvironmentSideSheet = ({ api, ownerTeam, plan, creation, initialTa
   const [tab, setTab] = useState<EnvironmentSheetTab>(initialTab ?? 'general');
   const [customQuotas, setCustomQuotas] = useState(hadCustomQuotas);
   const [paid, setPaid] = useState(wasPaid);
-  const [process, setProcess] = useState<Array<IValidationStep>>(plan.subscriptionProcess);
-  const [templateId, setTemplateId] = useState<string | null>(plan.subscriptionProcessTemplateId ?? null);
+
+  const {
+    steps: process,
+    setSteps: setProcess,
+    templateId,
+    selectTemplate,
+    clearTemplate,
+    extractTemplate,
+    isLocked
+  } = useSubscriptionProcess(
+        tenant.subscriptionProcessTemplates.find(
+          (template) => template.id === plan.subscriptionProcessTemplateId
+        )?.steps ?? plan.subscriptionProcess,
+      plan.subscriptionProcessTemplateId ?? null
+  )
+
+  const handleTemplateChange = (templateId: string | null, process: IValidationStep[]) => {
+    if (templateId !== null) return selectTemplate(templateId, process)
+    if (process.length === 0 ) return clearTemplate()
+    if (process.length !== 0) return extractTemplate(process)
+  }
+
   const [saving, setSaving] = useState(false);
   const [persisted, setPersisted] = useState(!creation);
   const [startingPlan, setStartingPlan] = useState(plan);
@@ -173,34 +194,10 @@ export const EnvironmentSideSheet = ({ api, ownerTeam, plan, creation, initialTa
             apikeyCustomization: { ...otoroshiTarget.apikeyCustomization, readOnly: false, clientIdOnly: false },
           }
         : otoroshiTarget,
-      subscriptionProcess: process,
-      subscriptionProcessTemplateId: templateId
+      subscriptionProcess: templateId !== null ? [] : process,
+      subscriptionProcessTemplateId: templateId,
     };
   };
-
-  const subscriptionProcessTemplates = (props: { close: () => void, updateProcess: (process: IValidationStep[]) => void }) => {
-    return (
-      <section
-        className={`flow-editor w-100 }`}
-        aria-label="Éditeur de processus"
-      >
-        <div className="mb-3 pb-3 border-bottom">
-          {translate('tenant.security.account.creation.process.doc.footer')}
-          <div className="d-flex flex-wrap gap-2">
-
-          {tenant.subscriptionProcessTemplates.map(
-              subscriptionProcessTemplate =>
-                <button
-                  className="btn --tertiary"
-                  onClick={() => props.updateProcess(subscriptionProcessTemplate.steps)}>
-                  {translate('tenant.security.account.creation.process.doc.default.workflow')}
-                </button>
-            )}
-          </div>
-        </div>
-      </section>
-    )
-  }
 
   const persist = (updated: IUsagePlan) => {
     const needsPaymentSetup = !billedByStripe && pricingChanged(plan, updated);
@@ -405,12 +402,12 @@ export const EnvironmentSideSheet = ({ api, ownerTeam, plan, creation, initialTa
       <div role="tabpanel" id={tabPanelId('environment-sheet', 'process')} hidden={tab !== 'process'}>
         <ValidationWorkflowEditor
           process={process}
+          lockCardActions={isLocked}
+          onSelectTemplate={handleTemplateChange}
           onChange={setProcess}
           team={ownerTeam._id}
           tenant={tenant}
           templates={tenant.subscriptionProcessTemplates}
-          onSelectTemplate={setTemplateId}
-          onProcessModified={() => setTemplateId(null)}
         />
       </div>
     </SideSheet>

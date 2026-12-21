@@ -1,13 +1,10 @@
 import {
-  ArrowBigRightDash,
-  DiagramFlowHorizontal, Icon, MoveRight,
-  Pencil, Plus,
-  Trash2,
+  MoveRight, Pencil, Plus, Trash2,
 } from 'lucide-react';
 import {I18nContext, ModalContext} from '../../../contexts';
 import {GlobalContext} from "../../../contexts/globalContext";
 
-import {IProcessTemplate, isError, ITeamFullGql, ITenant, ITenantFull, IValidationStep} from '../../../types';
+import {IProcessTemplate, isError, ITeamFullGql, ITenantFull, IValidationStep} from '../../../types';
 import {Can, manage, tenant as TENANT} from '../../utils';
 import {stepIcons, ValidationWorkflowEditor} from "../../backoffice/apis/ValidationWorkflowEditor";
 import {Fragment, useContext, useState} from "react";
@@ -16,10 +13,11 @@ import {clientFetchData, DynamicTable, DynamicTableFeatures} from "../../inputs"
 import {QUERY_KEYS} from "../../../constants/queryKeys";
 import {createColumnHelper} from "@tanstack/react-table";
 import * as Services from "../../../services";
+import isEqual from "lodash/isEqual";
 
 
 type TemplateEditorProps = {
-  team: string;
+  team: string | undefined;
   tenant: ITenantFull;
   save: (name: string, steps: IValidationStep[]) => Promise<void>;
   template?: IProcessTemplate
@@ -27,15 +25,17 @@ type TemplateEditorProps = {
 
 const TemplateEditor = ({ team, tenant, save, template }: TemplateEditorProps) => {
 
+  const [steps, setSteps] = useState(template?.steps ?? []);
 
-  const [steps, setSteps] = useState<IValidationStep[]>([]);
   const { translate } = useContext(I18nContext);
   const [name, setName] = useState(template?.name ?? "");
 
   const nameAlreadyExists = (tenant.subscriptionProcessTemplates ?? []).some(
     (t) => t.id !== template?.id && t.name.trim() === name.trim()
   );
-  const hasChanged = name.trim() !== (template?.name ?? "").trim() || steps !== (template?.steps ?? []);
+  const nameChanged = name.trim() !== (template?.name ?? '').trim();
+  const stepsChanged = !isEqual(steps, template?.steps ?? []);
+  const hasChanged = nameChanged || stepsChanged;
   const canSave = name.trim().length > 0 && !nameAlreadyExists && hasChanged;
   return (
     <>
@@ -105,42 +105,6 @@ export const SubscriptionsProcessTemplates = (props: {
     select: data => data.teamsPagination.teams[0]
   })
 
-  const editSubscriptionProcessTemplate = (template?: IProcessTemplate) => {
-    openRightPanel({
-      title: template ? translate('Edit template') : translate('Create template'),
-      content: (
-        <TemplateEditor
-          template ={template}
-          tenant={props.tenant}
-          team={teamQuery.data!._id}
-          save={(name, steps) =>
-            props.updateTenant
-              .mutateAsync({
-                ...props.tenant,
-                subscriptionProcessTemplates:
-                template ?
-                  (props.tenant.subscriptionProcessTemplates ?? []).map(templateToEdit =>
-                    templateToEdit.id === template.id ? {...templateToEdit,name, steps} :
-                      templateToEdit
-                  ):
-                  [
-                  ...(props.tenant.subscriptionProcessTemplates ?? []),
-                  { id: crypto.randomUUID(), name, steps },
-                ],
-              })
-              .then(() =>
-                queryClient.invalidateQueries({
-                  queryKey: QUERY_KEYS.subscriptionProcessTemplates(),
-                })
-              )
-              .then(() => closeRightPanel())
-          }
-        />
-      ),
-      defaultSize: 90,
-    });
-  }
-
   const fetchProcessTemplates = clientFetchData<IProcessTemplate>(async () => {
     const result = await Services.oneTenant(props.tenant._id);
     if (isError(result)) {
@@ -148,6 +112,41 @@ export const SubscriptionsProcessTemplates = (props: {
     }
     return result.subscriptionProcessTemplates;
   });
+
+  const handleSave = (
+    template: IProcessTemplate | undefined,
+    name: string,
+    steps: IValidationStep[]
+  ) => {
+    return props.updateTenant
+      .mutateAsync(setSubscriptionTemplates(template, name, steps))
+      .then(() =>
+        queryClient.invalidateQueries({
+          queryKey: QUERY_KEYS.subscriptionProcessTemplates(),
+        })
+      )
+      .then(() => closeRightPanel())
+  }
+
+  const setSubscriptionTemplates = (
+    template: IProcessTemplate | undefined,
+    name: string,
+    steps: IValidationStep[]
+  ) => {
+    return {
+      ...props.tenant,
+      subscriptionProcessTemplates:
+        template ?
+          (props.tenant.subscriptionProcessTemplates ?? []).map(templateToEdit =>
+            templateToEdit.id === template.id ? {...templateToEdit, name, steps} :
+              templateToEdit
+          ) :
+          [
+            ...(props.tenant.subscriptionProcessTemplates ?? []),
+            {id: `subscriptionProcessTemplateId-${crypto.randomUUID()}`, name, steps},
+          ]
+    }
+  }
 
   const deleteTemplate = (template: IProcessTemplate) => {
     const subscriptionProcessTemplates = props.tenant.subscriptionProcessTemplates
@@ -165,6 +164,26 @@ export const SubscriptionsProcessTemplates = (props: {
       );
   }
 
+  const editSubscriptionProcessTemplate = (template?: IProcessTemplate) => {
+    const team = teamQuery.data;
+    if (!team || teamQuery.isError) return;
+    openRightPanel({
+      title: template ? translate('Edit template') : translate('Create template'),
+      content: (
+        <TemplateEditor
+          template ={template}
+          tenant={props.tenant}
+          team={team._id}
+          save={(name, steps) =>
+            handleSave(template, name, steps)
+          }
+        />
+      ),
+      defaultSize: 90,
+    });
+  }
+
+  const editorUnavailable = teamQuery.isPending || teamQuery.isError || !teamQuery.data;
   const columnHelper = createColumnHelper<DynamicTableFeatures, IProcessTemplate>();
   const columns = [
     columnHelper.display({
@@ -198,6 +217,7 @@ export const SubscriptionsProcessTemplates = (props: {
         <div className="d-flex justify-content-end gap-1">
           <button
             type="button"
+            disabled={editorUnavailable}
             className="btn --tertiary --small --icon-only"
             aria-label={translate('Update metadata')}
             title={translate('Update metadata')}
@@ -221,9 +241,14 @@ export const SubscriptionsProcessTemplates = (props: {
 
   return (
     <Can I={manage} a={TENANT} dispatchError>
+      {teamQuery.isError && <p role="alert">{translate('admin.team.load.error')}</p>}
+      {teamQuery.isSuccess && !teamQuery.data && (
+        <p role="alert">{translate('admin.team.not.found')}</p>
+      )}
       <div className = "m-3">
         <button
           className='btn --primary'
+          disabled={editorUnavailable}
           onClick={() => {
             editSubscriptionProcessTemplate()
           }

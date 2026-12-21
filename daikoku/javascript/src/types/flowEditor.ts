@@ -42,10 +42,11 @@ export type FlowEditorProps<Card extends FlowEditorCard> = {
   end: ReactNode;
   canInsertAt?: (type: Card['type'], index: number) => boolean;
   canMoveTo?: (card: Card, destination: number) => boolean;
+  onSelectTemplate?: (templateId: string | null, steps: Array<Card>) => void;
+  lockCardActions?: boolean;
   templates?: Array<{
     id: string;
     name: string;
     steps: Card[];
   }>;
-  onSelectTemplate?: (templateId: string, steps: Array<Card>) => void
 };
