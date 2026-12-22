@@ -233,7 +233,8 @@ type ValidationWorkflowEditorProps = {
   fixedFormStep?: boolean;
   fixedFormSchema?: Schema;
   hideFormConfiguration?: boolean;
-  hiddenSteps?: Array<IValidationStep['type']>
+  hiddenSteps?: Array<IValidationStep['type']>;
+  validationTeamLabel?: string;
 };
 type IValidationStepEmail = IValidationStep & { type: 'email' };
 type IValidationStepForm = IValidationStep & { type: 'form' };
@@ -606,7 +607,9 @@ export const ValidationWorkflowEditor = ({ iconTarget: IconTarget = KeyRound, ..
       label: translate('validation.workflow.team.admin'),
       icon: <ShieldCheck size={20} />,
       getTitle: step => step.title,
-      Content: ValidationCard,
+      Content: ({ data }) => (
+        <ValidationCard data={data} validationTeamLabel={props.validationTeamLabel} />
+      ),
       canEdit: false,
       canAdd: props.allowFormStep === false || !draft.some(step => step.type === 'teamAdmin'),
       unavailableReason: translate('validation.workflow.palette.admin.exists'),

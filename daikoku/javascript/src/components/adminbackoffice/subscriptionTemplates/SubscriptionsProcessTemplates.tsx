@@ -60,6 +60,7 @@ const TemplateEditor = ({ team, tenant, save, template }: TemplateEditorProps) =
         process={template ? template.steps:[]}
         onChange={setSteps}
         templates={tenant.subscriptionProcessTemplates}
+        validationTeamLabel={translate('subscriptionProcessTemplates.api.owner.admins')}
       />
 
       <button
@@ -188,7 +189,7 @@ export const SubscriptionsProcessTemplates = (props: {
   const columns = [
     columnHelper.display({
       id: 'name',
-      meta: {title: translate('name'), size: 2},
+      meta: {title: translate('Name'), size: 2},
       cell: (info) => <span className="text-break">{info.row.original.name}</span>,
     }),
     columnHelper.display({

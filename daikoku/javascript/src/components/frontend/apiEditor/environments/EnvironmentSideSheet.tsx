@@ -408,6 +408,7 @@ export const EnvironmentSideSheet = ({ api, ownerTeam, plan, creation, initialTa
           team={ownerTeam._id}
           tenant={tenant}
           templates={tenant.subscriptionProcessTemplates}
+          validationTeamLabel={ownerTeam.name}
         />
       </div>
     </SideSheet>
