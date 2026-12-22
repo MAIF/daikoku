@@ -225,7 +225,7 @@ type ValidationWorkflowEditorProps = {
   team: string;
   tenant: ITenant;
   allowFormStep?: boolean;
-  documentation?: React.ComponentType<{ close: () => void}>;
+  documentation?: React.ComponentType<{ close: () => void, updateProcess : (steps: IValidationStep[]) => void}>;
   onSelectTemplate?: (id: string | null, steps: IValidationStep[]) => void;
   lockCardActions?: boolean;
   templates?: IProcessTemplate[];
@@ -712,6 +712,9 @@ export const ValidationWorkflowEditor = ({ iconTarget: IconTarget = KeyRound, ..
       {showDocumentation && Documentation && (
         <Documentation
           close={() => setShowDocumentation(false)}
+          updateProcess={steps =>
+            setDraft(normalizeProcess(steps))
+             }
         />
       )}
       {save && hasStepsToSave && (

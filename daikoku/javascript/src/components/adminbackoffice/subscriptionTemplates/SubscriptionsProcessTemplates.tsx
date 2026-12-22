@@ -17,7 +17,7 @@ import isEqual from "lodash/isEqual";
 
 
 type TemplateEditorProps = {
-  team: string | undefined;
+  team: string;
   tenant: ITenantFull;
   save: (name: string, steps: IValidationStep[]) => Promise<void>;
   template?: IProcessTemplate
@@ -113,22 +113,7 @@ export const SubscriptionsProcessTemplates = (props: {
     return result.subscriptionProcessTemplates;
   });
 
-  const handleSave = (
-    template: IProcessTemplate | undefined,
-    name: string,
-    steps: IValidationStep[]
-  ) => {
-    return props.updateTenant
-      .mutateAsync(setSubscriptionTemplates(template, name, steps))
-      .then(() =>
-        queryClient.invalidateQueries({
-          queryKey: QUERY_KEYS.subscriptionProcessTemplates(),
-        })
-      )
-      .then(() => closeRightPanel())
-  }
-
-  const setSubscriptionTemplates = (
+  const buildTenantWithTemplate = (
     template: IProcessTemplate | undefined,
     name: string,
     steps: IValidationStep[]
@@ -146,6 +131,21 @@ export const SubscriptionsProcessTemplates = (props: {
             {id: `subscriptionProcessTemplateId-${crypto.randomUUID()}`, name, steps},
           ]
     }
+  }
+
+  const save = (
+    template: IProcessTemplate | undefined,
+    name: string,
+    steps: IValidationStep[]
+  ) => {
+    return props.updateTenant
+      .mutateAsync(buildTenantWithTemplate(template, name, steps))
+      .then(() =>
+        queryClient.invalidateQueries({
+          queryKey: QUERY_KEYS.subscriptionProcessTemplates(),
+        })
+      )
+      .then(() => closeRightPanel())
   }
 
   const deleteTemplate = (template: IProcessTemplate) => {
@@ -175,7 +175,7 @@ export const SubscriptionsProcessTemplates = (props: {
           tenant={props.tenant}
           team={team._id}
           save={(name, steps) =>
-            handleSave(template, name, steps)
+            save(template, name, steps)
           }
         />
       ),

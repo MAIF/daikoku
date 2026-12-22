@@ -116,9 +116,7 @@ class TenantService(
         AppError.EntityNotFound("admin team")
       )
       _ <- deleteUnusedEnvironments(oldTenant, updatedTenant)
-      _ <- EitherT.liftF[Future, AppError, Boolean](
-        env.dataStore.tenantRepo.save(updatedTenant)
-      )
+      _ <- saveTenantAndDetachPlansTemplates(oldTenant, updatedTenant)
       _ <- EitherT.liftF[Future, AppError, Boolean](
         env.dataStore.teamRepo
           .forTenant(updatedTenant)
@@ -257,4 +255,72 @@ class TenantService(
       case TenantDisplay.Default => EitherT.pure[Future, AppError](())
     }
   }
+
+  private def getDeletedTemplates(
+        oldTenant: Tenant,
+        updatedTenant: Tenant
+      ): Seq[SubscriptionProcessTemplate] = {
+      oldTenant.subscriptionProcessTemplates.filterNot{
+        oldTemplate =>
+          updatedTenant.subscriptionProcessTemplates.exists {
+            updatedTemplate =>
+              oldTemplate.id == updatedTemplate.id
+          }
+      }
+  }
+
+  private def getPlansToDetach(
+                                plans: Seq[UsagePlan],
+                                deletedTemplates: Seq[SubscriptionProcessTemplate]
+                              ): Seq[UsagePlan] = {
+    plans.flatMap { plan =>
+      deletedTemplates
+        .find(template => plan.subscriptionProcess.templateId.contains(template.id))
+        .map { template =>
+          plan.copy(
+            subscriptionProcess = plan.subscriptionProcess.copy(
+              templateId = None,
+              steps = template.steps
+            )
+          )
+        }
+    }
+  }
+
+  private def saveTenantAndDetachPlansTemplates(
+        oldTenant: Tenant,
+        updatedTenant: Tenant
+      ): EitherT[Future, AppError, Unit]  = {
+
+    val deletedTemplates = getDeletedTemplates(oldTenant = oldTenant, updatedTenant = updatedTenant)
+    EitherT.right(env.dataStore.withTransaction {
+      for {
+        plans <- env.dataStore.usagePlanRepo
+          .forTenant(updatedTenant.id)
+          .findAll()
+        plansToDetach = getPlansToDetach(plans, deletedTemplates)
+
+        _ <- plansToDetach.foldLeft(Future.successful(())) { (previous, child) =>
+          previous.flatMap {
+            _ =>
+              env.dataStore.usagePlanRepo
+                .forTenant(updatedTenant.id)
+                .save(child)
+                .flatMap { saved =>
+                  if (saved) Future.successful(())
+                  else Future.failed(
+                    new IllegalStateException(s"Failed to detach template from plan ${child.id.value}")
+                  )
+                }
+          }
+        }
+        _ <- env.dataStore.tenantRepo.save(updatedTenant).flatMap(
+          saved => if (saved) Future.successful(()) else Future.failed(
+            new IllegalStateException(s"Failed to update Tenant ${updatedTenant.id.value}")
+          )
+        )
+      } yield ()
+    })
+  }
+
 }
