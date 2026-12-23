@@ -16,7 +16,7 @@ import { GlobalContext } from '../../../contexts/globalContext';
 import { AssetChooserByModal, MimeTypeFilter } from '../../../contexts/modals/AssetsChooserModal';
 import * as Services from '../../../services';
 import { converter } from '../../../services/showdown';
-import { IApi, ICmsPageGQL, IDocPage, IDocumentation, IDocumentationPages, isApi, isError, ITeamSimple, IUsagePlan, IVisibleUsagePlan, IWithDocumentation, ResponseError } from '../../../types';
+import { IApi, ICmsPageGQL, IDocPage, IDocumentation, IDocumentationPages, isApi, isError, ITeamSimple, IUsagePlan, IAccessScopedUsagePlan, IWithDocumentation, ResponseError } from '../../../types';
 import { AssetButton, longLoremIpsum, loremIpsum, TeamApiDocumentation } from '../../backoffice/apis/TeamApiDocumentation';
 import { api as API, BeautifulTitle, Can, manage, Spinner } from '../../utils';
 import { CmsViewer } from '../CmsViewer';
@@ -653,7 +653,7 @@ type EnvironmentsDocumentationProps = {
 export const EnvironmentsDocumentation = (props: EnvironmentsDocumentationProps) => {
   const { translate } = useContext(I18nContext);
 
-  const [selectedEnvironment, setSelectedEnvironment] = useState<IVisibleUsagePlan>()
+  const [selectedEnvironment, setSelectedEnvironment] = useState<IAccessScopedUsagePlan>()
 
   const queryClient = useQueryClient();
   const environmentsQuery = useQuery({
@@ -684,7 +684,7 @@ export const EnvironmentsDocumentation = (props: EnvironmentsDocumentationProps)
   if (!selectedEnvironment && environmentsQuery.isLoading) {
     return <Spinner />
   } else if (selectedEnvironment && environmentsQuery.data) {
-    const environments: IVisibleUsagePlan[] = environmentsQuery.data
+    const environments: IAccessScopedUsagePlan[] = environmentsQuery.data
 
     return (
       <div className='d-flex flex-column p-3'>

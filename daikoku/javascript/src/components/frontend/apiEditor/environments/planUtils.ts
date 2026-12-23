@@ -8,9 +8,17 @@ import {
   IUsagePlanGQL,
 } from '../../../../types';
 
-export const toUsagePlan = (plan: IUsagePlanGQL): IUsagePlan => ({
+export const toUsagePlan = ({
+  subscriptionProcess,
+  subscriptionProcessTemplateId,
+  ...plan
+}: IUsagePlanGQL): IUsagePlan => ({
   ...plan,
   authorizedTeams: plan.authorizedTeams.map((team) => team._id),
+  subscriptionProcess: {
+    steps: subscriptionProcess,
+    templateId: subscriptionProcessTemplateId ?? null,
+  },
 });
 
 

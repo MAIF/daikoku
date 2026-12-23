@@ -55,7 +55,11 @@ type EnvironmentsTabProps = {
 };
 
 type TabSheet =
-  | { kind: 'environment'; plan: IUsagePlan; creation: boolean; tab?: EnvironmentSheetTab }
+  | { kind: 'environment'; 
+    plan: IUsagePlan; 
+    creation: boolean; 
+    tab?: EnvironmentSheetTab;
+  }
   | { kind: 'request'; plans: Array<IUsagePlanGQL> };
 
 const columnHelper = createColumnHelper<DynamicTableFeatures, IUsagePlanGQL>();
@@ -245,7 +249,7 @@ export const EnvironmentsTab = (props: EnvironmentsTabProps) => {
   };
 
   const editEnvironment = (plan: IUsagePlan, creation: boolean, tab?: EnvironmentSheetTab) =>
-    setSheet({ kind: 'environment', plan: creation ? withOnlyAvailableEnvironment(plan) : plan, creation, tab });
+  setSheet({ kind: 'environment', plan: creation ? withOnlyAvailableEnvironment(plan) : plan, creation, tab });
 
   const createEmpty = () =>
     Services.fetchNewPlan().then((plan) => {

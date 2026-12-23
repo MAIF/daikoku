@@ -55,14 +55,11 @@ import {
   ITestingConfig,
   ITesting,
   IUsagePlan,
+  IAccessScopedUsagePlan,
   isError,
   ResponseDone,
   ResponseError,
-  IVisibleUsagePlan,
-  RestUsagePlan,
 } from '../types/api';
-import {useQuery} from "@tanstack/react-query";
-import {QUERY_KEYS} from "../constants/queryKeys";
 
 const HEADERS = {
   Accept: 'application/json',
@@ -84,15 +81,6 @@ const customFetch = (
     return r.json();
   });
 
-const fromRestPlan = (plan: RestUsagePlan): IUsagePlan => ({
-  ...plan,
-  subscriptionProcess: plan.subscriptionProcess.steps,
-  subscriptionProcessTemplateId: plan.subscriptionProcess.templateId,
-});
-
-const readPlan = (plan: RestUsagePlan | ResponseError): IUsagePlan | ResponseError =>
-  isError(plan) ? plan : fromRestPlan(plan);
-
 export const getTenantAdminTeam = (): PromiseWithError<ITeamAdminSimple> =>
   customFetch("/api/teams/admin")
 
@@ -113,11 +101,11 @@ export const getVisiblePlan = (
   version: string,
   planId: string
 ): PromiseWithError<IUsagePlan> =>
-  customFetch(`/api/me/visible-apis/${apiId}/${version}/plans/${planId}`).then(readPlan);
+  customFetch(`/api/me/visible-apis/${apiId}/${version}/plans/${planId}`);
 export const getVisiblePlans = (
   apiId: string,
   version: string
-): PromiseWithError<Array<IVisibleUsagePlan>> =>
+): PromiseWithError<Array<IAccessScopedUsagePlan>> =>
   customFetch(`/api/me/visible-apis/${apiId}/${version}/plans`);
 export const getSwaggerHeaders = (
   url: string
@@ -365,7 +353,7 @@ export const planOfApi = (
   version: string,
   planId: string
 ): PromiseWithError<IUsagePlan> =>
-  customFetch(`/api/teams/${teamId}/apis/${apiId}/${version}/plans/${planId}`).then(readPlan);
+  customFetch(`/api/teams/${teamId}/apis/${apiId}/${version}/plans/${planId}`);
 
 export const teamApiGroup = (teamId: string, apiGroupId: string) =>
   customFetch(`/api/teams/${teamId}/apigroups/${apiGroupId}`);
@@ -652,7 +640,7 @@ export const fetchNewUser = () => customFetch('/api/entities/user');
 export const fetchNewOtoroshi = () => customFetch('/api/entities/otoroshi');
 export const fetchNewIssue = () => customFetch('/api/entities/issue');
 export const fetchNewPlan = (): PromiseWithError<IUsagePlan> =>
-  customFetch('/api/entities/plan').then(readPlan);
+  customFetch('/api/entities/plan');
 
 export const checkIfApiNameIsUnique = (name: string, id?: string) =>
   customFetch('/api/apis/_names', {
@@ -1276,9 +1264,7 @@ export const getAllPlanOfApi = (
   apiId: string,
   version: string
 ): PromiseWithError<Array<IUsagePlan>> =>
-  customFetch(`/api/teams/${teamId}/apis/${apiId}/${version}/plans`).then(
-    (plans: ResponseError | Array<RestUsagePlan>) => isError(plans) ? plans : plans.map(fromRestPlan)
-  );
+  customFetch(`/api/teams/${teamId}/apis/${apiId}/${version}/plans`);
 
 export const getRootApi = (apiId: string): PromiseWithError<IApi> =>
   customFetch(`/api/apis/${apiId}/_root`);
@@ -2825,11 +2811,7 @@ export const setupPayment = (
   customFetch(`/api/teams/${teamId}/apis/${apiId}/${version}/plan/${plan._id}/_payment`, {
     method: 'PUT',
     body: JSON.stringify(plan),
-  }).then(readPlan);
-
-export const toRestPlan = (plan: IUsagePlan) => {
-  return {...plan, subscriptionProcess : { steps: plan.subscriptionProcess, templateId: plan.subscriptionProcessTemplateId ?? null}}
-}
+  });
 
 export const createPlan = (
   teamId: string,
@@ -2839,8 +2821,8 @@ export const createPlan = (
 ): PromiseWithError<IUsagePlan> =>
   customFetch(`/api/teams/${teamId}/apis/${apiId}/${version}/plan`, {
     method: 'POST',
-    body: JSON.stringify(toRestPlan(plan)),
-  }).then(readPlan);
+    body: JSON.stringify(plan),
+  });
 
 export const updatePlan = (
   teamId: string,
@@ -2850,8 +2832,8 @@ export const updatePlan = (
 ): PromiseWithError<IUsagePlan> =>
   customFetch(`/api/teams/${teamId}/apis/${apiId}/${version}/plan/${plan._id}`, {
     method: 'PUT',
-    body: JSON.stringify(toRestPlan(plan)),
-  }).then(readPlan);
+    body: JSON.stringify(plan),
+  });
 
 export const updatePlanFields = (
   teamId: string,
@@ -2868,8 +2850,8 @@ export const updateVisiblePlan = (
   teamId: string,
   apiId: string,
   version: string,
-  original: IVisibleUsagePlan,
-  modified: IVisibleUsagePlan
+  original: IAccessScopedUsagePlan,
+  modified: IAccessScopedUsagePlan
 ): PromiseWithError<IUsagePlan> =>
   updatePlanFields(teamId, apiId, version, modified._id, {
     ...(!isEqual(modified.swagger, original.swagger) && { swagger: modified.swagger }),

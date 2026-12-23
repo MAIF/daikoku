@@ -1,7 +1,7 @@
 import { expect, Page, test } from '@playwright/test';
 import { randomUUID } from 'node:crypto';
 
-import type { IProcessTemplate, ISubscriptionProcess } from '../../../src/types/api';
+import type { IProcessTemplate, IUsagePlan } from '../../../src/types/api';
 import { generateApi, generatePlan, saveApi, savePlan } from '../apis';
 import { MICHAEL } from '../users';
 import { ACCUEIL, adminApi, loginAs, tenant } from '../utils';
@@ -29,7 +29,7 @@ async function readTemplates(): Promise<IProcessTemplate[]> {
   return savedTenant.subscriptionProcessTemplates;
 }
 
-async function readPlanProcess(planId: string): Promise<ISubscriptionProcess> {
+async function readPlanProcess(planId: string): Promise<IUsagePlan['subscriptionProcess']> {
   const response = await adminApi(`/usage-plans/${planId}`);
   expect(response.ok).toBe(true);
 
@@ -248,7 +248,7 @@ test('create, update and delete a subscription template', async ({ page }) => {
   });
 });
 
-test('persist the selected template ID and clear it after editing the plan process', async ({
+test('persist the selected template ID and clear it after extracting and editing the plan process', async ({
   page,
 }) => {
   const plan = generatePlan({
@@ -284,12 +284,8 @@ test('persist the selected template ID and clear it after editing the plan proce
 
     await openPlanProcess(page);
 
-    await processEditor(page)
-      .getByRole('button', {
-        name: template.name,
-        exact: true,
-      })
-      .click();
+    await processEditor(page).getByRole('combobox').click();
+    await page.getByRole('option', { name: template.name, exact: true }).click();
 
     await expect(processEditor(page).getByRole('article')).toHaveCount(2);
     await savePlanProcess(page, plan._id);
@@ -298,25 +294,24 @@ test('persist the selected template ID and clear it after editing the plan proce
       .poll(() => readPlanProcess(plan._id))
       .toMatchObject({
         templateId: template.id,
-        steps: template.steps,
+        steps: [],
       });
   });
 
-  await test.step('Edit the saved process and verify templateId is null', async () => {
+  await test.step('Extract and edit the saved process, then verify templateId is null', async () => {
     await page.reload();
     await openPlanProcess(page);
 
     const editor = processEditor(page);
+    const adminStep = editor.getByRole('article', {
+      name: 'Admin. équipe',
+      exact: true,
+    });
 
-    await editor
-      .getByRole('article', {
-        name: 'Admin. équipe',
-        exact: true,
-      })
-      .getByRole('button', {
-        name: /Supprimer/,
-      })
-      .click();
+    await expect(editor.getByRole('article')).toHaveCount(2);
+    await expect(adminStep.getByRole('button', { name: /Supprimer/ })).toHaveCount(0);
+    await editor.getByRole('button', { name: 'Extraire du modèle', exact: true }).click();
+    await adminStep.getByRole('button', { name: /Supprimer/ }).click();
 
     await expect(editor.getByRole('article')).toHaveCount(1);
     await savePlanProcess(page, plan._id);

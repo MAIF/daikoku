@@ -77,9 +77,9 @@ export const EnvironmentSideSheet = ({ api, ownerTeam, plan, creation, initialTa
     isLocked
   } = useSubscriptionProcess(
         tenant.subscriptionProcessTemplates.find(
-          (template) => template.id === plan.subscriptionProcessTemplateId
-        )?.steps ?? plan.subscriptionProcess,
-      plan.subscriptionProcessTemplateId ?? null
+          (template) => template.id === plan.subscriptionProcess.templateId
+        )?.steps ?? plan.subscriptionProcess.steps,
+      plan.subscriptionProcess.templateId ?? null
   )
 
   const handleTemplateChange = (templateId: string | null, process: IValidationStep[]) => {
@@ -162,11 +162,11 @@ export const EnvironmentSideSheet = ({ api, ownerTeam, plan, creation, initialTa
   };
 
   const isDirty = () =>
-    process !== plan.subscriptionProcess ||
+    process !== plan.subscriptionProcess.steps ||
     startingPlan !== plan ||
     customQuotas !== hadCustomQuotas ||
     paid !== wasPaid ||
-    templateId !== (plan.subscriptionProcessTemplateId ?? null) ||
+    templateId !== (plan.subscriptionProcess.templateId ?? null) ||
     activeForms.some(({ ref }) => !!ref.current?.methods.formState.isDirty);
 
   const refresh = () =>
@@ -194,8 +194,10 @@ export const EnvironmentSideSheet = ({ api, ownerTeam, plan, creation, initialTa
             apikeyCustomization: { ...otoroshiTarget.apikeyCustomization, readOnly: false, clientIdOnly: false },
           }
         : otoroshiTarget,
-      subscriptionProcess: templateId !== null ? [] : process,
-      subscriptionProcessTemplateId: templateId,
+      subscriptionProcess: {
+        steps: templateId !== null ? [] : process,
+        templateId,
+      },
     };
   };
 

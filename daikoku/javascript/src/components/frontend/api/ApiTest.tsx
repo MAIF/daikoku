@@ -8,7 +8,7 @@ import { SwaggerUIBundle } from 'swagger-ui-dist';
 import { I18nContext, ModalContext } from '../../../contexts';
 import { GlobalContext } from '../../../contexts/globalContext';
 import * as Services from '../../../services';
-import { IApi, isError, ISubscription, ISwagger, ITeamSimple, ITesting, IUsagePlan, IVisibleUsagePlan, IWithTesting, ResponseError } from '../../../types';
+import { IApi, isError, ISubscription, ISwagger, ITeamSimple, ITesting, IUsagePlan, IAccessScopedUsagePlan, IWithTesting, ResponseError } from '../../../types';
 import { api as API, Can, Callout, manage, Spinner } from '../../utils';
 import { SpecificationSideSheet } from '../apiEditor/sheets/SpecificationSideSheet';
 import { TestingSideSheet } from '../apiEditor/sheets/TestingSideSheet';
@@ -308,7 +308,7 @@ type EnvironmentsSwaggerProps = {
 export const EnvironmentsTest = (props: EnvironmentsSwaggerProps) => {
   const { translate } = useContext(I18nContext);
 
-  const [selectedEnvironment, setSelectedEnvironment] = useState<IVisibleUsagePlan>()
+  const [selectedEnvironment, setSelectedEnvironment] = useState<IAccessScopedUsagePlan>()
 
   const queryClient = useQueryClient();
   const environmentsQuery = useQuery({
@@ -327,8 +327,8 @@ export const EnvironmentsTest = (props: EnvironmentsSwaggerProps) => {
   if (!selectedEnvironment && environmentsQuery.isLoading) {
     return <Spinner />
   } else if (selectedEnvironment && environmentsQuery.data) {
-    const environments: IVisibleUsagePlan[] = environmentsQuery.data
-    const savePlan = (plan: IVisibleUsagePlan) =>
+    const environments: IAccessScopedUsagePlan[] = environmentsQuery.data
+    const savePlan = (plan: IAccessScopedUsagePlan) =>
       Services.updateVisiblePlan(props.ownerTeam._id, props.api._id, props.api.currentVersion, selectedEnvironment, plan)
         .then<IUsagePlan | ResponseError>((response) => {
           if (isError(response)) {

@@ -113,8 +113,9 @@ export const FilterPreview = (props: FilterType) => {
 }
 
 export const isSubscriptionProcessIsAutomatic = (plan: IUsagePlan | IFastPlan | IUsagePlanGQL) => {
-  return !plan.subscriptionProcess.length
-}
+  const process = plan.subscriptionProcess;
+  return Array.isArray(process) ? process.length === 0 : process.steps.length === 0;
+};
 
 export const isPublish = (api: IApi) => {
   return api.state === 'published' || api.state === 'deprecated'

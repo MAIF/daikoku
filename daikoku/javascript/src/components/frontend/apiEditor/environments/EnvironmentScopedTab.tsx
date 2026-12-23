@@ -4,7 +4,7 @@ import { toast } from 'sonner';
 
 import { I18nContext } from '../../../../contexts';
 import * as Services from '../../../../services';
-import { IApi, isError, ITeamSimple, IUsagePlan, IVisibleUsagePlan, ResponseError } from '../../../../types';
+import { IApi, isError, ITeamSimple, IUsagePlan, IAccessScopedUsagePlan, ResponseError } from '../../../../types';
 import { ApiRedoc, ApiTest, TestingKeyOption } from '../../api';
 import { useSharedEnvironment } from './sharedEnvironment';
 
@@ -14,7 +14,7 @@ type EnvironmentScopedTabProps = {
   tab: EnvironmentScopedTabId;
   api: IApi;
   ownerTeam: ITeamSimple;
-  environments: Array<IVisibleUsagePlan>;
+  environments: Array<IAccessScopedUsagePlan>;
   subscriptionKeys: Array<TestingKeyOption>;
 };
 
@@ -32,7 +32,7 @@ export const EnvironmentScopedTab = ({ tab, api, ownerTeam, environments, subscr
     );
   }
 
-  const savePlan = (plan: IVisibleUsagePlan) =>
+  const savePlan = (plan: IAccessScopedUsagePlan) =>
     Services.updateVisiblePlan(ownerTeam._id, api._id, api.currentVersion, environment, plan)
       .then<IUsagePlan | ResponseError>((response) => {
         if (isError(response)) {

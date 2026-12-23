@@ -4,7 +4,7 @@ import { toast } from 'sonner';
 import { I18nContext } from '../../../../contexts';
 import { GlobalContext } from '../../../../contexts/globalContext';
 import * as Services from '../../../../services';
-import { IApi, isError, ITeamSimple, IUsagePlan, IVisibleUsagePlan } from '../../../../types';
+import { IApi, isError, ITeamSimple, IUsagePlan, IAccessScopedUsagePlan } from '../../../../types';
 import { ScopeSelect } from '../../../inputs';
 import { api as API, CanIDoAction, manage } from '../../../utils';
 import { EnvironmentSideSheet } from './EnvironmentSideSheet';
@@ -15,7 +15,7 @@ const CREATE_PREFIX = 'create:';
 type EnvironmentSwitcherProps = {
   api: IApi;
   ownerTeam: ITeamSimple;
-  environments: Array<IVisibleUsagePlan>;
+  environments: Array<IAccessScopedUsagePlan>;
   scope: EnvironmentScope;
 };
 

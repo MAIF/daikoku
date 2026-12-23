@@ -11,7 +11,10 @@ export const newPossibleUsagePlan = (customName: string, tenant: ITenant): IUsag
   maxPerDay: 1000,
   maxPerMonth: 1000,
   visibility: UsagePlanVisibility.public,
-  subscriptionProcess: [],
+  subscriptionProcess: {
+    steps: [],
+    templateId: null,
+  },
   subscriptionProcessChecksum: nanoid(32),
   integrationProcess: 'ApiKey',
   rotation: false,

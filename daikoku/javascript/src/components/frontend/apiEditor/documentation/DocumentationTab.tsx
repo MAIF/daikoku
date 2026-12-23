@@ -15,7 +15,7 @@ import {
   IDocumentationPages,
   isError,
   ITeamSimple,
-  IVisibleUsagePlan,
+  IAccessScopedUsagePlan,
   ResponseError,
 } from '../../../../types';
 import { api as API, CanIDoAction, manage } from '../../../utils';
@@ -334,7 +334,7 @@ export const DocumentationTab = (props: DocumentationTabProps) => {
 type EnvironmentsDocumentationTabProps = {
   api: IApi;
   ownerTeam: ITeamSimple;
-  plans: Array<IVisibleUsagePlan>;
+  plans: Array<IAccessScopedUsagePlan>;
   refresh: () => Promise<unknown>;
 };
 
