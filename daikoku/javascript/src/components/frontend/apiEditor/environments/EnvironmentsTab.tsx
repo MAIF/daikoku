@@ -549,16 +549,22 @@ export const EnvironmentsTab = (props: EnvironmentsTabProps) => {
     columnHelper.display({
       id: 'process',
       meta: { title: translate('api.pricings.subscription.process.table.title'), size: 4, hidden: !isOwner },
-      cell: ({ row }) => (
-        <span>
-          {row.original.subscriptionProcess.length
-            ? translate({
-              key: 'api.pricings.process.value',
-              replacements: [String(row.original.subscriptionProcess.length)],
-            })
-            : translate('api.pricings.process.value.none')}
-        </span>
-      ),
+      cell: ({ row }) => {
+        const plan = row.original;
+        const steps = tenant.subscriptionProcessTemplates.find(
+          (template) => template.id === plan.subscriptionProcessTemplateId
+        )?.steps ?? plan.subscriptionProcess;
+        return (
+          <span>
+            {steps.length
+              ? translate({
+                key: 'api.pricings.process.value',
+                replacements: [String(steps.length)],
+              })
+              : translate('api.pricings.process.value.none')}
+          </span>
+        );
+      },
     }),
     columnHelper.display({
       id: 'actions',

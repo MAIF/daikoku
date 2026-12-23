@@ -289,6 +289,7 @@ test('persist the selected template ID and clear it after extracting and editing
 
     await expect(processEditor(page).getByRole('article')).toHaveCount(2);
     await savePlanProcess(page, plan._id);
+    await expect(page.getByRole('listitem', { name: 'dev' }).getByText('2 étapes')).toBeVisible();
 
     await expect
       .poll(() => readPlanProcess(plan._id))

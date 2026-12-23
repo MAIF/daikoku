@@ -212,13 +212,21 @@ class SubscriptionBatchStorageSpec
     Await.result(store.tenantRepo.deleteById(batch.tenant), 5.seconds)
   }
 
+  private def loadTenant(id: TenantId): Tenant =
+    Await
+      .result(daikokuComponents.env.dataStore.tenantRepo.findById(id), 5.seconds)
+      .getOrElse(fail(s"Missing tenant fixture: ${id.value}"))
+
   private def awaitMaterialization(
       service: SubscriptionBatchService,
       tenant: TenantId,
       batch: SubscriptionBatchDemandId
   ): Seq[(SubscriptionBatchReference, Either[AppError, SubscriptionDemand])] =
     Await
-      .result(service.materializePendingItems(tenant, batch).value, 30.seconds)
+      .result(
+        service.materializePendingItems(loadTenant(tenant), batch).value,
+        30.seconds
+      )
       .fold(error => fail(error.getErrorMessage()), identity)
 
   private def newChild(
@@ -416,7 +424,7 @@ class SubscriptionBatchStorageSpec
           .result(
             daikokuComponents.subscriptionBatchService
               .materializeItem(
-                parent.tenant,
+                loadTenant(parent.tenant),
                 parent.id,
                 first.id
               )
@@ -1138,10 +1146,11 @@ class SubscriptionBatchStorageSpec
           store.subscriptionBatchDemandRepo.insertIfAbsent(parent),
           5.seconds
         )
+        val tenant = loadTenant(parent.tenant)
         val attempts = for {
           item <- parent.items
           _ <- 1 to 3
-        } yield service.materializeItem(parent.tenant, parent.id, item.id).value
+        } yield service.materializeItem(tenant, parent.id, item.id).value
         val results = Await.result(Future.sequence(attempts), 10.seconds)
         results.forall(_.isRight) mustBe true
         results.flatMap(_.toOption.map(_.id)).distinct.size mustBe 2
@@ -1174,7 +1183,7 @@ class SubscriptionBatchStorageSpec
         Await.result(
           service
             .materializeItem(
-              parent.tenant,
+              tenant,
               parent.id,
               parent.items.head.id
             )
@@ -1920,7 +1929,7 @@ class SubscriptionBatchStorageSpec
           Await
             .result(
               service
-                .materializeItem(parent.tenant, parent.id, item.id)
+                .materializeItem(tenant, parent.id, item.id)
                 .value,
               5.seconds
             )
@@ -2070,7 +2079,7 @@ class SubscriptionBatchStorageSpec
           Await
             .result(
               service
-                .materializeItem(parent.tenant, parent.id, item.id)
+                .materializeItem(tenant, parent.id, item.id)
                 .value,
               5.seconds
             )
@@ -2413,7 +2422,7 @@ class SubscriptionBatchStorageSpec
         val results = Await
           .result(
             daikokuComponents.subscriptionBatchService
-              .materializePendingItems(parent.tenant, parent.id)
+              .materializePendingItems(loadTenant(parent.tenant), parent.id)
               .value,
             60.seconds
           )
@@ -2579,7 +2588,7 @@ class SubscriptionBatchStorageSpec
           .result(
             service
               .materializePendingItems(
-                parent.tenant,
+                loadTenant(parent.tenant),
                 SubscriptionBatchDemandId("missing")
               )
               .value,
@@ -2590,7 +2599,7 @@ class SubscriptionBatchStorageSpec
           .result(
             service
               .materializePendingItems(
-                TenantId("other-tenant"),
+                loadTenant(parent.tenant).copy(id = TenantId("other-tenant")),
                 parent.id
               )
               .value,
@@ -3090,7 +3099,7 @@ class SubscriptionBatchStorageSpec
           .result(
             service
               .materializeItem(
-                parent.tenant,
+                loadTenant(parent.tenant),
                 parent.id,
                 parent.items.head.id
               )
@@ -3560,7 +3569,7 @@ class SubscriptionBatchStorageSpec
           .result(
             service
               .materializeItem(
-                parent.tenant,
+                loadTenant(parent.tenant),
                 parent.id,
                 item.id
               )
@@ -3764,7 +3773,7 @@ class SubscriptionBatchStorageSpec
           .result(
             service
               .materializeItem(
-                parent.tenant,
+                loadTenant(parent.tenant),
                 parent.id,
                 parent.items.head.id
               )
@@ -3920,7 +3929,7 @@ class SubscriptionBatchStorageSpec
           .result(
             service
               .materializeItem(
-                parent.tenant,
+                loadTenant(parent.tenant),
                 parent.id,
                 parent.items.head.id
               )
@@ -4309,13 +4318,20 @@ class SubscriptionBatchStorageSpec
         ) mustBe 0L
         Await
           .result(
-            resumed.materializePendingItems(parent.tenant, foreign.id).value,
+            resumed
+              .materializePendingItems(loadTenant(parent.tenant), foreign.id)
+              .value,
             5.seconds
           )
           .isLeft mustBe true
         Await
           .result(
-            resumed.materializePendingItems(foreign.tenant, parent.id).value,
+            resumed
+              .materializePendingItems(
+                loadTenant(parent.tenant).copy(id = foreign.tenant),
+                parent.id
+              )
+              .value,
             5.seconds
           )
           .isLeft mustBe true
@@ -4754,7 +4770,7 @@ class SubscriptionBatchStorageSpec
           .result(
             service
               .materializeItem(
-                TenantId("other-tenant"),
+                loadTenant(parent.tenant).copy(id = TenantId("other-tenant")),
                 parent.id,
                 first.id
               )
@@ -4766,7 +4782,7 @@ class SubscriptionBatchStorageSpec
           .result(
             service
               .materializeItem(
-                parent.tenant,
+                loadTenant(parent.tenant),
                 parent.id,
                 SubscriptionBatchItemId("missing")
               )
@@ -4777,7 +4793,7 @@ class SubscriptionBatchStorageSpec
         Await.result(
           service
             .materializeItem(
-              parent.tenant,
+              loadTenant(parent.tenant),
               parent.id,
               first.id
             )
@@ -4811,7 +4827,7 @@ class SubscriptionBatchStorageSpec
           .result(
             service
               .materializeItem(
-                parent.tenant,
+                loadTenant(parent.tenant),
                 parent.id,
                 first.id
               )
