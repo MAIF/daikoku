@@ -5,7 +5,7 @@ import cats.implicits.*
 import fr.maif.daikoku.controllers.AppError
 import fr.maif.daikoku.domain.*
 import fr.maif.daikoku.storage.DataStore
-import fr.maif.daikoku.utils.IdGenerator
+import fr.maif.daikoku.utils.{IdGenerator, SubscriptionDemandPreparation}
 import org.joda.time.DateTime
 
 import scala.concurrent.{ExecutionContext, Future}
@@ -38,6 +38,20 @@ class SubscriptionBatchService(dataStore: DataStore) {
           team,
           requester,
           tenantSettings.subscriptionSecurity
+        )
+      )
+      _ <- EitherT.fromEither[Future](
+        plan.subscriptionProcess.templateId match {
+          case Some(id)
+              if !tenantSettings.subscriptionProcessTemplates.exists(_.id == id) =>
+            Left(AppError.EntityNotFound(s"Subscription process template ${id.value}"))
+          case _ => Right(())
+        }
+      )
+      process = SubscriptionProcess(
+        steps = SubscriptionDemandPreparation.effectiveSteps(
+          plan.subscriptionProcess,
+          tenantSettings
         )
       )
       _ <- EitherT(
@@ -75,7 +89,7 @@ class SubscriptionBatchService(dataStore: DataStore) {
       validated <- item.keyringChoice match {
         case SubscriptionBatchKeyringChoice.New(_) =>
           EitherT.pure[Future, AppError](
-            item.copy(process = plan.subscriptionProcess)
+            item.copy(process = process)
           )
         case SubscriptionBatchKeyringChoice.Existing(keyringId) =>
           for {
@@ -159,7 +173,7 @@ class SubscriptionBatchService(dataStore: DataStore) {
                 AppError.SubscriptionAggregationReadOnlyConflict
               )
             )
-          } yield item.copy(process = plan.subscriptionProcess)
+          } yield item.copy(process = process)
       }
     } yield validated
 

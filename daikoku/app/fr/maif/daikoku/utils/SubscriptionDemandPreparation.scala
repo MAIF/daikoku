@@ -5,6 +5,12 @@ import fr.maif.daikoku.domain.*
 import play.api.libs.json.JsObject
 
 object SubscriptionDemandPreparation {
+  def effectiveSteps(process: SubscriptionProcess, tenant: Tenant): Seq[ValidationStep] =
+    process.templateId
+      .flatMap(id => tenant.subscriptionProcessTemplates.find(_.id == id))
+      .map(_.steps)
+      .getOrElse(process.steps)
+
   def fromBatch(
       batch: SubscriptionBatchDemand,
       itemId: SubscriptionBatchItemId,
@@ -55,11 +61,8 @@ object SubscriptionDemandPreparation {
       process: SubscriptionProcess,
       tenant: Tenant
   ): SubscriptionDemand = {
-    val steps = process.templateId
-      .flatMap(id => tenant.subscriptionProcessTemplates.find(_.id == id))
-      .map(_.steps)
-      .getOrElse(process.steps)
-    val formKeysToMetadata = process.steps
+    val steps = effectiveSteps(process, tenant)
+    val formKeysToMetadata = steps
       .collectFirst { case step: ValidationStep.Form => step }
       .flatMap(_.formKeysToMetadata)
     val metadataFromMotivation = for {

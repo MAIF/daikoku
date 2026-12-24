@@ -211,6 +211,7 @@ export type IValidationStep =
     title: string;
     formKeysToMetadata?: Array<string>;
     info?: string;
+    canDelete?: boolean
   }
   | {
     type: 'payment';

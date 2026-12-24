@@ -110,7 +110,7 @@ test('removing administrator approval makes that type available again', async ({
     .toEqual(['form', 'email', 'httpRequest', 'payment']);
 });
 
-test('form cards cannot be moved or removed, and payment cards cannot be edited', async ({
+test('form cards cannot be moved and payment cards cannot be edited', async ({
   page,
   openProcessEditor,
 }) => {
@@ -124,4 +124,25 @@ test('form cards cannot be moved or removed, and payment cards cannot be edited'
     'false'
   );
   await expect(payment.getByRole('button', { name: 'Modifier', exact: true })).toHaveCount(0);
+});
+
+test('removing the form preserves the remaining process and enables adding a form again', async ({
+  page,
+  openProcessEditor,
+  saveProcess,
+  readSavedProcess,
+}) => {
+  await openProcessEditor();
+  const editor = page.getByRole('region', { name: 'Éditeur de processus' });
+  const form = editor.getByRole('article', { name: 'Formulaire', exact: true });
+  const palette = editor.getByRole('group', { name: 'Étapes disponibles' });
+
+  await form.getByRole('button', { name: /Supprimer/ }).click();
+  await expect(form).toHaveCount(0);
+  await expect(palette.getByRole('button', { name: 'Formulaire', exact: true })).toBeEnabled();
+  await expect(editor.getByRole('article', { name: 'Admin. équipe', exact: true })).toBeVisible();
+  await saveProcess();
+  await expect
+    .poll(async () => (await readSavedProcess()).map((step) => step.type))
+    .toEqual(['email', 'httpRequest', 'teamAdmin', 'payment']);
 });

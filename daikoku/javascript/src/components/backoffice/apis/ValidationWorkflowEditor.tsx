@@ -224,7 +224,6 @@ type ValidationWorkflowEditorProps = {
   process: Array<IValidationStep>;
   team: string;
   tenant: ITenant;
-  allowFormStep?: boolean;
   documentation?: React.ComponentType<{ close: () => void, updateProcess : (steps: IValidationStep[]) => void}>;
   onSelectTemplate?: (id: string | null, steps: IValidationStep[]) => void;
   lockCardActions?: boolean;
@@ -235,6 +234,8 @@ type ValidationWorkflowEditorProps = {
   hideFormConfiguration?: boolean;
   hiddenSteps?: Array<IValidationStep['type']>;
   validationTeamLabel?: string;
+  allowFormDeletion?: boolean;
+  allowFormStep?: boolean;
 };
 type IValidationStepEmail = IValidationStep & { type: 'email' };
 type IValidationStepForm = IValidationStep & { type: 'form' };
@@ -249,7 +250,10 @@ export const stepIcons = {
   payment: CreditCard,
 } satisfies Record<IValidationStep['type'], LucideIcon>;
 
-export const ValidationWorkflowEditor = ({ iconTarget: IconTarget = KeyRound, ...props }: ValidationWorkflowEditorProps) => {
+export const ValidationWorkflowEditor = (
+  { iconTarget: IconTarget = KeyRound,
+    ...props }: ValidationWorkflowEditorProps
+) => {
   const { translate } = useContext(I18nContext);
   const { openCustomModal, openFormModal, close } = useContext(ModalContext);
 
@@ -263,7 +267,7 @@ export const ValidationWorkflowEditor = ({ iconTarget: IconTarget = KeyRound, ..
       id: nanoid(32),
       title: 'Form',
       schema: {},
-      formatter: '',
+      formatter: ''
     };
 
     return props.fixedFormSchema
@@ -600,7 +604,7 @@ export const ValidationWorkflowEditor = ({ iconTarget: IconTarget = KeyRound, ..
       canAdd: props.allowFormStep !== false && !draft.some(step => step.type === 'form'),
       unavailableReason: translate('validation.workflow.palette.form.exists'),
       canMove: false,
-      canDelete: false,
+      canDelete: props.allowFormDeletion === true && !props.fixedFormStep!!,
       canEdit: !props.fixedFormStep,
     },
     teamAdmin: {

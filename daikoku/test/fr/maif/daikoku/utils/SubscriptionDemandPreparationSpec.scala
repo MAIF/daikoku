@@ -111,6 +111,7 @@ class SubscriptionDemandPreparationSpec extends PlaySpec {
         .toOption
         .get
       child.steps.map(_.step) mustBe template.steps
+      child.customMetadata mustBe Some(Json.obj("reason" -> "access"))
     }
 
     "use the same resolved keyring for items sharing a creation" in {

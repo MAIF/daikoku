@@ -1131,7 +1131,7 @@
   "validation.workflow.summary.headers": "Headers",
   "validation.workflow.summary.fields": "Fields",
   "validation.workflow.summary.team": "Team",
-  "validation.workflow.admin.form.added": "A form step was added because it is required for team administrator approval.",
+  "validation.workflow.admin.form.added": "A form step was automatically added for team administrator approval.",
   "validation.workflow.email": "Email",
   "validation.workflow.httpRequest": "HTTP Request",
   "validation.workflow.add.httpRequest.step.title": "HTTP Request step creation",

@@ -61,6 +61,7 @@ const TemplateEditor = ({ team, tenant, save, template }: TemplateEditorProps) =
         onChange={setSteps}
         templates={tenant.subscriptionProcessTemplates}
         validationTeamLabel={translate('subscriptionProcessTemplates.api.owner.admins')}
+        allowFormDeletion={true}
       />
 
       <button

@@ -5,7 +5,7 @@ import fr.maif.daikoku.domain.*
 import fr.maif.daikoku.login.AuthProvider
 import fr.maif.daikoku.services.SubscriptionBatchService
 import fr.maif.daikoku.testUtils.DaikokuSpecHelper
-import fr.maif.daikoku.utils.IdGenerator
+import fr.maif.daikoku.utils.{IdGenerator, SubscriptionDemandPreparation}
 import org.scalatest.concurrent.IntegrationPatience
 import org.scalatestplus.play.PlaySpec
 import play.api.libs.json.Json
@@ -1068,6 +1068,118 @@ class SubscriptionBatchStorageSpec
           5.seconds
         )
         deleteEligibilityFixtures(store, template)
+      }
+    }
+
+    "validate and snapshot the effective steps of linked templates" in {
+      Await.result(waitForDaikokuSetup(), 10.seconds)
+      val store = daikokuComponents.env.dataStore
+      val service = new SubscriptionBatchService(store)
+      val firstTemplateId = TemplateId("first-template")
+      val secondTemplateId = TemplateId("second-template")
+      val firstCreation = SubscriptionBatchKeyringId("first-keyring")
+      val secondCreation = SubscriptionBatchKeyringId("second-keyring")
+      val initial = newBatch()
+      val first = initial.items.head.copy(
+        process = SubscriptionProcess(templateId = Some(firstTemplateId)),
+        keyringChoice = SubscriptionBatchKeyringChoice.New(firstCreation)
+      )
+      val second = first.copy(
+        id = SubscriptionBatchItemId("second"),
+        api = ApiId("second-api"),
+        plan = UsagePlanId("second-plan"),
+        process = SubscriptionProcess(templateId = Some(secondTemplateId)),
+        keyringChoice = SubscriptionBatchKeyringChoice.New(secondCreation)
+      )
+      val batch = initial.copy(items = Seq(first, second))
+      val steps = Seq(ValidationStep.Email(
+        "email", Seq("legal@example.com"), None, "Legal"
+      ))
+      val firstTemplate = SubscriptionProcessTemplate(firstTemplateId, "First", steps)
+      val secondTemplate = SubscriptionProcessTemplate(
+        secondTemplateId,
+        "Second",
+        Seq(ValidationStep.Form("form", "Motivation"))
+      )
+      val selection = SubscriptionBatchSubmission(
+        team = batch.team,
+        idempotencyKey = batch.idempotencyKey,
+        items = batch.items.map(item =>
+          SubscriptionBatchItemSelection(item.api, item.plan, item.keyringChoice)
+        ),
+        newKeyrings = Seq(
+          SubscriptionBatchNewKeyringSelection(firstCreation, "First key"),
+          SubscriptionBatchNewKeyringSelection(secondCreation, "Second key")
+        )
+      )
+      try {
+        persistEligibilityFixtures(store, batch)
+        val tenant = loadTenant(batch.tenant)
+        val requester = Await.result(store.userRepo.findById(batch.from), 5.seconds).get
+        def updateTemplates(templates: Seq[SubscriptionProcessTemplate]): Unit = {
+          Await.result(
+            store.tenantRepo.save(tenant.copy(subscriptionProcessTemplates = templates)),
+            5.seconds
+          ) mustBe true
+        }
+        def submit() = Await.result(
+          service.submit(batch.tenant, requester, selection).value,
+          5.seconds
+        )
+
+        updateTemplates(Seq(firstTemplate, secondTemplate))
+        submit() match {
+          case Left(AppError.AppErrors(errors)) =>
+            errors must contain (
+              AppError.BadRequestError("Subscription batch processes are incompatible")
+            )
+          case other => fail(s"Expected incompatible processes, got $other")
+        }
+
+        val payment = ValidationStep.Payment("payment", ThirdPartyPaymentSettingsId("stripe"))
+        updateTemplates(Seq(firstTemplate, secondTemplate.copy(steps = Seq(payment))))
+        submit() match {
+          case Left(AppError.AppErrors(errors)) =>
+            errors.exists {
+              case AppError.BadRequestError(message) =>
+                message.contains("paid plans are not supported")
+              case _ => false
+            } mustBe true
+          case other => fail(s"Expected a payment error, got $other")
+        }
+
+        updateTemplates(Seq(firstTemplate))
+        submit() mustBe Left(AppError.EntityNotFound("Subscription process template second-template"))
+        Await.result(
+          store.subscriptionBatchDemandRepo.forTenant(batch.tenant).count(),
+          5.seconds
+        ) mustBe 0L
+
+        updateTemplates(Seq(firstTemplate, secondTemplate.copy(steps = steps)))
+        val receipt = submit().toOption.getOrElse(fail("Expected a compatible batch"))
+        updateTemplates(Seq.empty)
+        val persisted = Await.result(
+          store.subscriptionBatchDemandRepo.forTenant(batch.tenant).findById(receipt.batch),
+          5.seconds
+        ).get
+        persisted.items.map(_.process) mustBe Seq.fill(2)(SubscriptionProcess(steps = steps))
+
+        val materializable = persisted.copy(items = persisted.items.map(_.copy(
+          keyringChoice = SubscriptionBatchKeyringChoice.Existing(KeyringId("existing"))
+        )), newKeyrings = Seq.empty)
+        val child = SubscriptionDemandPreparation
+          .fromBatch(materializable, materializable.items.head.id, tenant.copy(
+            subscriptionProcessTemplates = Seq.empty
+          ))
+          .toOption
+          .getOrElse(fail("Expected a child from the saved snapshot"))
+        child.steps.map(_.step) mustBe steps
+      } finally {
+        Await.result(
+          store.subscriptionBatchDemandRepo.forTenant(batch.tenant).deleteAll(),
+          5.seconds
+        )
+        deleteEligibilityFixtures(store, batch)
       }
     }
 

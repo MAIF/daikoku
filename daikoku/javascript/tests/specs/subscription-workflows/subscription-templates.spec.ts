@@ -229,6 +229,27 @@ test('create, update and delete a subscription template', async ({ page }) => {
     await expect(templateRow(page, originalName)).toHaveCount(0);
   });
 
+  await test.step('Remove the form from the template', async () => {
+    await templateRow(page, updatedName)
+      .getByRole('button', {
+        name: 'Mettre à jour les métadonnées',
+        exact: true,
+      })
+      .click();
+
+    const editor = processEditor(page);
+    await editor
+      .getByRole('article', { name: 'Formulaire', exact: true })
+      .getByRole('button', { name: /Supprimer/ })
+      .click();
+    await expect(editor.getByRole('article', { name: 'Formulaire', exact: true })).toHaveCount(0);
+    await page.getByRole('button', { name: 'Enregistrer', exact: true }).click();
+    await expect(editor).toBeHidden();
+    await expect
+      .poll(async () => (await readTemplates()).find((saved) => saved.id === template.id))
+      .toMatchObject({ steps: [] });
+  });
+
   await test.step('Delete the template', async () => {
     await templateRow(page, updatedName)
       .getByRole('button', {
