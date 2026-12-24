@@ -760,7 +760,7 @@ class ApiControllerRolesSpec() extends ApiControllerSpecBase {
 
     "transfer API ownership to another team with in progress demand" in {
       val process = SubscriptionProcess(
-        Seq(
+        steps = Seq(
           ValidationStep.Form(id = IdGenerator.token, title = "form"),
           ValidationStep.TeamAdmin(
             id = IdGenerator.token,
@@ -966,7 +966,7 @@ class ApiControllerRolesSpec() extends ApiControllerSpecBase {
         ),
         allowMultipleKeys = Some(false),
         subscriptionProcess = SubscriptionProcess(
-          Seq(
+          steps = Seq(
             ValidationStep.Form(id = IdGenerator.token, title = "form"),
             process
           )
@@ -978,7 +978,7 @@ class ApiControllerRolesSpec() extends ApiControllerSpecBase {
         id = UsagePlanId(IdGenerator.token),
         customName = "plan 2",
         subscriptionProcess = SubscriptionProcess(
-          Seq(
+          steps = Seq(
             ValidationStep.Form(id = IdGenerator.token, title = "form"),
             processV2
           )

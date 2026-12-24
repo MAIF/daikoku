@@ -124,7 +124,7 @@ test.describe('creating a process from scratch', () => {
       .toEqual([['second@example.org'], ['first@example.org']]);
   });
 
-  test('adding administrator approval also adds its required form', async ({
+  test('adding administrator approval also adds a form', async ({
     page,
     openProcessEditor,
     readSavedProcess,
@@ -136,7 +136,7 @@ test.describe('creating a process from scratch', () => {
     await editor.getByRole('button', { name: 'Insérer en position 1', exact: true }).click();
 
     await expect(
-      page.getByText('Une étape formulaire a été ajoutée car elle est nécessaire à la validation par les administrateurs de l’équipe.')
+      page.getByText('Une étape formulaire a automatiquement été ajoutée pour la validation par les administrateurs de l’équipe.')
     ).toBeVisible();
     await expect(editor.getByRole('article')).toHaveCount(2);
     await expect(editor.getByRole('article').nth(0)).toHaveAccessibleName('Formulaire');

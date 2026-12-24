@@ -5,7 +5,7 @@ import Select from 'react-select';
 import { Spinner } from '../../components/utils';
 import { I18nContext } from '../../contexts';
 import * as Services from '../../services';
-import {IApi, IUsagePlan, isError} from '../../types';
+import { IApi, IUsagePlan, isError } from '../../types';
 import { IBaseModalProps } from './types';
 
 
@@ -71,7 +71,7 @@ export const ApiSelectModal = (props: IApiSelectModalProps & IBaseModalProps) =>
   if (parentRequest.isLoading && plansRequest.isLoading) {
     return <Spinner />
   } else if (parentRequest.data && !isError(parentRequest.data) && plansRequest.data && !isError(plansRequest.data)) {
-    const plans = plansRequest.data as Array<IUsagePlan>
+    const plans = plansRequest.data
 
     return (
       <div className="modal-content">

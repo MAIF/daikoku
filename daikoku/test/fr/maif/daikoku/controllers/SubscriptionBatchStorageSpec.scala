@@ -5,7 +5,7 @@ import fr.maif.daikoku.domain.*
 import fr.maif.daikoku.login.AuthProvider
 import fr.maif.daikoku.services.SubscriptionBatchService
 import fr.maif.daikoku.testUtils.DaikokuSpecHelper
-import fr.maif.daikoku.utils.IdGenerator
+import fr.maif.daikoku.utils.{IdGenerator, SubscriptionDemandPreparation}
 import org.scalatest.concurrent.IntegrationPatience
 import org.scalatestplus.play.PlaySpec
 import play.api.libs.json.Json
@@ -212,13 +212,21 @@ class SubscriptionBatchStorageSpec
     Await.result(store.tenantRepo.deleteById(batch.tenant), 5.seconds)
   }
 
+  private def loadTenant(id: TenantId): Tenant =
+    Await
+      .result(daikokuComponents.env.dataStore.tenantRepo.findById(id), 5.seconds)
+      .getOrElse(fail(s"Missing tenant fixture: ${id.value}"))
+
   private def awaitMaterialization(
       service: SubscriptionBatchService,
       tenant: TenantId,
       batch: SubscriptionBatchDemandId
   ): Seq[(SubscriptionBatchReference, Either[AppError, SubscriptionDemand])] =
     Await
-      .result(service.materializePendingItems(tenant, batch).value, 30.seconds)
+      .result(
+        service.materializePendingItems(loadTenant(tenant), batch).value,
+        30.seconds
+      )
       .fold(error => fail(error.getErrorMessage()), identity)
 
   private def newChild(
@@ -242,7 +250,7 @@ class SubscriptionBatchStorageSpec
       val store = env.dataStore
       val initial = newBatch()
       val process = SubscriptionProcess(
-        Seq(ValidationStep.TeamAdmin("producer", TeamId("producer")))
+        steps = Seq(ValidationStep.TeamAdmin("producer", TeamId("producer")))
       )
       val firstItem = initial.items.head.copy(process = process)
       val parent = initial.copy(items =
@@ -387,7 +395,7 @@ class SubscriptionBatchStorageSpec
       val initial = newBatch()
       val first = initial.items.head.copy(
         process = SubscriptionProcess(
-          Seq(
+          steps = Seq(
             ValidationStep.TeamAdmin("admin", TeamId("producer"))
           )
         )
@@ -416,7 +424,7 @@ class SubscriptionBatchStorageSpec
           .result(
             daikokuComponents.subscriptionBatchService
               .materializeItem(
-                parent.tenant,
+                loadTenant(parent.tenant),
                 parent.id,
                 first.id
               )
@@ -595,7 +603,7 @@ class SubscriptionBatchStorageSpec
       )
       callback.start()
       val process = SubscriptionProcess(
-        Seq(
+        steps = Seq(
           ValidationStep.TeamAdmin("producer", TeamId("producer")),
           ValidationStep.HttpRequest(
             "plan-validation",
@@ -755,7 +763,7 @@ class SubscriptionBatchStorageSpec
         initial.items.map(
           _.copy(process =
             SubscriptionProcess(
-              Seq(ValidationStep.TeamAdmin("producer", TeamId("producer")))
+              steps = Seq(ValidationStep.TeamAdmin("producer", TeamId("producer")))
             )
           )
         )
@@ -1063,6 +1071,118 @@ class SubscriptionBatchStorageSpec
       }
     }
 
+    "validate and snapshot the effective steps of linked templates" in {
+      Await.result(waitForDaikokuSetup(), 10.seconds)
+      val store = daikokuComponents.env.dataStore
+      val service = new SubscriptionBatchService(store)
+      val firstTemplateId = TemplateId("first-template")
+      val secondTemplateId = TemplateId("second-template")
+      val firstCreation = SubscriptionBatchKeyringId("first-keyring")
+      val secondCreation = SubscriptionBatchKeyringId("second-keyring")
+      val initial = newBatch()
+      val first = initial.items.head.copy(
+        process = SubscriptionProcess(templateId = Some(firstTemplateId)),
+        keyringChoice = SubscriptionBatchKeyringChoice.New(firstCreation)
+      )
+      val second = first.copy(
+        id = SubscriptionBatchItemId("second"),
+        api = ApiId("second-api"),
+        plan = UsagePlanId("second-plan"),
+        process = SubscriptionProcess(templateId = Some(secondTemplateId)),
+        keyringChoice = SubscriptionBatchKeyringChoice.New(secondCreation)
+      )
+      val batch = initial.copy(items = Seq(first, second))
+      val steps = Seq(ValidationStep.Email(
+        "email", Seq("legal@example.com"), None, "Legal"
+      ))
+      val firstTemplate = SubscriptionProcessTemplate(firstTemplateId, "First", steps)
+      val secondTemplate = SubscriptionProcessTemplate(
+        secondTemplateId,
+        "Second",
+        Seq(ValidationStep.Form("form", "Motivation"))
+      )
+      val selection = SubscriptionBatchSubmission(
+        team = batch.team,
+        idempotencyKey = batch.idempotencyKey,
+        items = batch.items.map(item =>
+          SubscriptionBatchItemSelection(item.api, item.plan, item.keyringChoice)
+        ),
+        newKeyrings = Seq(
+          SubscriptionBatchNewKeyringSelection(firstCreation, "First key"),
+          SubscriptionBatchNewKeyringSelection(secondCreation, "Second key")
+        )
+      )
+      try {
+        persistEligibilityFixtures(store, batch)
+        val tenant = loadTenant(batch.tenant)
+        val requester = Await.result(store.userRepo.findById(batch.from), 5.seconds).get
+        def updateTemplates(templates: Seq[SubscriptionProcessTemplate]): Unit = {
+          Await.result(
+            store.tenantRepo.save(tenant.copy(subscriptionProcessTemplates = templates)),
+            5.seconds
+          ) mustBe true
+        }
+        def submit() = Await.result(
+          service.submit(batch.tenant, requester, selection).value,
+          5.seconds
+        )
+
+        updateTemplates(Seq(firstTemplate, secondTemplate))
+        submit() match {
+          case Left(AppError.AppErrors(errors)) =>
+            errors must contain (
+              AppError.BadRequestError("Subscription batch processes are incompatible")
+            )
+          case other => fail(s"Expected incompatible processes, got $other")
+        }
+
+        val payment = ValidationStep.Payment("payment", ThirdPartyPaymentSettingsId("stripe"))
+        updateTemplates(Seq(firstTemplate, secondTemplate.copy(steps = Seq(payment))))
+        submit() match {
+          case Left(AppError.AppErrors(errors)) =>
+            errors.exists {
+              case AppError.BadRequestError(message) =>
+                message.contains("paid plans are not supported")
+              case _ => false
+            } mustBe true
+          case other => fail(s"Expected a payment error, got $other")
+        }
+
+        updateTemplates(Seq(firstTemplate))
+        submit() mustBe Left(AppError.EntityNotFound("Subscription process template second-template"))
+        Await.result(
+          store.subscriptionBatchDemandRepo.forTenant(batch.tenant).count(),
+          5.seconds
+        ) mustBe 0L
+
+        updateTemplates(Seq(firstTemplate, secondTemplate.copy(steps = steps)))
+        val receipt = submit().toOption.getOrElse(fail("Expected a compatible batch"))
+        updateTemplates(Seq.empty)
+        val persisted = Await.result(
+          store.subscriptionBatchDemandRepo.forTenant(batch.tenant).findById(receipt.batch),
+          5.seconds
+        ).get
+        persisted.items.map(_.process) mustBe Seq.fill(2)(SubscriptionProcess(steps = steps))
+
+        val materializable = persisted.copy(items = persisted.items.map(_.copy(
+          keyringChoice = SubscriptionBatchKeyringChoice.Existing(KeyringId("existing"))
+        )), newKeyrings = Seq.empty)
+        val child = SubscriptionDemandPreparation
+          .fromBatch(materializable, materializable.items.head.id, tenant.copy(
+            subscriptionProcessTemplates = Seq.empty
+          ))
+          .toOption
+          .getOrElse(fail("Expected a child from the saved snapshot"))
+        child.steps.map(_.step) mustBe steps
+      } finally {
+        Await.result(
+          store.subscriptionBatchDemandRepo.forTenant(batch.tenant).deleteAll(),
+          5.seconds
+        )
+        deleteEligibilityFixtures(store, batch)
+      }
+    }
+
     "reject an invalid selection without persisting a partial batch" in {
       Await.result(waitForDaikokuSetup(), 10.seconds)
       val store = daikokuComponents.env.dataStore
@@ -1138,10 +1258,11 @@ class SubscriptionBatchStorageSpec
           store.subscriptionBatchDemandRepo.insertIfAbsent(parent),
           5.seconds
         )
+        val tenant = loadTenant(parent.tenant)
         val attempts = for {
           item <- parent.items
           _ <- 1 to 3
-        } yield service.materializeItem(parent.tenant, parent.id, item.id).value
+        } yield service.materializeItem(tenant, parent.id, item.id).value
         val results = Await.result(Future.sequence(attempts), 10.seconds)
         results.forall(_.isRight) mustBe true
         results.flatMap(_.toOption.map(_.id)).distinct.size mustBe 2
@@ -1174,7 +1295,7 @@ class SubscriptionBatchStorageSpec
         Await.result(
           service
             .materializeItem(
-              parent.tenant,
+              tenant,
               parent.id,
               parent.items.head.id
             )
@@ -1358,7 +1479,7 @@ class SubscriptionBatchStorageSpec
       val store = env.dataStore
       val initial = newBatch()
       val process = SubscriptionProcess(
-        Seq(
+        steps = Seq(
           ValidationStep.TeamAdmin("admin", TeamId("producer"))
         )
       )
@@ -1541,7 +1662,7 @@ class SubscriptionBatchStorageSpec
       val initial = newBatch()
       val failed = initial.items.head.copy(
         process = SubscriptionProcess(
-          Seq(
+          steps = Seq(
             ValidationStep.HttpRequest(
               "uncertain",
               "Uncertain callback",
@@ -1772,7 +1893,7 @@ class SubscriptionBatchStorageSpec
         initial.items.map(
           _.copy(
             process = SubscriptionProcess(
-              Seq(
+              steps = Seq(
                 ValidationStep.Email(
                   "email",
                   Seq("approver@example.test"),
@@ -1886,7 +2007,7 @@ class SubscriptionBatchStorageSpec
       )
       callback.start()
       val process = SubscriptionProcess(
-        Seq(
+        steps = Seq(
           ValidationStep.Form("form", "Motivation"),
           ValidationStep.TeamAdmin("admin", TeamId("producer")),
           ValidationStep.HttpRequest(
@@ -1920,7 +2041,7 @@ class SubscriptionBatchStorageSpec
           Await
             .result(
               service
-                .materializeItem(parent.tenant, parent.id, item.id)
+                .materializeItem(tenant, parent.id, item.id)
                 .value,
               5.seconds
             )
@@ -2039,7 +2160,7 @@ class SubscriptionBatchStorageSpec
       val service = daikokuComponents.subscriptionBatchService
       val initial = newBatch()
       val process = SubscriptionProcess(
-        Seq(
+        steps = Seq(
           ValidationStep.TeamAdmin("admin", TeamId("producer")),
           ValidationStep.TeamAdmin("second-admin", TeamId("producer"))
         )
@@ -2070,7 +2191,7 @@ class SubscriptionBatchStorageSpec
           Await
             .result(
               service
-                .materializeItem(parent.tenant, parent.id, item.id)
+                .materializeItem(tenant, parent.id, item.id)
                 .value,
               5.seconds
             )
@@ -2413,7 +2534,7 @@ class SubscriptionBatchStorageSpec
         val results = Await
           .result(
             daikokuComponents.subscriptionBatchService
-              .materializePendingItems(parent.tenant, parent.id)
+              .materializePendingItems(loadTenant(parent.tenant), parent.id)
               .value,
             60.seconds
           )
@@ -2579,7 +2700,7 @@ class SubscriptionBatchStorageSpec
           .result(
             service
               .materializePendingItems(
-                parent.tenant,
+                loadTenant(parent.tenant),
                 SubscriptionBatchDemandId("missing")
               )
               .value,
@@ -2590,7 +2711,7 @@ class SubscriptionBatchStorageSpec
           .result(
             service
               .materializePendingItems(
-                TenantId("other-tenant"),
+                loadTenant(parent.tenant).copy(id = TenantId("other-tenant")),
                 parent.id
               )
               .value,
@@ -3090,7 +3211,7 @@ class SubscriptionBatchStorageSpec
           .result(
             service
               .materializeItem(
-                parent.tenant,
+                loadTenant(parent.tenant),
                 parent.id,
                 parent.items.head.id
               )
@@ -3257,7 +3378,7 @@ class SubscriptionBatchStorageSpec
       val initial = newBatch()
       val first = initial.items.head.copy(
         process = SubscriptionProcess(
-          Seq(
+          steps = Seq(
             ValidationStep.TeamAdmin("admin", TeamId("producer")),
             ValidationStep.Email("email", Seq.empty, None, "Email")
           )
@@ -3390,7 +3511,7 @@ class SubscriptionBatchStorageSpec
       val initial = newBatch()
       val first = initial.items.head.copy(
         process = SubscriptionProcess(
-          Seq(ValidationStep.TeamAdmin("admin", TeamId("producer")))
+          steps = Seq(ValidationStep.TeamAdmin("admin", TeamId("producer")))
         )
       )
       val second = first.copy(
@@ -3540,7 +3661,7 @@ class SubscriptionBatchStorageSpec
       val initial = newBatch()
       val item = initial.items.head.copy(
         process = SubscriptionProcess(
-          Seq(
+          steps = Seq(
             ValidationStep.TeamAdmin(
               "admin",
               TeamId("producer")
@@ -3560,7 +3681,7 @@ class SubscriptionBatchStorageSpec
           .result(
             service
               .materializeItem(
-                parent.tenant,
+                loadTenant(parent.tenant),
                 parent.id,
                 item.id
               )
@@ -3764,7 +3885,7 @@ class SubscriptionBatchStorageSpec
           .result(
             service
               .materializeItem(
-                parent.tenant,
+                loadTenant(parent.tenant),
                 parent.id,
                 parent.items.head.id
               )
@@ -3920,7 +4041,7 @@ class SubscriptionBatchStorageSpec
           .result(
             service
               .materializeItem(
-                parent.tenant,
+                loadTenant(parent.tenant),
                 parent.id,
                 parent.items.head.id
               )
@@ -4309,13 +4430,20 @@ class SubscriptionBatchStorageSpec
         ) mustBe 0L
         Await
           .result(
-            resumed.materializePendingItems(parent.tenant, foreign.id).value,
+            resumed
+              .materializePendingItems(loadTenant(parent.tenant), foreign.id)
+              .value,
             5.seconds
           )
           .isLeft mustBe true
         Await
           .result(
-            resumed.materializePendingItems(foreign.tenant, parent.id).value,
+            resumed
+              .materializePendingItems(
+                loadTenant(parent.tenant).copy(id = foreign.tenant),
+                parent.id
+              )
+              .value,
             5.seconds
           )
           .isLeft mustBe true
@@ -4438,7 +4566,7 @@ class SubscriptionBatchStorageSpec
             plan = UsagePlanId(creation.id.value),
             keyringChoice = SubscriptionBatchKeyringChoice.New(creation.id),
             process = SubscriptionProcess(
-              Seq(ValidationStep.Email("email", Seq.empty, None, "Email"))
+              steps = Seq(ValidationStep.Email("email", Seq.empty, None, "Email"))
             )
           )
         ),
@@ -4721,7 +4849,7 @@ class SubscriptionBatchStorageSpec
       val first = initial.items.head.copy(
         keyringChoice = SubscriptionBatchKeyringChoice.New(creation.id),
         process = SubscriptionProcess(
-          Seq(
+          steps = Seq(
             ValidationStep.Form(
               id = "form",
               title = "Motivation",
@@ -4754,7 +4882,7 @@ class SubscriptionBatchStorageSpec
           .result(
             service
               .materializeItem(
-                TenantId("other-tenant"),
+                loadTenant(parent.tenant).copy(id = TenantId("other-tenant")),
                 parent.id,
                 first.id
               )
@@ -4766,7 +4894,7 @@ class SubscriptionBatchStorageSpec
           .result(
             service
               .materializeItem(
-                parent.tenant,
+                loadTenant(parent.tenant),
                 parent.id,
                 SubscriptionBatchItemId("missing")
               )
@@ -4777,7 +4905,7 @@ class SubscriptionBatchStorageSpec
         Await.result(
           service
             .materializeItem(
-              parent.tenant,
+              loadTenant(parent.tenant),
               parent.id,
               first.id
             )
@@ -4811,7 +4939,7 @@ class SubscriptionBatchStorageSpec
           .result(
             service
               .materializeItem(
-                parent.tenant,
+                loadTenant(parent.tenant),
                 parent.id,
                 first.id
               )

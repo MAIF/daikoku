@@ -67,24 +67,33 @@ export const MailCard = ({
 
 export const ValidationCard = ({
   data,
-}: CardContentProps<Extract<IValidationStep, { type: 'teamAdmin' }>>) => {
+  validationTeamLabel
+}: CardContentProps<Extract<IValidationStep, { type: 'teamAdmin' }>> & {validationTeamLabel?: string}) => {
+  
   const { data: team, isPending, error } = useQuery({
     queryKey: ['workflow-team', data.team],
+    enabled: validationTeamLabel === undefined,
     queryFn: async () => {
       const response = await Services.team(data.team);
       if (isError(response)) throw new Error(response.error);
       return response;
     },
   });
+  let teamLabel: string;
 
-  if (isPending) return <Spinner />;
-  if (error) return <p role="alert">{error.message}</p>;
+  if (validationTeamLabel !== undefined) {
+    teamLabel = validationTeamLabel;
+  } else {
+    if (isPending) return <Spinner />;
+    if (error) return <p role="alert">{error.message}</p>;
+    teamLabel = team.name;
+  }
 
   return (
     <dl className="card-summary m-0 p-2 d-flex flex-column">
       <PillsRow
         label="validation.workflow.summary.team"
-        values={[team.name]}
+        values={[teamLabel]}
       />
     </dl>
   );

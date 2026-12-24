@@ -15,7 +15,7 @@ import {
   IDocumentationPages,
   isError,
   ITeamSimple,
-  IUsagePlan,
+  IAccessScopedUsagePlan,
   ResponseError,
 } from '../../../../types';
 import { api as API, CanIDoAction, manage } from '../../../utils';
@@ -334,7 +334,7 @@ export const DocumentationTab = (props: DocumentationTabProps) => {
 type EnvironmentsDocumentationTabProps = {
   api: IApi;
   ownerTeam: ITeamSimple;
-  plans: Array<IUsagePlan>;
+  plans: Array<IAccessScopedUsagePlan>;
   refresh: () => Promise<unknown>;
 };
 
@@ -362,10 +362,13 @@ export const EnvironmentsDocumentationTab = (props: EnvironmentsDocumentationTab
           documentation={plan.documentation}
           getDocPage={(pageId) => Services.getUsagePlanDocPage(props.api._id, plan._id, pageId)}
           saveDocumentation={(documentation) =>
-            Services.updatePlan(props.ownerTeam._id, props.api._id, props.api.currentVersion, {
-              ...plan,
-              documentation,
-            })
+            Services.updatePlanFields(
+              props.ownerTeam._id,
+              props.api._id,
+              props.api.currentVersion,
+              plan._id,
+              { documentation }
+            )
           }
           refresh={props.refresh}
           canImport={false}

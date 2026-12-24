@@ -5,7 +5,7 @@ import cats.implicits.*
 import fr.maif.daikoku.controllers.AppError
 import fr.maif.daikoku.domain.*
 import fr.maif.daikoku.storage.DataStore
-import fr.maif.daikoku.utils.IdGenerator
+import fr.maif.daikoku.utils.{IdGenerator, SubscriptionDemandPreparation}
 import org.joda.time.DateTime
 
 import scala.concurrent.{ExecutionContext, Future}
@@ -38,6 +38,20 @@ class SubscriptionBatchService(dataStore: DataStore) {
           team,
           requester,
           tenantSettings.subscriptionSecurity
+        )
+      )
+      _ <- EitherT.fromEither[Future](
+        plan.subscriptionProcess.templateId match {
+          case Some(id)
+              if !tenantSettings.subscriptionProcessTemplates.exists(_.id == id) =>
+            Left(AppError.EntityNotFound(s"Subscription process template ${id.value}"))
+          case _ => Right(())
+        }
+      )
+      process = SubscriptionProcess(
+        steps = SubscriptionDemandPreparation.effectiveSteps(
+          plan.subscriptionProcess,
+          tenantSettings
         )
       )
       _ <- EitherT(
@@ -75,11 +89,11 @@ class SubscriptionBatchService(dataStore: DataStore) {
       validated <- item.keyringChoice match {
         case SubscriptionBatchKeyringChoice.New(_) =>
           EitherT.pure[Future, AppError](
-            item.copy(process = plan.subscriptionProcess)
+            item.copy(process = process)
           )
         case SubscriptionBatchKeyringChoice.Existing(keyringId) =>
           for {
-            keyring <- EitherT.fromOptionF(
+            keyring <- EitherT.fromOptionF[Future, AppError, Keyring](
               dataStore.keyringRepo.forTenant(tenant).findById(keyringId.value),
               AppError.EntityNotFound(s"Keyring ${keyringId.value}")
             )
@@ -103,14 +117,14 @@ class SubscriptionBatchService(dataStore: DataStore) {
               .map(existing => existing.id -> existing)
               .toMap
             _ <- EitherT.fromEither[Future](
-              Either.cond(
+              Either.cond[AppError, Unit](
                 plan.aggregationApiKeysSecurity.contains(true),
                 (),
                 AppError.SecurityError("Subscription Aggregation")
               )
             )
             _ <- EitherT.fromEither[Future](
-              Either.cond(
+              Either.cond[AppError, Unit](
                 members.forall(_.team == team.id),
                 (),
                 AppError.SubscriptionAggregationTeamConflict
@@ -121,14 +135,14 @@ class SubscriptionBatchService(dataStore: DataStore) {
               case KeyringOtoroshiBinding.Internal     => None
             }
             _ <- EitherT.fromEither[Future](
-              Either.cond(
+              Either.cond[AppError, Unit](
                 plan.otoroshiTarget.map(_.otoroshiSettings) == keyringSettings,
                 (),
                 AppError.SubscriptionAggregationOtoroshiConflict
               )
             )
             _ <- EitherT.fromEither[Future](
-              Either.cond(
+              Either.cond[AppError, Unit](
                 tenantSettings.display != TenantDisplay.Environment ||
                   !tenantSettings.environmentAggregationApiKeysSecurity
                     .contains(true) ||
@@ -145,7 +159,7 @@ class SubscriptionBatchService(dataStore: DataStore) {
               _.apikeyCustomization.readOnly
             )
             _ <- EitherT.fromEither[Future](
-              Either.cond(
+              Either.cond[AppError, Unit](
                 members.forall(member =>
                   member.customReadOnly.getOrElse(
                     plansById
@@ -159,7 +173,7 @@ class SubscriptionBatchService(dataStore: DataStore) {
                 AppError.SubscriptionAggregationReadOnlyConflict
               )
             )
-          } yield item.copy(process = plan.subscriptionProcess)
+          } yield item.copy(process = process)
       }
     } yield validated
 
@@ -390,7 +404,7 @@ class SubscriptionBatchService(dataStore: DataStore) {
               persisted <- inserted match {
                 case Some(batch) => EitherT.pure[Future, AppError](batch)
                 case None =>
-                  EitherT.fromOptionF(
+                  EitherT.fromOptionF[Future, AppError, SubscriptionBatchDemand](
                     dataStore.subscriptionBatchDemandRepo.findBySubmission(
                       tenant,
                       team.id,
@@ -497,7 +511,7 @@ class SubscriptionBatchService(dataStore: DataStore) {
     EitherT(dataStore.releaseBatchItemReservation(tenant, reference, token))
 
   def materializePendingItems(
-      tenant: TenantId,
+      tenant: Tenant,
       batch: SubscriptionBatchDemandId
   )(implicit
       ec: ExecutionContext
@@ -506,7 +520,7 @@ class SubscriptionBatchService(dataStore: DataStore) {
   ]] =
     EitherT(
       dataStore.subscriptionBatchDemandRepo
-        .findMaterializableItems(tenant, batch)
+        .findMaterializableItems(tenant.id, batch)
     )
       .flatMap { references =>
         EitherT.liftF(
@@ -531,7 +545,7 @@ class SubscriptionBatchService(dataStore: DataStore) {
   /** Persist one child without executing its workflow.
     */
   def materializeItem(
-      tenant: TenantId,
+      tenant: Tenant,
       batch: SubscriptionBatchDemandId,
       item: SubscriptionBatchItemId
   )(implicit
@@ -540,15 +554,15 @@ class SubscriptionBatchService(dataStore: DataStore) {
     val reference = SubscriptionBatchReference(batch, item)
     EitherT(
       dataStore.subscriptionDemandRepo
-        .findByBatchItem(tenant, reference)
+        .findByBatchItem(tenant.id, reference)
         .flatMap {
-          case Some(existing) =>
+          case Some(existing: SubscriptionDemand) =>
             dataStore.materializeBatchChild(existing, reference)
           case None =>
             (for {
               batchDemand <- EitherT.fromOptionF(
                 dataStore.subscriptionBatchDemandRepo
-                  .forTenant(tenant)
+                  .forTenant(tenant.id)
                   .findById(batch),
                 AppError.EntityNotFound("Subscription batch")
               )
@@ -577,17 +591,17 @@ class SubscriptionBatchService(dataStore: DataStore) {
                 }
               )
               api <- EitherT.fromOptionF(
-                dataStore.apiRepo.forTenant(tenant).findById(selected.api),
+                dataStore.apiRepo.forTenant(tenant.id).findById(selected.api),
                 AppError.ApiNotFound
               )
               plan <- EitherT.fromOptionF(
                 dataStore.usagePlanRepo
-                  .forTenant(tenant)
+                  .forTenant(tenant.id)
                   .findById(selected.plan),
                 AppError.PlanNotFound
               )
               team <- EitherT.fromOptionF(
-                dataStore.teamRepo.forTenant(tenant).findById(batchDemand.team),
+                dataStore.teamRepo.forTenant(tenant.id).findById(batchDemand.team),
                 AppError.TeamNotFound
               )
               requester <- EitherT.fromOptionF(
@@ -595,7 +609,7 @@ class SubscriptionBatchService(dataStore: DataStore) {
                 AppError.UserNotFound(Some(batchDemand.from))
               )
               tenantSettings <- EitherT.fromOptionF(
-                dataStore.tenantRepo.findById(tenant),
+                dataStore.tenantRepo.findById(tenant.id),
                 AppError.TenantNotFound
               )
               _ <- EitherT.fromEither[Future](
@@ -609,7 +623,7 @@ class SubscriptionBatchService(dataStore: DataStore) {
               )
               keyring <- EitherT.fromOptionF(
                 dataStore.keyringRepo
-                  .forTenant(tenant)
+                  .forTenant(tenant.id)
                   .findById(selectedKeyringId.value),
                 AppError.EntityNotFound(s"Keyring ${selectedKeyringId.value}")
               )

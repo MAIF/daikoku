@@ -10,11 +10,12 @@ import { QUERY_KEYS } from '../../../../constants/queryKeys';
 import { I18nContext, ModalContext } from '../../../../contexts';
 import { GlobalContext } from '../../../../contexts/globalContext';
 import * as Services from '../../../../services';
-import { IApi, isError, ITeamSimple, IUsagePlan, IValidationStep } from '../../../../types';
+import {IApi, isError, ITeamSimple, IUsagePlan, IValidationStep} from '../../../../types';
 import { ValidationWorkflowEditor } from '../../../backoffice/apis/ValidationWorkflowEditor';
 import { ChoiceChips } from '../../../inputs';
 import { Callout, SideSheet, SideSheetActions, Spinner, tabPanelId, Tabs } from '../../../utils';
 import { billingSchema, generalSchema, otoroshiSchema, quotasSchema } from './planSchemas';
+import {useSubscriptionProcess} from "./useSubscriptionProcess";
 
 export type EnvironmentSheetTab = 'settings' | 'general' | 'process';
 
@@ -65,7 +66,28 @@ export const EnvironmentSideSheet = ({ api, ownerTeam, plan, creation, initialTa
   const [tab, setTab] = useState<EnvironmentSheetTab>(initialTab ?? 'general');
   const [customQuotas, setCustomQuotas] = useState(hadCustomQuotas);
   const [paid, setPaid] = useState(wasPaid);
-  const [process, setProcess] = useState<Array<IValidationStep>>(plan.subscriptionProcess);
+
+  const {
+    steps: process,
+    setSteps: setProcess,
+    templateId,
+    selectTemplate,
+    clearTemplate,
+    extractTemplate,
+    isLocked
+  } = useSubscriptionProcess(
+        tenant.subscriptionProcessTemplates.find(
+          (template) => template.id === plan.subscriptionProcess.templateId
+        )?.steps ?? plan.subscriptionProcess.steps,
+      plan.subscriptionProcess.templateId ?? null
+  )
+
+  const handleTemplateChange = (templateId: string | null, process: IValidationStep[]) => {
+    if (templateId !== null) return selectTemplate(templateId, process)
+    if (process.length === 0 ) return clearTemplate()
+    if (process.length !== 0) return extractTemplate(process)
+  }
+
   const [saving, setSaving] = useState(false);
   const [persisted, setPersisted] = useState(!creation);
   const [startingPlan, setStartingPlan] = useState(plan);
@@ -140,10 +162,11 @@ export const EnvironmentSideSheet = ({ api, ownerTeam, plan, creation, initialTa
   };
 
   const isDirty = () =>
-    process !== plan.subscriptionProcess ||
+    process !== plan.subscriptionProcess.steps ||
     startingPlan !== plan ||
     customQuotas !== hadCustomQuotas ||
     paid !== wasPaid ||
+    templateId !== (plan.subscriptionProcess.templateId ?? null) ||
     activeForms.some(({ ref }) => !!ref.current?.methods.formState.isDirty);
 
   const refresh = () =>
@@ -171,7 +194,10 @@ export const EnvironmentSideSheet = ({ api, ownerTeam, plan, creation, initialTa
             apikeyCustomization: { ...otoroshiTarget.apikeyCustomization, readOnly: false, clientIdOnly: false },
           }
         : otoroshiTarget,
-      subscriptionProcess: process,
+      subscriptionProcess: {
+        steps: templateId !== null ? [] : process,
+        templateId,
+      },
     };
   };
 
@@ -218,7 +244,15 @@ export const EnvironmentSideSheet = ({ api, ownerTeam, plan, creation, initialTa
         );
         return refresh().then(onClose);
       })
-      .catch((error) => toast.error(translate(error?.error ?? 'issues.on_error')));
+      .catch((error) => {
+  console.error('Environment save failed', error);
+
+  const message = error instanceof Error
+    ? error.message
+    : error?.error ?? 'issues.on_error';
+
+  toast.error(translate(message));
+});
   };
 
   const save = async () => {
@@ -368,7 +402,17 @@ export const EnvironmentSideSheet = ({ api, ownerTeam, plan, creation, initialTa
       </div>
 
       <div role="tabpanel" id={tabPanelId('environment-sheet', 'process')} hidden={tab !== 'process'}>
-        <ValidationWorkflowEditor process={process} onChange={setProcess} team={ownerTeam._id} tenant={tenant} />
+        <ValidationWorkflowEditor
+          process={process}
+          lockCardActions={isLocked}
+          onSelectTemplate={handleTemplateChange}
+          onChange={setProcess}
+          team={ownerTeam._id}
+          tenant={tenant}
+          templates={tenant.subscriptionProcessTemplates}
+          validationTeamLabel={ownerTeam.name}
+          allowFormDeletion={true}
+        />
       </div>
     </SideSheet>
   );

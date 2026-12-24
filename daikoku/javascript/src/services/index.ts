@@ -1,3 +1,5 @@
+import isEqual from 'lodash/isEqual';
+
 import { TDashboardData } from '../components/frontend/dashboard/Dashboard';
 import { SearchResult } from '../components/utils/sidebar/panels/SearchPanel';
 import {
@@ -53,6 +55,8 @@ import {
   ITestingConfig,
   ITesting,
   IUsagePlan,
+  IAccessScopedUsagePlan,
+  isError,
   ResponseDone,
   ResponseError,
 } from '../types/api';
@@ -77,7 +81,7 @@ const customFetch = (
     return r.json();
   });
 
-export const getTenantAdminTeam = (): PromiseWithError<ITeamAdminSimple> => 
+export const getTenantAdminTeam = (): PromiseWithError<ITeamAdminSimple> =>
   customFetch("/api/teams/admin")
 
 export const me = (): PromiseWithError<IUser> => customFetch('/api/me');
@@ -101,7 +105,7 @@ export const getVisiblePlan = (
 export const getVisiblePlans = (
   apiId: string,
   version: string
-): PromiseWithError<Array<IUsagePlan>> =>
+): PromiseWithError<Array<IAccessScopedUsagePlan>> =>
   customFetch(`/api/me/visible-apis/${apiId}/${version}/plans`);
 export const getSwaggerHeaders = (
   url: string
@@ -348,7 +352,7 @@ export const planOfApi = (
   apiId: string,
   version: string,
   planId: string
-): Promise<ResponseError | IUsagePlan> =>
+): PromiseWithError<IUsagePlan> =>
   customFetch(`/api/teams/${teamId}/apis/${apiId}/${version}/plans/${planId}`);
 
 export const teamApiGroup = (teamId: string, apiGroupId: string) =>
@@ -635,7 +639,8 @@ export const fetchNewApiGroup = () => customFetch('/api/entities/apigroup');
 export const fetchNewUser = () => customFetch('/api/entities/user');
 export const fetchNewOtoroshi = () => customFetch('/api/entities/otoroshi');
 export const fetchNewIssue = () => customFetch('/api/entities/issue');
-export const fetchNewPlan = (): Promise<IUsagePlanGQL> => customFetch('/api/entities/plan');
+export const fetchNewPlan = (): PromiseWithError<IUsagePlan> =>
+  customFetch('/api/entities/plan');
 
 export const checkIfApiNameIsUnique = (name: string, id?: string) =>
   customFetch('/api/apis/_names', {
@@ -1032,6 +1037,11 @@ export const sendEmails = (
 export const tenantAdmins = (tenantId: string): Promise<ResponseError | ITenantAdministration> =>
   customFetch(`/api/tenants/${tenantId}/admins`);
 
+export const tenantSubscriptionsProcessTemplates = () =>
+  customFetch(`/api/tenants/admins`, {
+    method: 'GET'
+    });
+
 export const addableAdminsForTenant = (tenantId: any) =>
   customFetch(`/api/tenants/${tenantId}/addable-admins`);
 
@@ -1253,7 +1263,7 @@ export const getAllPlanOfApi = (
   teamId: string,
   apiId: string,
   version: string
-): Promise<ResponseError | Array<IUsagePlan>> =>
+): PromiseWithError<Array<IUsagePlan>> =>
   customFetch(`/api/teams/${teamId}/apis/${apiId}/${version}/plans`);
 
 export const getRootApi = (apiId: string): PromiseWithError<IApi> =>
@@ -1574,6 +1584,43 @@ export const graphql = {
           }
           customDescription
           customName
+          effectiveSubscriptionProcess {
+            name
+              ... on Form {
+                id
+                title
+                schema
+                formatter
+                type
+                formKeysToMetadata
+                info
+              }
+              ... on Email {
+                id
+                title
+                emails
+                type
+              }
+              ... on TeamAdmin {
+                id
+                title
+                team
+                type
+              }
+              ... on Payment {
+                id
+                title
+                thirdPartyPaymentSettingsId
+                type
+              }
+              ... on HttpRequest {
+                id
+                title
+                url
+                headers
+                type
+              }
+            }
           integrationProcess
           maxPerDay
           maxPerMonth
@@ -1674,6 +1721,7 @@ export const graphql = {
               type
             }
           }
+          subscriptionProcessTemplateId
           subscriptionProcessChecksum
           subscriptionBatchProcessChecksum
           visibility
@@ -2822,6 +2870,29 @@ export const updatePlan = (
   customFetch(`/api/teams/${teamId}/apis/${apiId}/${version}/plan/${plan._id}`, {
     method: 'PUT',
     body: JSON.stringify(plan),
+  });
+
+export const updatePlanFields = (
+  teamId: string,
+  apiId: string,
+  version: string,
+  planId: string,
+  changes: Partial<Pick<IUsagePlan, 'swagger' | 'testing' | 'documentation'>>
+): PromiseWithError<IUsagePlan> =>
+  planOfApi(teamId, apiId, version, planId).then((plan) =>
+    isError(plan) ? plan : updatePlan(teamId, apiId, version, { ...plan, ...changes })
+  );
+
+export const updateVisiblePlan = (
+  teamId: string,
+  apiId: string,
+  version: string,
+  original: IAccessScopedUsagePlan,
+  modified: IAccessScopedUsagePlan
+): PromiseWithError<IUsagePlan> =>
+  updatePlanFields(teamId, apiId, version, modified._id, {
+    ...(!isEqual(modified.swagger, original.swagger) && { swagger: modified.swagger }),
+    ...(!isEqual(modified.testing, original.testing) && { testing: modified.testing }),
   });
 
 export const deletePlan = (

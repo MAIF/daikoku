@@ -4,7 +4,7 @@ import { toast } from 'sonner';
 
 import { I18nContext } from '../../../../contexts';
 import * as Services from '../../../../services';
-import { IApi, isError, ITeamSimple, IUsagePlan } from '../../../../types';
+import { IApi, isError, ITeamSimple, IUsagePlan, IAccessScopedUsagePlan, ResponseError } from '../../../../types';
 import { ApiRedoc, ApiTest, TestingKeyOption } from '../../api';
 import { useSharedEnvironment } from './sharedEnvironment';
 
@@ -14,7 +14,7 @@ type EnvironmentScopedTabProps = {
   tab: EnvironmentScopedTabId;
   api: IApi;
   ownerTeam: ITeamSimple;
-  environments: Array<IUsagePlan>;
+  environments: Array<IAccessScopedUsagePlan>;
   subscriptionKeys: Array<TestingKeyOption>;
 };
 
@@ -32,16 +32,24 @@ export const EnvironmentScopedTab = ({ tab, api, ownerTeam, environments, subscr
     );
   }
 
-  const savePlan = (plan: IUsagePlan) =>
-    Services.updatePlan(ownerTeam._id, api._id, api.currentVersion, plan).then((response) => {
-      if (isError(response)) {
-        toast.error(response.error);
-        return;
-      }
+  const savePlan = (plan: IAccessScopedUsagePlan) =>
+    Services.updateVisiblePlan(ownerTeam._id, api._id, api.currentVersion, environment, plan)
+      .then<IUsagePlan | ResponseError>((response) => {
+        if (isError(response)) {
+          toast.error(response.error);
+          return response;
+        }
 
-      toast.success(translate('update.plan.successful.toast.label'));
-      return queryClient.invalidateQueries({ queryKey: ['plans'] });
-    });
+        return queryClient.invalidateQueries({ queryKey: ['plans'] }).then(() => {
+          toast.success(translate('update.plan.successful.toast.label'));
+          return response;
+        });
+      })
+      .catch((error: unknown) => {
+        const message = error instanceof Error ? error.message : String(error);
+        toast.error(message);
+        return { error: message };
+      });
 
   const swaggerUrl = `/api/teams/${ownerTeam._id}/apis/${api._id}/${api.currentVersion}/plans/${environment._id}/swagger`;
 

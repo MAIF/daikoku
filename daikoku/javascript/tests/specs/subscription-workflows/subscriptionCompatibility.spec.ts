@@ -12,7 +12,7 @@ import { ThirdPartyPaymentType } from '../../../src/types/tenant';
 
 type BatchPlan = Parameters<typeof isPlanSelectableForBatch>[0];
 
-const empty: BatchPlan = { subscriptionProcess: [] };
+const empty: BatchPlan = { effectiveSubscriptionProcess: [] };
 
 test('filters team-specific unavailable plans without hiding other API or team plans', () => {
   const plan = {
@@ -20,7 +20,7 @@ test('filters team-specific unavailable plans without hiding other API or team p
     customName: 'dev',
     visibility: 'Public' as IUsagePlanGQL['visibility'],
     authorizedTeams: [],
-    subscriptionProcess: [],
+    effectiveSubscriptionProcess: [],
     allowMultipleKeys: false,
   };
   const selection = {
@@ -90,7 +90,7 @@ test('filters team-specific unavailable plans without hiding other API or team p
 });
 
 const withProcess = (checksum: string | null | undefined): BatchPlan => ({
-  subscriptionProcess: [{ type: 'teamAdmin', id: 'admin', team: 'producer' }],
+  effectiveSubscriptionProcess: [{ type: 'teamAdmin', id: 'admin', team: 'producer' }],
   subscriptionBatchProcessChecksum: checksum,
 });
 
@@ -105,7 +105,7 @@ test('allows empty processes and matching batch signatures', () => {
 test('allows different approver teams when the backend signatures match', () => {
   const other: BatchPlan = {
     ...withProcess('same'),
-    subscriptionProcess: [{ type: 'teamAdmin', id: 'other-admin', team: 'other-producer' }],
+    effectiveSubscriptionProcess: [{ type: 'teamAdmin', id: 'other-admin', team: 'other-producer' }],
   };
 
   expect(isPlanSelectableForBatch(other, [withProcess('same')])).toBe(true);
@@ -123,6 +123,15 @@ test('rejects different processes even when an empty process is selected', () =>
   );
 });
 
+test('compares effective template steps when the local process is empty', () => {
+  const first = { subscriptionProcess: [], ...withProcess('same') };
+  const matching = { subscriptionProcess: [], ...withProcess('same') };
+  const different = { subscriptionProcess: [], ...withProcess('different') };
+
+  expect(isPlanSelectableForBatch(matching, [first])).toBe(true);
+  expect(isPlanSelectableForBatch(different, [first])).toBe(false);
+});
+
 test('does not treat missing signatures as matching nonempty processes', () => {
   for (const checksum of [undefined, null, '']) {
     expect(isPlanSelectableForBatch(withProcess(checksum), [])).toBe(false);
@@ -133,7 +142,7 @@ test('does not treat missing signatures as matching nonempty processes', () => {
 
 test('excludes payment steps even without payment settings', () => {
   const paid: BatchPlan = {
-    subscriptionProcess: [
+    effectiveSubscriptionProcess: [
       {
         type: 'payment',
         id: 'payment',

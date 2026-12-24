@@ -15,7 +15,7 @@ import { toast } from 'sonner';
 
 import { I18nContext } from '../../../contexts/i18n-context';
 import { ModalContext } from '../../../contexts/modalContextInstance';
-import { IValidationStep } from '../../../types/api';
+import {IProcessTemplate, IValidationStep} from '../../../types/api';
 import { CardTypeCatalog } from '../../../types/flowEditor';
 import { ITenant } from '../../../types/tenant';
 import { FlowEditor } from '../../modules/FlowEditor';
@@ -165,6 +165,13 @@ const MotivationForm = (props: MotivationFormProps) => {
       </div>
       <div className="modal-footer">
         <button
+          type="button"
+          className="btn --secondary"
+          onClick={() => close()}
+        >
+          {translate('Cancel')}
+        </button>
+        <button
           className="btn --primary"
           onClick={() => {
             props.saveMotivation({ schema: realSchema, formatter, formKeysToMetadata, info });
@@ -217,20 +224,36 @@ type ValidationWorkflowEditorProps = {
   process: Array<IValidationStep>;
   team: string;
   tenant: ITenant;
-  allowFormStep?: boolean;
-  documentation?: React.ComponentType<{ close: () => void, updateProcess: (process: IValidationStep[]) => void }>
+  documentation?: React.ComponentType<{ close: () => void, updateProcess : (steps: IValidationStep[]) => void}>;
+  onSelectTemplate?: (id: string | null, steps: IValidationStep[]) => void;
+  lockCardActions?: boolean;
+  templates?: IProcessTemplate[];
   iconTarget?: LucideIcon;
   fixedFormStep?: boolean;
   fixedFormSchema?: Schema;
   hideFormConfiguration?: boolean;
-  hiddenSteps?: Array<IValidationStep['type']>
+  hiddenSteps?: Array<IValidationStep['type']>;
+  validationTeamLabel?: string;
+  allowFormDeletion?: boolean;
+  allowFormStep?: boolean;
 };
 type IValidationStepEmail = IValidationStep & { type: 'email' };
 type IValidationStepForm = IValidationStep & { type: 'form' };
 type IValidationStepTeamAdmin = IValidationStep & { type: 'teamAdmin' };
 type IValidationStepHttpRequest = IValidationStep & { type: 'httpRequest' };
 
-export const ValidationWorkflowEditor = ({ iconTarget: IconTarget = KeyRound, ...props }: ValidationWorkflowEditorProps) => {
+export const stepIcons = {
+  email: Mail,
+  httpRequest: Globe,
+  form: FileText,
+  teamAdmin: ShieldCheck,
+  payment: CreditCard,
+} satisfies Record<IValidationStep['type'], LucideIcon>;
+
+export const ValidationWorkflowEditor = (
+  { iconTarget: IconTarget = KeyRound,
+    ...props }: ValidationWorkflowEditorProps
+) => {
   const { translate } = useContext(I18nContext);
   const { openCustomModal, openFormModal, close } = useContext(ModalContext);
 
@@ -244,7 +267,7 @@ export const ValidationWorkflowEditor = ({ iconTarget: IconTarget = KeyRound, ..
       id: nanoid(32),
       title: 'Form',
       schema: {},
-      formatter: '',
+      formatter: ''
     };
 
     return props.fixedFormSchema
@@ -270,11 +293,12 @@ export const ValidationWorkflowEditor = ({ iconTarget: IconTarget = KeyRound, ..
       ...props.process.slice(formIndex + 1),
     ];
   });
-  const [showDocumentation, setShowDocumentation] = useState(false);
 
   useEffect(() => {
-    props.onChange?.(draft);
-  }, [draft]);
+  props.onChange?.(draft);
+}, [draft, props.onChange]);
+
+  const [showDocumentation, setShowDocumentation] = useState(false);
 
   const editProcess = (name: IValidationStep['type'], index: number) => {
     //todo: use the index !!
@@ -461,6 +485,13 @@ export const ValidationWorkflowEditor = ({ iconTarget: IconTarget = KeyRound, ..
     return openFormModal({
       title: translate('validation.workflow.update.email.step.title'),
       schema: {
+        title: {
+          type: type.string,
+          label: translate('validation.workflow.email.step.title.label'),
+          constraints: [
+            constraints.required(translate('constraints.required.value')),
+          ],
+        },
         emails: {
           type: type.string,
           label: translate('validation.workflow.email.step.emails.label'),
@@ -538,9 +569,11 @@ export const ValidationWorkflowEditor = ({ iconTarget: IconTarget = KeyRound, ..
     content: (
       <MotivationForm
         value={item}
-        saveMotivation={changes => setDraft(current =>
-          current.map(step => step.id === item.id ? { ...item, ...changes } : step)
-        )}
+        saveMotivation={changes => {
+          setDraft(current =>
+            current.map(step => step.id === item.id ? { ...item, ...changes } : step)
+          );
+        }}
       />
     ),
   });
@@ -571,14 +604,16 @@ export const ValidationWorkflowEditor = ({ iconTarget: IconTarget = KeyRound, ..
       canAdd: props.allowFormStep !== false && !draft.some(step => step.type === 'form'),
       unavailableReason: translate('validation.workflow.palette.form.exists'),
       canMove: false,
-      canDelete: false,
+      canDelete: props.allowFormDeletion === true && !props.fixedFormStep!!,
       canEdit: !props.fixedFormStep,
     },
     teamAdmin: {
       label: translate('validation.workflow.team.admin'),
       icon: <ShieldCheck size={20} />,
       getTitle: step => step.title,
-      Content: ValidationCard,
+      Content: ({ data }) => (
+        <ValidationCard data={data} validationTeamLabel={props.validationTeamLabel} />
+      ),
       canEdit: false,
       canAdd: props.allowFormStep === false || !draft.some(step => step.type === 'teamAdmin'),
       unavailableReason: translate('validation.workflow.palette.admin.exists'),
@@ -628,8 +663,8 @@ export const ValidationWorkflowEditor = ({ iconTarget: IconTarget = KeyRound, ..
     return step.type === 'form' ? destinationIndex === 0 : destinationIndex > 0;
   };
 
-  const Documentation = props.documentation ?? React.Fragment
   const visibleCardTypes = { ...cardTypes };
+  const Documentation = props.documentation;
   for (const stepType of props.hiddenSteps ?? []) {
     delete visibleCardTypes[stepType];
   }
@@ -644,10 +679,20 @@ export const ValidationWorkflowEditor = ({ iconTarget: IconTarget = KeyRound, ..
         onClick={() => setShowDocumentation(!showDocumentation)}>
         {translate(`tenant.security.account.creation.process.doc.${showDocumentation ? 'close' : 'open'}.aria`)}
       </button>}
-      {!draft.length && <p>{translate('api.pricings.no.step.explanation')}</p>}
+    <div>
+      {props.documentation && (
+        <button
+          className="btn --secondary mb-5"
+          onClick={() => setShowDocumentation(!showDocumentation)}
+        >
+          {translate(`tenant.security.account.creation.process.doc.${showDocumentation ? 'close' : 'open'}.aria`)}
+        </button>
+      )}
       <FlowEditor<IValidationStep>
         value={draft}
-        onChange={setDraft}
+        onChange={steps => {
+          setDraft(steps);
+        }}
         onAdd={editProcess}
         cardTypes={visibleCardTypes}
         labels={{
@@ -667,11 +712,22 @@ export const ValidationWorkflowEditor = ({ iconTarget: IconTarget = KeyRound, ..
         </span>}
         canInsertAt={canInsertStepAt}
         canMoveTo={canMoveStepTo}
+        templates={props.templates}
+        onSelectTemplate={props.onSelectTemplate}
+        lockCardActions={props.lockCardActions}
       />
-      {showDocumentation && <Documentation close={() => setShowDocumentation(false)} updateProcess={(steps) => setDraft(normalizeProcess(steps))} />}
+      {showDocumentation && Documentation && (
+        <Documentation
+          close={() => setShowDocumentation(false)}
+          updateProcess={steps =>
+            setDraft(normalizeProcess(steps))
+             }
+        />
+      )}
       {save && hasStepsToSave && (
         <button className='btn --primary' onClick={() => save(normalizeProcess(draft))}>{translate("Save")}</button>
       )}
+    </div>
     </div>
   );
 };

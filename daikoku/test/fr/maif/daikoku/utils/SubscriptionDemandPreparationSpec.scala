@@ -2,6 +2,7 @@ package fr.maif.daikoku.utils
 
 import fr.maif.daikoku.domain.*
 import fr.maif.daikoku.controllers.AppError
+import fr.maif.daikoku.login.AuthProvider
 import org.scalatestplus.play.PlaySpec
 import play.api.libs.json.Json
 
@@ -22,6 +23,20 @@ class SubscriptionDemandPreparationSpec extends PlaySpec {
       SubscriptionBatchDemandId("batch"), SubscriptionBatchItemId("item")
     ))
   )
+  private val tenant = Tenant(
+    id = demand.tenant,
+    name = "Test tenant",
+    domain = "example.test",
+    contact = "admin@example.test",
+    style = None,
+    defaultLanguage = None,
+    otoroshiSettings = Set.empty,
+    mailerSettings = None,
+    bucketSettings = None,
+    authProvider = AuthProvider.Local,
+    authProviderSettings = Json.obj(),
+    adminApi = ApiId("admin")
+  )
   private val form = ValidationStep.Form(
     id = "form", title = "Motivation", formKeysToMetadata = Some(Seq("reason"))
   )
@@ -36,7 +51,7 @@ class SubscriptionDemandPreparationSpec extends PlaySpec {
     id = SubscriptionBatchItemId("item"),
     api = demand.api,
     plan = demand.plan,
-    process = SubscriptionProcess(Seq(form, admin)),
+    process = SubscriptionProcess(steps = Seq(form, admin)),
     keyringChoice = SubscriptionBatchKeyringChoice.Existing(KeyringId("existing"))
   )
   private val batch = SubscriptionBatchDemand(
@@ -57,7 +72,10 @@ class SubscriptionDemandPreparationSpec extends PlaySpec {
 
   "fromBatch" should {
     "prepare one child from its snapshot and common answers without changing the parent" in {
-      val child = SubscriptionDemandPreparation.fromBatch(batch, item.id).toOption.get
+      val child = SubscriptionDemandPreparation
+        .fromBatch(batch, item.id, tenant)
+        .toOption
+        .get
       child.tenant mustBe batch.tenant
       child.team mustBe batch.team
       child.from mustBe batch.from
@@ -71,7 +89,29 @@ class SubscriptionDemandPreparationSpec extends PlaySpec {
       child.steps.map(_.step) mustBe item.process.steps
       child.state mustBe WorkflowState.Waiting
       batch.items.head.demand mustBe None
-      SubscriptionDemandPreparation.fromBatch(batch, item.id).toOption.get.id must not be child.id
+      SubscriptionDemandPreparation.fromBatch(batch, item.id, tenant).toOption.get.id must not be child.id
+    }
+
+    "resolve the child's steps from the tenant's selected template" in {
+      val template = SubscriptionProcessTemplate(
+        id = TemplateId("template"),
+        name = "Approval",
+        steps = Seq(form, admin)
+      )
+      val process = SubscriptionProcess(
+        templateId = Some(template.id),
+        steps = Seq(email)
+      )
+      val batchWithTemplate = batch.copy(items = Seq(item.copy(process = process)))
+      val tenantWithTemplate =
+        tenant.copy(subscriptionProcessTemplates = Seq(template))
+
+      val child = SubscriptionDemandPreparation
+        .fromBatch(batchWithTemplate, item.id, tenantWithTemplate)
+        .toOption
+        .get
+      child.steps.map(_.step) mustBe template.steps
+      child.customMetadata mustBe Some(Json.obj("reason" -> "access"))
     }
 
     "use the same resolved keyring for items sharing a creation" in {
@@ -79,7 +119,7 @@ class SubscriptionDemandPreparationSpec extends PlaySpec {
       val second = first.copy(id = SubscriptionBatchItemId("second"), plan = UsagePlanId("other"))
       val shared = batch.copy(items = Seq(first, second), newKeyrings = Seq(creation))
       val children = shared.items.map(current =>
-        SubscriptionDemandPreparation.fromBatch(shared, current.id).toOption.get
+        SubscriptionDemandPreparation.fromBatch(shared, current.id, tenant).toOption.get
       )
       children.map(_.keyring).distinct mustBe Seq(creation.keyring)
       children.map(_.keyringCustomName).distinct mustBe Seq(Some(creation.customName))
@@ -92,29 +132,38 @@ class SubscriptionDemandPreparationSpec extends PlaySpec {
         items = Seq(item.copy(keyringChoice = SubscriptionBatchKeyringChoice.New(creation.id))),
         newKeyrings = Seq(creation.copy(keyring = None))
       )
-      SubscriptionDemandPreparation.fromBatch(pending, item.id) mustBe Left(
+      SubscriptionDemandPreparation.fromBatch(pending, item.id, tenant) mustBe Left(
         AppError.EntityConflict("Subscription batch keyring is not ready")
       )
-      SubscriptionDemandPreparation.fromBatch(pending.copy(newKeyrings = Seq.empty), item.id)
+      SubscriptionDemandPreparation
+        .fromBatch(pending.copy(newKeyrings = Seq.empty), item.id, tenant)
         .isLeft mustBe true
     }
 
     "reject unknown items and never rebuild a linked or closed item" in {
-      SubscriptionDemandPreparation.fromBatch(batch, SubscriptionBatchItemId("missing"))
+      SubscriptionDemandPreparation
+        .fromBatch(batch, SubscriptionBatchItemId("missing"), tenant)
         .isLeft mustBe true
       for (state <- SubscriptionBatchItemState.values if state != SubscriptionBatchItemState.Pending) {
         SubscriptionDemandPreparation.fromBatch(
-          batch.copy(items = Seq(item.copy(state = state))), item.id
+          batch.copy(items = Seq(item.copy(state = state))),
+          item.id,
+          tenant
         ).isLeft mustBe true
       }
       SubscriptionDemandPreparation.fromBatch(
-        batch.copy(items = Seq(item.copy(demand = Some(DemandId("existing"))))), item.id
+        batch.copy(items = Seq(item.copy(demand = Some(DemandId("existing"))))),
+        item.id,
+        tenant
       ).isLeft mustBe true
     }
 
     "keep empty-process items traceable without executing provisioning" in {
       val withoutProcess = batch.copy(items = Seq(item.copy(process = SubscriptionProcess())))
-      val child = SubscriptionDemandPreparation.fromBatch(withoutProcess, item.id).toOption.get
+      val child = SubscriptionDemandPreparation
+        .fromBatch(withoutProcess, item.id, tenant)
+        .toOption
+        .get
       child.steps mustBe empty
       child.batch mustBe Some(SubscriptionBatchReference(batch.id, item.id))
       child.keyring mustBe Some(KeyringId("existing"))
@@ -123,8 +172,8 @@ class SubscriptionDemandPreparationSpec extends PlaySpec {
 
   "SubscriptionDemandPreparation" should {
     "preserve step order and accept only the already collected form" in {
-      val process = SubscriptionProcess(Seq(form, admin, email))
-      val prepared = SubscriptionDemandPreparation.prepare(demand, process)
+      val process = SubscriptionProcess(steps = Seq(form, admin, email))
+      val prepared = SubscriptionDemandPreparation.prepare(demand, process, tenant)
       prepared.steps.map(_.step) mustBe process.steps
       prepared.steps.map(_.state) mustBe Seq(
         WorkflowState.Accepted,
@@ -132,13 +181,15 @@ class SubscriptionDemandPreparationSpec extends PlaySpec {
         WorkflowState.Waiting
       )
       prepared.steps.map(_.id).distinct.size mustBe 3
-      val another = SubscriptionDemandPreparation.prepare(demand, process)
+      val another = SubscriptionDemandPreparation.prepare(demand, process, tenant)
       prepared.steps.map(_.id).toSet.intersect(another.steps.map(_.id).toSet) mustBe empty
     }
 
     "copy only configured form answers into metadata with the existing merge precedence" in {
       val prepared = SubscriptionDemandPreparation.prepare(
-        demand, SubscriptionProcess(Seq(form, admin))
+        demand,
+        SubscriptionProcess(steps = Seq(form, admin)),
+        tenant
       )
       prepared.customMetadata mustBe Some(Json.obj("existing" -> "kept", "reason" -> "access"))
       prepared.copy(steps = demand.steps, customMetadata = demand.customMetadata) mustBe demand
@@ -146,18 +197,33 @@ class SubscriptionDemandPreparationSpec extends PlaySpec {
 
     "keep metadata unchanged without form mapping or without answers" in {
       SubscriptionDemandPreparation.prepare(
-        demand, SubscriptionProcess(Seq(form.copy(formKeysToMetadata = None), admin))
+        demand,
+        SubscriptionProcess(steps = Seq(form.copy(formKeysToMetadata = None), admin)),
+        tenant
       ).customMetadata mustBe demand.customMetadata
       SubscriptionDemandPreparation.prepare(
-        demand.copy(motivation = None), SubscriptionProcess(Seq(form, admin))
+        demand.copy(motivation = None),
+        SubscriptionProcess(steps = Seq(form, admin)),
+        tenant
       ).customMetadata mustBe demand.customMetadata
       SubscriptionDemandPreparation.prepare(
-        demand, SubscriptionProcess(Seq(admin))
+        demand,
+        SubscriptionProcess(steps = Seq(admin)),
+        tenant
       ).customMetadata mustBe demand.customMetadata
     }
 
     "prepare a traceable child even when the process has no validation steps" in {
-      SubscriptionDemandPreparation.prepare(demand, SubscriptionProcess()) mustBe demand
+      SubscriptionDemandPreparation.prepare(demand, SubscriptionProcess(), tenant) mustBe demand
+    }
+
+    "use the saved steps if the referenced template is missing" in {
+      val process = SubscriptionProcess(
+        templateId = Some(TemplateId("missing")),
+        steps = Seq(admin, email)
+      )
+      val prepared = SubscriptionDemandPreparation.prepare(demand, process, tenant)
+      prepared.steps.map(_.step) mustBe process.steps
     }
   }
 }

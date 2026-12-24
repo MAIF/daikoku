@@ -3,6 +3,9 @@ import { JIM, MICHAEL, PAM } from '../users';
 import { ACCUEIL, adminApikeyId, adminApikeySecret, EMAIL_UI, exposedPort, HOME, loginAs, otoroshiAdminApikeyId, otoroshiAdminApikeySecret } from '../utils';
 import otoroshi_data from '../../config/otoroshi/otoroshi-state.json' with { type: "json" };
 
+const isLocalLogin = (url: URL) =>
+  url.origin === new URL(HOME).origin && url.pathname === '/auth/Local/login';
+
 test.beforeEach(async () => {
   await Promise.all([
     fetch(`http://localhost:${exposedPort}/admin-api/state/reset`, {
@@ -209,7 +212,7 @@ test.describe('Tenant privé', () => {
     await setTenantPrivate(true);
 
     await page.goto(ACCUEIL)
-    await expect(page).toHaveURL(`http://localhost:${exposedPort}/auth/Local/login`)
+    await expect(page).toHaveURL(isLocalLogin);
     await page.getByRole('link', { name: 'Mot de passe oublié ?' }).click();
     await page.getByRole('textbox', { name: 'Courriel' }).fill(MICHAEL.email);
     await page.getByRole('button', { name: 'Réinitialisation' }).click();
@@ -225,7 +228,7 @@ test.describe('Tenant privé', () => {
     await page4.locator('form').locator('#password').fill(NEW_PASSWORD);
     await page4.getByRole('textbox', { name: 'Confirmation de mot de passe' }).fill(NEW_PASSWORD);
     await page4.getByRole('button', { name: 'Réinitialisation' }).click();
-    await expect(page4).toHaveURL(`${HOME}auth/Local/login`);
+    await expect(page4).toHaveURL(isLocalLogin);
     await page4.locator('input[type="text"]').fill('michael.scott@dundermifflin.com');
     await page4.locator('form').locator('input[name="password"]').fill('Passw0rd!!!');
     await page4.getByRole('button', { name: 'Se connecter' }).click();
@@ -238,7 +241,7 @@ test.describe('Tenant privé', () => {
     await setTenantPrivate(true);
 
     await page.goto(ACCUEIL)
-    await expect(page).toHaveURL(`http://localhost:${exposedPort}/auth/Local/login`)
+    await expect(page).toHaveURL(isLocalLogin);
     await page.getByRole('link', { name: 'Mot de passe oublié ?' }).click();
     await page.getByRole('textbox', { name: 'Courriel' }).fill('inconnu@dundermifflin.com');
     await page.getByRole('button', { name: 'Réinitialisation' }).click();

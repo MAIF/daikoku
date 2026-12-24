@@ -2,7 +2,7 @@ import test, { expect, Locator, Page } from '@playwright/test';
 import otoroshi_data from '../../config/otoroshi/otoroshi-state.json' with { type: "json" };
 import { generateApi, generatePlan, saveApi, savePlan } from '../apis';
 import { JIM, MICHAEL, DWIGHT } from '../users';
-import { ACCUEIL, adminApikeyId, adminApikeySecret, apiDivision, EMAIL_UI, exposedPort, findAndGoToTeam, HOME, loginAs, logistiqueCommandeProdApiKeyId, logout, otoroshiAdminApikeyId, otoroshiAdminApikeySecret, otoroshiDevCommandRouteId, otoroshiDevPaperRouteId, requestApiKey, expectOtoroshiApiKeyGone, expectOtoroshiApiKeyEntities, updateUserRightForTeam, vendeurs, vendeursPapierExtendedDevApiKeyId } from '../utils';
+import { ACCUEIL, adminApi, adminApikeyId, adminApikeySecret, apiDivision, EMAIL_UI, exposedPort, findAndGoToTeam, HOME, loginAs, logistiqueCommandeProdApiKeyId, logout, otoroshiAdminApikeyId, otoroshiAdminApikeySecret, otoroshiDevCommandRouteId, otoroshiDevPaperRouteId, papierProdPlan, requestApiKey, expectOtoroshiApiKeyGone, expectOtoroshiApiKeyEntities, updateUserRightForTeam, vendeurs, vendeursPapierExtendedDevApiKeyId } from '../utils';
 
 
 test.beforeEach(async () => {
@@ -133,6 +133,54 @@ test('[ASOAPI-10160] - souscrire à une api',async ({ page, context }) => {
   await expect(otoroshiKey.clientSecret).toBe(clientSecret)
   await page.getByRole('button', { name: 'Close toast' }).click();
 
+});
+
+test('[ASOAPI-10160] - souscrire à une api avec template', async ({ page }) => {
+  await page.goto(ACCUEIL);
+  await loginAs(MICHAEL, page);
+  await page.getByRole('link', { name: 'API papier' }).click();
+  await page.getByRole('tab', { name: 'Environnements' }).click();
+
+  const prod = page.getByRole('listitem', { name: 'prod' });
+  await chooseEnvironmentAction(prod, 'Modifier le process');
+  const sheet = page.getByRole('dialog', { name: "Modifier l'environnement" });
+  await sheet.getByRole('combobox').click();
+  await page.getByRole('option', { name: 'templateDuMoment', exact: true }).click();
+  await expect(sheet.getByRole('article')).toHaveCount(3);
+  await sheet.getByRole('button', { name: 'Enregistrer' }).click();
+
+  await expect.poll(async () => {
+    const response = await adminApi(`/usage-plans/${papierProdPlan}`);
+    expect(response.ok).toBe(true);
+    return (await response.json()).subscriptionProcess;
+  }).toMatchObject({ templateId: '8a935b3b-b1c4-435e-a6f5-2caf0df2f49b', steps: [] });
+
+  await logout(page);
+  await loginAs(JIM, page);
+  await page.getByRole('link', { name: 'API papier' }).click();
+  await page.getByRole('tab', { name: 'Environnements' }).click();
+  await requestApiKey(page, prod, {
+    team: 'Vendeurs',
+    keyAttachment: 'Nouvelle',
+    motivation: 'please',
+  });
+  await expect(page.getByRole('region', { name: 'Notifications' })).toContainText(
+    'La demande de clé d\'API au plan prod pour l\'équipe Vendeurs est en attente de validation'
+  );
+  await expect(prod.locator('.tag.--warning')).toHaveText('1 demande en cours');
+
+  await page.goto(EMAIL_UI);
+  await page.getByText('Validation de souscription', { exact: true }).click();
+  await expect(page.getByText('Bon Jim, est ce que tu valide cette demande ?')).toBeVisible();
+  await page.getByRole('link', { name: 'Accept', exact: true }).click();
+  await expect(page).toHaveURL(/\/informations\?message=subscription-accept/);
+
+  await logout(page);
+  await loginAs(MICHAEL, page);
+  await page.getByLabel('Accès aux notifications').click();
+  await expect(page.getByRole('listitem').filter({
+    hasText: 'Nouvelle demande de souscription de l’équipe Vendeurs pour l’environnement prod.',
+  })).toBeVisible();
 });
 
 test('[ASOAPI-10163] - souscrire à une api avec refus', async ({ page, context }) => {

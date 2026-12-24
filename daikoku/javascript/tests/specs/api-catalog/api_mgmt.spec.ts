@@ -312,10 +312,14 @@ test('configurer un environnement', async ({ page }) => {
   await expect(prod.getByText('10 req./sec · 20 req./jour · ∞ req./mois')).toBeVisible();
 
   //process config
-  await expect(dev.getByText('Aucun')).toBeVisible();
   await chooseEnvironmentAction(dev, 'Modifier le process');
+  await environmentSheet.getByRole('combobox').click();
+  await page.getByRole('option', { name: 'Aucun template', exact: true }).click();
+  await expect(environmentSheet.getByRole('article')).toHaveCount(0);
   await environmentSheet.getByRole('button', { name: 'Admin. équipe' }).click();
   await environmentSheet.getByRole('button', { name: 'Insérer en position 1' }).click();
   await environmentSheet.getByRole('button', { name: 'Enregistrer' }).click();
+  await expect(dev.getByText('2 étapes')).toBeVisible();
+  await page.reload();
   await expect(dev.getByText('2 étapes')).toBeVisible();
 })

@@ -1,12 +1,12 @@
 import { useSearchParams } from 'react-router-dom';
 
-import { IUsagePlan } from '../../../../types';
+import { IUsagePlan, IAccessScopedUsagePlan } from '../../../../types';
 
 export const SHARED_ENVIRONMENT_PARAM = 'env';
 
 export type EnvironmentScope = 'swagger' | 'documentation' | 'testing';
 
-const hasContent: Record<EnvironmentScope, (environment: IUsagePlan) => boolean> = {
+const hasContent: Record<EnvironmentScope, (environment: IUsagePlan | IAccessScopedUsagePlan)  => boolean> = {
   swagger: (environment) => !!environment.swagger,
   documentation: (environment) => !!environment.documentation?.pages.length,
   testing: (environment) => !!environment.testing?.enabled,
@@ -14,7 +14,8 @@ const hasContent: Record<EnvironmentScope, (environment: IUsagePlan) => boolean>
 
 export const isEnvironmentScope = (tab: string): tab is EnvironmentScope => tab in hasContent;
 
-export const useSharedEnvironment = (environments: Array<IUsagePlan>, scope: EnvironmentScope) => {
+export const useSharedEnvironment = <Plan extends IUsagePlan | IAccessScopedUsagePlan>
+(environments: Array<Plan>, scope: EnvironmentScope) => {
   const [searchParams, setSearchParams] = useSearchParams();
 
   const environment =
@@ -29,5 +30,5 @@ export const useSharedEnvironment = (environments: Array<IUsagePlan>, scope: Env
       return params;
     });
 
-  return { environment: environment as IUsagePlan | undefined, selectEnvironment };
+  return { environment, selectEnvironment };
 };

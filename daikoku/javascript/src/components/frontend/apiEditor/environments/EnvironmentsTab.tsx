@@ -15,6 +15,7 @@ import * as Services from '../../../../services';
 import { isBatchPlanAvailable, isPlanSelectableForBatch } from '../../../../services/subscriptions';
 import {
   IApi,
+  isError,
   IPlansWithCount,
   ISubscription,
   ISubscriptionDemand,
@@ -42,7 +43,7 @@ import { pendingBatchPlansQuery } from '../../dashboard/useSubscriptionBatch';
 import { ApiKeyRequestSideSheet, AskForApikeys } from '../keyRequest/ApiKeyRequestSideSheet';
 import { withoutGeneratedKey } from '../sheets/TestingSideSheet';
 import { EnvironmentSheetTab, EnvironmentSideSheet } from './EnvironmentSideSheet';
-import { candidateTeams, fromRestPlan, hasTeamLeftToSubscribe, teamsAllowedFor, toUsagePlan } from './planUtils';
+import { candidateTeams, hasTeamLeftToSubscribe, teamsAllowedFor, toUsagePlan } from './planUtils';
 
 type EnvironmentsTabProps = {
   api: IApi;
@@ -54,7 +55,11 @@ type EnvironmentsTabProps = {
 };
 
 type TabSheet =
-  | { kind: 'environment'; plan: IUsagePlan; creation: boolean; tab?: EnvironmentSheetTab }
+  | { kind: 'environment'; 
+    plan: IUsagePlan; 
+    creation: boolean; 
+    tab?: EnvironmentSheetTab;
+  }
   | { kind: 'request'; plans: Array<IUsagePlanGQL> };
 
 const columnHelper = createColumnHelper<DynamicTableFeatures, IUsagePlanGQL>();
@@ -244,12 +249,16 @@ export const EnvironmentsTab = (props: EnvironmentsTabProps) => {
   };
 
   const editEnvironment = (plan: IUsagePlan, creation: boolean, tab?: EnvironmentSheetTab) =>
-    setSheet({ kind: 'environment', plan: creation ? withOnlyAvailableEnvironment(plan) : plan, creation, tab });
+  setSheet({ kind: 'environment', plan: creation ? withOnlyAvailableEnvironment(plan) : plan, creation, tab });
 
   const createEmpty = () =>
     Services.fetchNewPlan().then((plan) => {
+      if (isError(plan)) {
+        toast.error(plan.error);
+        return;
+      }
       close();
-      editEnvironment(fromRestPlan(plan), true);
+      editEnvironment(plan, true);
     });
 
   const createEnvironment = () => {
@@ -278,7 +287,7 @@ export const EnvironmentsTab = (props: EnvironmentsTabProps) => {
                   onClose: (plan) =>
                     editEnvironment(
                       {
-                        ...cloneDeep(fromRestPlan(plan)),
+                        ...cloneDeep(plan),
                         _id: nanoid(32),
                         customName: `${plan.customName} (import)`,
                         testing: withoutGeneratedKey(plan.testing),
@@ -540,16 +549,22 @@ export const EnvironmentsTab = (props: EnvironmentsTabProps) => {
     columnHelper.display({
       id: 'process',
       meta: { title: translate('api.pricings.subscription.process.table.title'), size: 4, hidden: !isOwner },
-      cell: ({ row }) => (
-        <span>
-          {row.original.subscriptionProcess.length
-            ? translate({
-              key: 'api.pricings.process.value',
-              replacements: [String(row.original.subscriptionProcess.length)],
-            })
-            : translate('api.pricings.process.value.none')}
-        </span>
-      ),
+      cell: ({ row }) => {
+        const plan = row.original;
+        const steps = tenant.subscriptionProcessTemplates.find(
+          (template) => template.id === plan.subscriptionProcessTemplateId
+        )?.steps ?? plan.subscriptionProcess;
+        return (
+          <span>
+            {steps.length
+              ? translate({
+                key: 'api.pricings.process.value',
+                replacements: [String(steps.length)],
+              })
+              : translate('api.pricings.process.value.none')}
+          </span>
+        );
+      },
     }),
     columnHelper.display({
       id: 'actions',

@@ -1,9 +1,10 @@
 import { Fragment, useContext, useEffect, useRef, useState } from 'react';
 import type { DragEvent } from 'react';
-import { GripHorizontal, GripVertical, Minus, Pencil, Plus, Trash } from 'lucide-react';
+import { GripHorizontal, GripVertical, Minus, Pencil, Plus, Trash, GridLinesVertical } from 'lucide-react';
 import type { FlowEditorCard, FlowEditorProps } from '../../types/flowEditor';
 import classNames from 'classnames';
 import { I18nContext } from '../../contexts';
+import Select from "react-select";
 
 const dragFormat = 'application/x-flow-editor-card';
 const minZoom = 50;
@@ -20,7 +21,10 @@ export const FlowEditor = <Card extends FlowEditorCard>({
   start,
   end,
   canInsertAt,
-  canMoveTo
+  canMoveTo,
+  templates,
+  onSelectTemplate,
+  lockCardActions
 }: FlowEditorProps<Card>) => {
   const { translate } = useContext(I18nContext);
 
@@ -51,7 +55,11 @@ export const FlowEditor = <Card extends FlowEditorCard>({
   >(null);
   const catalogTypes = Object.keys(cardTypes) as Card['type'][];
   const activeType =
-    selectedType !== null && cardTypes[selectedType]?.canAdd !== false ? selectedType : null;
+    !lockCardActions &&
+    selectedType !== null &&
+    cardTypes[selectedType]?.canAdd !== false
+      ? selectedType
+      : null;
   const idCounts = new Map<string, number>();
   for (const card of value) {
     idCounts.set(card.id, (idCounts.get(card.id) ?? 0) + 1);
@@ -112,6 +120,7 @@ export const FlowEditor = <Card extends FlowEditorCard>({
   };
 
   const canDropAt = (index: number) => {
+    if (lockCardActions) return false;
     const source = dragSource.current;
     if (!source) return false;
 
@@ -206,12 +215,12 @@ export const FlowEditor = <Card extends FlowEditorCard>({
           <span
             className="flow-editor__handle d-flex justify-content-center p-1 mb-2 user-select-none"
             role="img"
-            aria-disabled={invalidId || definition?.canMove === false}
-            draggable={!invalidId && definition?.canMove !== false}
+            aria-disabled={lockCardActions || invalidId || definition?.canMove === false}
+            draggable={!lockCardActions && !invalidId && definition?.canMove !== false}
             aria-label={translate('flow.editor.step.header.aria.label')}
             title={translate('flow.editor.step.header.title')}
             onDragStart={(event) => {
-              if (invalidId || definition?.canMove === false) {
+              if (lockCardActions || invalidId || definition?.canMove === false) {
                 event.preventDefault();
                 return;
               }
@@ -255,7 +264,7 @@ export const FlowEditor = <Card extends FlowEditorCard>({
           </p>
         )}
         <footer className="flow-editor__actions d-flex flex-wrap gap-1 justify-content-between p-2">
-          {definition?.canDelete !== false &&
+          {!lockCardActions && definition?.canDelete !== false &&
             <button
               className="btn --small --secondary"
               type="button"
@@ -272,7 +281,7 @@ export const FlowEditor = <Card extends FlowEditorCard>({
               <Trash aria-hidden="true" />
               {translate('flow.editor.step.delete')}
             </button>}
-          {definition?.canEdit !== false &&
+          {!lockCardActions && definition?.canEdit !== false &&
             <button
               className="btn --small --secondary"
               type="button"
@@ -297,10 +306,11 @@ export const FlowEditor = <Card extends FlowEditorCard>({
       aria-label={translate('flow.editor.aria.label')}
     >
       <div
-        className="flow-editor__palette position-sticky top-0 z-2 rounded-3"
+        className="flow-editor__palette position-sticky top-0 z-2"
         role="group"
         aria-label={labels.palette}
       >
+
         <div className="flow-editor__palette-help d-flex flex-wrap align-items-center gap-2 mb-2 small">
           {labels.hint}
         </div>
@@ -310,7 +320,7 @@ export const FlowEditor = <Card extends FlowEditorCard>({
               const definition = cardTypes[type];
               if (!definition) return null;
 
-              const unavailable = definition.canAdd === false;
+              const unavailable = lockCardActions || definition.canAdd === false;
               const reason = unavailable
                 ? (definition.unavailableReason ?? labels.unavailable)
                 : undefined;
@@ -345,7 +355,41 @@ export const FlowEditor = <Card extends FlowEditorCard>({
                 </span>
               );
             })}
+
+            <GridLinesVertical />
+            <Select
+              classNamePrefix="reactSelect"
+              className="reactSelect"
+              options={[
+                { value: '', label: 'Aucun template' },
+                ...(templates ?? []).map((template) => ({
+                  value: template.id,
+                  label: template.name,
+                })),
+              ]}
+              onChange={(option) => {
+                if (!option?.value) {
+                  onChange([]);
+                  onSelectTemplate?.(null, []);
+                  return;
+                }
+
+                const template = templates?.find((item) => item.id === option.value);
+                if (!template) return;
+
+                onChange(template.steps);
+                onSelectTemplate?.(template.id, template.steps);
+              }}
+            />
+            <button
+              type="button"
+              className="btn --secondary --icon-only"
+              onClick={() => onSelectTemplate?.(null, [...value])}
+            >
+              Extraire du modèle
+            </button>
           </div>
+
         </div>
       </div>
       {error && <p role="alert">{error}</p>}

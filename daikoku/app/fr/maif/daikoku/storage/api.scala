@@ -4487,16 +4487,16 @@ trait DataStore {
   }
 
   def materializeBatchChild(
-      tenant: TenantId,
+      tenant: Tenant,
       reference: SubscriptionBatchReference
   )(implicit
       ec: ExecutionContext
   ): Future[Either[AppError, SubscriptionDemand]] =
     materializeBatchChildWith(
-      tenant,
+      tenant.id,
       reference,
       (_, _) => Right(()),
-      batch => SubscriptionDemandPreparation.fromBatch(batch, reference.item)
+      batch => SubscriptionDemandPreparation.fromBatch(batch, reference.item, tenant)
     )
 
   private def materializeBatchChildWith(

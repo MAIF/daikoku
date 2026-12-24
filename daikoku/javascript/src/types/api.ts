@@ -181,6 +181,13 @@ export interface ISwagger {
   specificationType: SpecificationType;
 }
 
+export type IProcessTemplate =
+  {
+     id: string;
+     name: string;
+     steps : Array<IValidationStep>
+  }
+
 export type IValidationStep =
   | {
     type: 'email';
@@ -204,6 +211,7 @@ export type IValidationStep =
     title: string;
     formKeysToMetadata?: Array<string>;
     info?: string;
+    canDelete?: boolean
   }
   | {
     type: 'payment';
@@ -223,7 +231,6 @@ export interface IBaseUsagePlan {
   _tenant: string;
   customDescription?: string;
   customName: string;
-  subscriptionProcess: Array<IValidationStep>;
   currency?: ICurrency;
   otoroshiTarget?: IOtoroshiTarget;
 }
@@ -264,10 +271,20 @@ export interface IUsagePlan extends IBaseUsagePlan, IWithSwagger, IWithTesting, 
   otoroshiTarget?: IOtoroshiTarget;
   paymentSettings?: IPaymentSettings;
   rotation: boolean;
-  subscriptionProcess: Array<IValidationStep>;
+  subscriptionProcess: {
+    templateId?: string | null;
+    steps: IValidationStep[];
+  };
   subscriptionProcessChecksum: string;
   visibility: UsagePlanVisibility;
 }
+
+export type IAccessScopedUsagePlan = Omit<IUsagePlan, 'subscriptionProcess'> & {
+  subscriptionProcess: {
+    templateId?: string | null;
+    steps: Array<IValidationStep | { name: string }>;
+  } | null;
+};
 
 export interface IAuthorizedEntities {
   groups: Array<string>;
@@ -510,6 +527,8 @@ export interface IFastPlan extends IBaseUsagePlan {
   costPerRequest?: number;
   allowMultipleKeys: boolean;
   aggregationApiKeysSecurity: boolean;
+  subscriptionProcess: IValidationStep[];
+  subscriptionProcessTemplateId?: string | null;
 }
 
 export interface IFastSubscription {
@@ -672,7 +691,9 @@ export interface IUsagePlanGQL
   otoroshiTarget?: IOtoroshiTarget;
   paymentSettings?: IPaymentSettings;
   rotation: boolean;
-  subscriptionProcess: Array<IValidationStep>;
+  subscriptionProcess: IValidationStep[];
+  effectiveSubscriptionProcess: IValidationStep[];
+  subscriptionProcessTemplateId?: string | null;
   subscriptionProcessChecksum: string;
   subscriptionBatchProcessChecksum?: string | null;
   visibility: UsagePlanVisibility;

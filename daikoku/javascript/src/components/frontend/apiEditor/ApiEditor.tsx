@@ -15,6 +15,7 @@ import {
   ITeamFullGql,
   ITeamSimple,
   IUsagePlan,
+  IAccessScopedUsagePlan,
 } from '../../../types';
 import { Spinner, tabPanelId, Tabs, teamGQLToSimple } from '../../utils';
 import {
@@ -140,7 +141,7 @@ type ApiEditorContentProps = {
   api: IApi;
   ownerTeam: ITeamSimple;
   myTeams: Array<ITeamSimple>;
-  plans: Array<IUsagePlan>;
+  plans: Array<IAccessScopedUsagePlan>;
   subscriptions: Array<ISubscription>;
   pendingSubscriptions: Array<ISubscriptionDemand>;
   refreshApi: () => void;

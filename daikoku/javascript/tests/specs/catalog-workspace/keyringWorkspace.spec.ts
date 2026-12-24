@@ -30,6 +30,7 @@ const item = (api = 'api', overrides: Partial<IUsagePlanGQL> = {}): WorkspacePla
     rotation: false,
     visibility: UsagePlanVisibility.public,
     subscriptionProcess: [],
+    effectiveSubscriptionProcess: overrides.subscriptionProcess ?? [],
     subscriptionProcessChecksum: '',
     aggregationApiKeysSecurity: true,
     otoroshiTarget: { otoroshiSettings: 'otoroshi' },

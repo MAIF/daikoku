@@ -1161,7 +1161,7 @@ class ApiService(
           }
         )
       materialized <- subscriptionBatchService.materializePendingItems(
-        tenant.id,
+        tenant,
         batchId
       )
       progressed <- runChildren()
@@ -2412,25 +2412,25 @@ class ApiService(
         env.dataStore.userRepo.findById(demand.from),
         AppError.UserNotFound()
       )
-      formStep <- EitherT.fromOption[Future][AppError, ValidationStep.Form](
-        plan.subscriptionProcess.steps.collectFirst {
-          case s: ValidationStep.Form =>
+      maybeFormStep = demand.steps.collectFirst {
+          case WorkflowStep(_, _, s: ValidationStep.Form, _) =>
             s
-        },
-        AppError.EntityNotFound("form step")
-      )
-      motivationAsString =
-        motivationPattern
-          .findAllMatchIn(formStep.formatter.getOrElse("[[motivation]]"))
-          .foldLeft(formStep.formatter.getOrElse("[[motivation]]"))(
-            (motivation, rgxMatch) => {
-              val key = rgxMatch.group(1)
-              val replacement = (demand.motivation.getOrElse(Json.obj()) \ key)
-                .asOpt[String]
-                .getOrElse(s"-- $key --")
-              motivation.replace(s"[[$key]]", replacement)
-            }
-          )
+        }
+      maybeMotivationAsString =
+        maybeFormStep.map(
+          formStep =>
+          motivationPattern
+            .findAllMatchIn(formStep.formatter.getOrElse("[[motivation]]"))
+            .foldLeft(formStep.formatter.getOrElse("[[motivation]]"))(
+              (motivation, rgxMatch) => {
+                val key = rgxMatch.group(1)
+                val replacement = (demand.motivation.getOrElse(Json.obj()) \ key)
+                  .asOpt[String]
+                  .getOrElse(s"-- $key --")
+                motivation.replace(s"[[$key]]", replacement)
+              }
+            )
+        )
       notification = Notification(
         id = NotificationId(IdGenerator.token(32)),
         tenant = tenant.id,
@@ -2444,7 +2444,7 @@ class ApiService(
             demand.id,
             step.id,
             None,
-            motivationAsString.some
+            maybeMotivationAsString
           )
       )
 
@@ -3607,7 +3607,7 @@ class ApiService(
             .contains(team.id) && !user.isDaikokuAdmin =>
         EitherT.leftT[Future, Result](PlanUnauthorized)
       case _ =>
-        plan.subscriptionProcess.steps match {
+        SubscriptionDemandPreparation.effectiveSteps(plan.subscriptionProcess, tenant) match {
           case Nil =>
             EitherT(
               subscribeToApi(
@@ -3653,7 +3653,8 @@ class ApiService(
                         customReadOnly = customReadOnly,
                         adminCustomName = adminCustomName
                       ),
-                      plan.subscriptionProcess
+                      plan.subscriptionProcess,
+                      tenant
                     )
                   )
               )

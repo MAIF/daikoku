@@ -55,7 +55,7 @@ class ApiControllerSubscriptionApiSpec() extends ApiControllerSpecBase {
         ),
         allowMultipleKeys = Some(false),
         subscriptionProcess = SubscriptionProcess(
-          Seq(
+          steps = Seq(
             ValidationStep.Form(id = IdGenerator.token, title = "form"),
             ValidationStep.TeamAdmin(
               id = IdGenerator.token,
@@ -100,6 +100,50 @@ class ApiControllerSubscriptionApiSpec() extends ApiControllerSpecBase {
 
       resultAsSubscriptions.length mustBe 0
 
+    }
+
+    "notify the producer when an administrator approval has no form" in {
+      val plan = defaultApi.plans.head.copy(
+        subscriptionProcess = SubscriptionProcess(steps = Seq(
+          ValidationStep.TeamAdmin(
+            id = IdGenerator.token,
+            team = defaultApi.api.team,
+            title = "Admin"
+          )
+        ))
+      )
+      val api = defaultApi.api.copy(possibleUsagePlans = Seq(plan.id))
+      setupEnvBlocking(
+        tenants = Seq(tenant),
+        users = Seq(userAdmin),
+        teams = Seq(teamOwner, teamConsumer),
+        usagePlans = Seq(plan),
+        apis = Seq(api)
+      )
+
+      val session = loginWithBlocking(userAdmin, tenant)
+      val response = httpJsonCallBlocking(
+        path =
+          s"/api/apis/${api.id.value}/plan/${plan.id.value}/team/${teamConsumerId.value}/_subscribe",
+        method = "POST",
+        body = Json.obj().some
+      )(using tenant, session)
+
+      response.status mustBe 200
+      (response.json \ "creation").as[String] mustBe "waiting"
+      val notifications = Await.result(
+        daikokuComponents.env.dataStore.notificationRepo
+          .forTenant(tenant)
+          .findAll(),
+        5.seconds
+      )
+      val demands = notifications.map(_.action).collect {
+        case action: ApiSubscriptionDemand => action
+      }
+      demands.size mustBe 1
+      demands.head.motivation mustBe None
+      demands.head.api mustBe api.id
+      demands.head.plan mustBe plan.id
     }
 
     "be possible just one time if the option is default" in {
@@ -375,7 +419,7 @@ class ApiControllerSubscriptionApiSpec() extends ApiControllerSpecBase {
           )
         ),
         subscriptionProcess = SubscriptionProcess(
-          Seq(
+          steps = Seq(
             ValidationStep.Form(id = IdGenerator.token, title = "form"),
             process
           )

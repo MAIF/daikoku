@@ -74,7 +74,12 @@ export const ApiKeyRequestSideSheet = (props: ApiKeyRequestSideSheetProps) => {
   const [sending, setSending] = useState(false);
 
   const keyringGroups = groupBatchPlansByKeyring(plans.map((plan) => ({ api, plan })));
-  const formStep = plans.flatMap((plan) => plan.subscriptionProcess).find((step) => step.type === 'form');
+  const formStep = plans
+    .flatMap((plan) =>
+      tenant.subscriptionProcessTemplates.find((template) => template.id === plan.subscriptionProcessTemplateId)
+        ?.steps ?? plan.subscriptionProcess
+    )
+    .find((step) => step.type === 'form');
 
   const context = {
     api,

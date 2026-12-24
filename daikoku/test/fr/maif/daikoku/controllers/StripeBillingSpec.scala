@@ -996,7 +996,7 @@ class StripeBillingSpec()
             s"/api/teams/${teamOwnerId.value}/apis/${defaultApi.api.id.value}/${defaultApi.api.currentVersion.value}/plan/${payPerUsePlan.id.value}",
           method = "PUT",
           body = currentPlan()
-            .copy(subscriptionProcess = SubscriptionProcess(steps))
+            .copy(subscriptionProcess = SubscriptionProcess(steps = steps))
             .asJson
             .some
         )(using stripeTenant, session)

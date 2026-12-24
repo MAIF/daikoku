@@ -30,6 +30,11 @@ case class UsagePlanId(value: String)
     with CanJson[UsagePlanId] {
   def asJson: JsValue = JsString(value)
 }
+case class TemplateId(value: String)
+  extends ValueType
+    with CanJson[TemplateId] {
+  def asJson: JsValue = JsString(value)
+}
 case class UserId(value: String) extends ValueType with CanJson[UserId] {
   def asJson: JsValue = JsString(value)
 }
