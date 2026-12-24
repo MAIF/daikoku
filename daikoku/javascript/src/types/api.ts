@@ -692,6 +692,7 @@ export interface IUsagePlanGQL
   paymentSettings?: IPaymentSettings;
   rotation: boolean;
   subscriptionProcess: IValidationStep[];
+  effectiveSubscriptionProcess: IValidationStep[];
   subscriptionProcessTemplateId?: string | null;
   subscriptionProcessChecksum: string;
   subscriptionBatchProcessChecksum?: string | null;

@@ -7,7 +7,7 @@ import fr.maif.daikoku.login.AuthProvider
 import fr.maif.daikoku.testUtils.DaikokuSpecHelper
 import fr.maif.daikoku.ApiWithPlans
 import fr.maif.daikoku.domain.ApiState.Created
-import fr.maif.daikoku.utils.IdGenerator
+import fr.maif.daikoku.utils.{IdGenerator, SubscriptionUtil}
 import org.joda.time.DateTime
 import org.mindrot.jbcrypt.BCrypt
 import org.scalatest.concurrent.IntegrationPatience
@@ -24,6 +24,89 @@ class GraphQLControllerSpec()
     with IntegrationPatience {
 
   "with graphql query a user" can {
+    "resolve plan steps and checksums from the current subscription template" in {
+      Await.result(waitForDaikokuSetup(), 5.seconds)
+      val templateId = TemplateId("graphql-process-template")
+      val firstStep = ValidationStep.Form(
+        id = "form",
+        title = "Motivation",
+        info = Some("Explain your request")
+      )
+      val template = SubscriptionProcessTemplate(templateId, "Template", Seq(firstStep))
+      val tenantWithTemplate = tenant.copy(subscriptionProcessTemplates = Seq(template))
+      val plan = UsagePlan(
+        id = UsagePlanId("graphql-template-plan"),
+        tenant = tenant.id,
+        customName = "Template plan",
+        subscriptionProcess = SubscriptionProcess(templateId = Some(templateId))
+      )
+      val api = defaultApi.api.copy(
+        possibleUsagePlans = Seq(plan.id),
+        defaultUsagePlan = Some(plan.id)
+      )
+      setupEnvBlocking(
+        tenants = Seq(tenantWithTemplate),
+        users = Seq(userAdmin),
+        teams = Seq(teamOwner),
+        apis = Seq(api),
+        usagePlans = Seq(plan)
+      )
+      val session = loginWithBlocking(userAdmin, tenantWithTemplate)
+      val query =
+        """query ($apiId: String!) {
+          |  plansByApi(apiId: $apiId) {
+          |    plans {
+          |      subscriptionProcess { name }
+          |      effectiveSubscriptionProcess {
+          |        name
+          |        ... on Form { type info }
+          |        ... on Email { type }
+          |      }
+          |      subscriptionProcessChecksum
+          |      subscriptionBatchProcessChecksum
+          |    }
+          |  }
+          |}""".stripMargin
+      def resolvedPlan(): JsValue = {
+        val response = httpJsonCallBlocking(
+          path = "/api/search",
+          method = "POST",
+          body = Some(Json.obj(
+            "query" -> query,
+            "variables" -> Json.obj("apiId" -> api.id.value)
+          ))
+        )(using tenantWithTemplate, session)
+        response.status mustBe 200
+        (response.json \ "errors").toOption mustBe None
+        (response.json \ "data" \ "plansByApi" \ "plans").as[Seq[JsValue]].head
+      }
+
+      val first = resolvedPlan()
+      (first \ "subscriptionProcess").as[Seq[JsValue]] mustBe empty
+      val form = (first \ "effectiveSubscriptionProcess").as[Seq[JsValue]].head
+      (form \ "type").as[String] mustBe "form"
+      (form \ "info").as[String] mustBe "Explain your request"
+      (first \ "subscriptionProcessChecksum").asOpt[String] mustBe
+        SubscriptionUtil.processChecksum(template.steps)
+      (first \ "subscriptionBatchProcessChecksum").asOpt[String] mustBe
+        SubscriptionUtil.batchProcessChecksum(template.steps)
+
+      val email = ValidationStep.Email("email", Seq("reviewer@example.org"), None, "Email")
+      val updated = template.copy(steps = Seq(email))
+      Await.result(
+        daikokuComponents.env.dataStore.tenantRepo.save(
+          tenantWithTemplate.copy(subscriptionProcessTemplates = Seq(updated))
+        ),
+        5.seconds
+      ) mustBe true
+      val second = resolvedPlan()
+      ((second \ "effectiveSubscriptionProcess")(0) \ "type").as[String] mustBe "email"
+      (second \ "subscriptionBatchProcessChecksum").asOpt[String] mustBe
+        SubscriptionUtil.batchProcessChecksum(updated.steps)
+      (second \ "subscriptionBatchProcessChecksum") must not be
+        (first \ "subscriptionBatchProcessChecksum")
+    }
+
     "filter visible apis by favorites before pagination and facet aggregation" in {
       Await.result(waitForDaikokuSetup(), 5.second)
       val publicTenant = tenant.copy(isPrivate = false)

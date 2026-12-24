@@ -151,7 +151,7 @@ export function useSubscriptionBatch(
     selectedPlans: IUsagePlanGQL[]
   ) => {
     const formStep = selectedPlans
-      .flatMap((plan) => plan.subscriptionProcess.filter((step) => step.type === 'form'))
+      .flatMap((plan) => plan.effectiveSubscriptionProcess.filter((step) => step.type === 'form'))
       .at(0);
     if (!formStep || formStep.type !== 'form') {
       void submit(selection);

@@ -5,37 +5,21 @@ import cats.implicits.catsSyntaxOptionId
 import fr.maif.daikoku.actions.DaikokuActionContext
 import fr.maif.daikoku.audit.*
 import fr.maif.daikoku.controllers.AppError
-import fr.maif.daikoku.controllers.authorizations.async.{
-  _TeamMemberOnly,
-  _TenantAdminAccessTenant,
-  _UberPublicUserAccess
-}
+import fr.maif.daikoku.controllers.authorizations.async.{_TeamMemberOnly, _TenantAdminAccessTenant, _UberPublicUserAccess}
 import fr.maif.daikoku.controllers.authorizations.isTeamApiKeyVisible
 import fr.maif.daikoku.domain.CommonServices.KeyringForGraphql
 import fr.maif.daikoku.domain.NotificationAction.*
 import fr.maif.daikoku.domain.json.{TenantIdFormat, UserIdFormat}
 import fr.maif.daikoku.env.Env
-import fr.maif.daikoku.utils.{OtoroshiClient, S3Configuration, Time}
+import fr.maif.daikoku.utils.{OtoroshiClient, S3Configuration, SubscriptionDemandPreparation, Time, SubscriptionUtil}
 import fr.maif.daikoku.storage.{DataStore, Repo, TenantCapableRepo}
 import fr.maif.daikoku.services.CmsPage
-import fr.maif.daikoku.storage.graphql.{
-  AuthorizationException,
-  RequiresAuthentication,
-  RequiresDaikokuAdmin,
-  RequiresTenantAdmin
-}
+import fr.maif.daikoku.storage.graphql.{AuthorizationException, RequiresAuthentication, RequiresDaikokuAdmin, RequiresTenantAdmin}
 import org.apache.pekko.http.scaladsl.util.FastFuture
 import org.joda.time.{DateTime, DateTimeZone}
 import play.api.libs.json.*
 import sangria.ast.{BigDecimalValue, ObjectValue, StringValue}
-import sangria.execution.deferred.{
-  DeferredResolver,
-  Fetcher,
-  FetcherConfig,
-  HasId,
-  Relation,
-  RelationIds
-}
+import sangria.execution.deferred.{DeferredResolver, Fetcher, FetcherConfig, HasId, Relation, RelationIds}
 import sangria.macros.derive.*
 import sangria.schema.{Context, *}
 import sangria.validation.ValueCoercionViolation
@@ -1240,9 +1224,24 @@ object SchemaDefinition {
             )
           ),
           Field(
+            "effectiveSubscriptionProcess",
+            ListType(ValidationStepInterfaceType),
+            resolve = ctx => SubscriptionDemandPreparation.effectiveSteps(ctx.value.subscriptionProcess, ctx.ctx._2.tenant),
+            possibleTypes = List(
+              ValidationStepEmail,
+              ValidationStepAdmin,
+              ValidationStepPayment,
+              ValidationStepHttRequest,
+              ValidationStepForm
+            )
+          ),
+          Field(
             "subscriptionProcessChecksum",
             OptionType(StringType),
-            resolve = _.value.subscriptionProcess.checksum
+            resolve = { ctx =>
+              val steps = SubscriptionDemandPreparation.effectiveSteps(ctx.value.subscriptionProcess, ctx.ctx._2.tenant)
+              SubscriptionUtil.processChecksum(steps)
+            }
           ),
           Field(
             "subscriptionProcessTemplateId",
@@ -1252,7 +1251,10 @@ object SchemaDefinition {
           Field(
             "subscriptionBatchProcessChecksum",
             OptionType(StringType),
-            resolve = _.value.subscriptionProcess.batchChecksum
+            resolve = {ctx =>
+              val steps = SubscriptionDemandPreparation.effectiveSteps(ctx.value.subscriptionProcess, ctx.ctx._2.tenant)
+              SubscriptionUtil.batchProcessChecksum(steps)
+            }
           ),
           Field(
             "integrationProcess",

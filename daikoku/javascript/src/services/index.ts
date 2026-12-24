@@ -1584,6 +1584,43 @@ export const graphql = {
           }
           customDescription
           customName
+          effectiveSubscriptionProcess {
+            name
+              ... on Form {
+                id
+                title
+                schema
+                formatter
+                type
+                formKeysToMetadata
+                info
+              }
+              ... on Email {
+                id
+                title
+                emails
+                type
+              }
+              ... on TeamAdmin {
+                id
+                title
+                team
+                type
+              }
+              ... on Payment {
+                id
+                title
+                thirdPartyPaymentSettingsId
+                type
+              }
+              ... on HttpRequest {
+                id
+                title
+                url
+                headers
+                type
+              }
+            }
           integrationProcess
           maxPerDay
           maxPerMonth

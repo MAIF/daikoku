@@ -10,6 +10,7 @@ import {
 
 export const toUsagePlan = ({
   subscriptionProcess,
+  effectiveSubscriptionProcess,
   subscriptionProcessTemplateId,
   ...plan
 }: IUsagePlanGQL): IUsagePlan => ({
@@ -90,7 +91,7 @@ export const teamRestriction = (
     return 'Request in progress';
   }
 
-  const needsPayment = plans.some((plan) => plan.subscriptionProcess.some((step) => step.type === 'payment'));
+  const needsPayment = plans.some((plan) => plan.effectiveSubscriptionProcess.some((step) => step.type === 'payment'));
   if (needsPayment && !team.verified) {
     return 'Email not verified';
   }

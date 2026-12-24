@@ -61,7 +61,7 @@ export function SubscriptionKeyringProposal({
   ) {
     for (const candidate of unassigned) {
       const checksum = candidate.plan.subscriptionBatchProcessChecksum;
-      if (!candidate.plan.subscriptionProcess.length || !checksum || processOptions.has(checksum))
+      if (!candidate.plan.effectiveSubscriptionProcess.length || !checksum || processOptions.has(checksum))
         continue;
       const reference = [...assigned.map(({ plan }) => plan), candidate.plan];
       if (!isPlanSelectableForBatch(candidate.plan, reference)) continue;
@@ -73,7 +73,7 @@ export function SubscriptionKeyringProposal({
     if (processOptions.size === 0) {
       const neutral = unassigned.filter(
         ({ plan }) =>
-          plan.subscriptionProcess.length === 0 &&
+          plan.effectiveSubscriptionProcess.length === 0 &&
           isPlanSelectableForBatch(
             plan,
             assigned.map(({ plan }) => plan)

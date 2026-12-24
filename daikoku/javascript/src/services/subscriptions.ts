@@ -5,7 +5,7 @@ import type { ITenant } from '../types/tenant';
 
 type BatchPlan = Pick<
   IUsagePlanGQL,
-  'paymentSettings' | 'subscriptionProcess' | 'subscriptionBatchProcessChecksum'
+  'paymentSettings' | 'effectiveSubscriptionProcess' | 'subscriptionBatchProcessChecksum'
 >;
 
 export function isBatchPlanAvailable({
@@ -165,13 +165,13 @@ export function isPlanSelectableForBatch(plan: BatchPlan, selectedPlans: BatchPl
     plans.some(
       (candidate) =>
         candidate.paymentSettings ||
-        candidate.subscriptionProcess.some((step) => step.type === 'payment')
+        candidate.effectiveSubscriptionProcess.some((step) => step.type === 'payment')
     )
   ) {
     return false;
   }
 
-  const processes = plans.filter((candidate) => candidate.subscriptionProcess.length > 0);
+  const processes = plans.filter((candidate) => candidate.effectiveSubscriptionProcess.length > 0);
   if (processes.length === 0) return true;
 
   const checksum = processes[0].subscriptionBatchProcessChecksum;
